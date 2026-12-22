@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Set up FlowScape</title>
+<meta name="description" content="How to set up FlowScape with a projector and a camera, one step at a time: where things go, connecting the projector, scanning the wall and lighting it.">
+<meta name="theme-color" content="#0c0922">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230c0922'/><path d='M4 20c5-9 8 5 13-3s7-3 11-7v18H4z' fill='%232f14d8'/><path d='M4 25c6-6 9 2 13-3s7-1 11-4v10H4z' fill='%236ff0b0'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="setup.css">
+<noscript><style>.step{display:block!important;margin-bottom:48px}body{overflow:auto!important}#card{position:static!important;max-height:none!important;width:auto!important}#view,#pager,#dots,.try{display:none!important}</style></noscript></head>
+<body>
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="tags" aria-hidden="true"></div>
+<header><a href="../" class="mark" aria-label="FlowScape">FlowScape</a><a href="../" class="quiet" id="toapp">Open the app</a></header>
+<main id="card" tabindex="-1">
+<nav id="dots" aria-label="Steps"></nav>
+
+<section class="step" id="gear" data-name="Gear"><h1>What you need</h1>
+<p>Bring these together first. Tick things off as you go. Your ticks are kept if you leave and come back.</p>
+<ul class="do">
+<li><b>A Mac with Chrome.</b> Other computers work too, but the menu names here are a Mac’s.</li>
+<li><b>A projector and an HDMI cable.</b> Many MacBooks also need a USB-C to HDMI adapter.</li>
+<li><b>A camera.</b> An iPhone is the easiest to place. A webcam or the Mac’s own camera works too.</li>
+<li><b>Something steady for each.</b> A stool or shelf for the projector, a tripod for the camera.</li>
+<li><b>A wall with shape, in a room you can darken.</b> A mantelpiece, a bookcase, rough stone. Pale and matte is best. Mirrors, glass and TVs can’t be scanned.</li>
+</ul>
+<div class="phone"><svg id="qr" shape-rendering="crispEdges" viewBox="0 0 29 29" role="img" aria-label="Code that opens this page on a phone"></svg><p><b>Take this with you.</b> Point your phone’s camera here to follow along beside the projector.</p></div>
+<p class="small">No projector yet? <a href="../#exhibit=mantel">Practice in a pretend room</a>. The scan works the same way there.</p>
+</section>
+
+<section class="step" id="projector" data-name="Projector"><h1>Place the projector</h1>
+<p>Once the wall is scanned the projector can’t move, so find its final spot now.</p>
+<div class="try"><label for="far"><span>Distance to the wall</span><output id="farv"></output></label><input type="range" id="far" min="1.5" max="5" step=".05"><p class="small" id="farsay"></p></div>
+<ul class="do">
+<li><b>Turn it on.</b> The picture creeps while it warms up, for up to half an hour. Set up now and scan last.</li>
+<li><b>Face the wall</b> so the picture covers everything you want to light. A crooked picture is fine. The scan straightens it.</li>
+<li><b>Switch off automatic keystone and focus</b> in the projector’s own menu. They would shift the picture after the scan.</li>
+<li><b>Focus by hand</b> until the edges look sharp on the wall.</li>
+</ul>
+<details><summary>The picture is too small or too dim</summary><p>Farther back makes it bigger but dimmer, and closer makes it smaller but brighter. For a faint projector, light something smaller and make the room as dark as you can.</p></details>
+</section>
+
+<section class="step" id="cable" data-name="Cable"><h1>Make it a second screen</h1>
+<p>The projector should act as an extra, empty screen, not a copy of your Mac’s.</p>
+<ul class="do">
+<li><b>Connect the cable.</b> Don’t use AirPlay. It lags, and a wireless iPhone camera can’t run at the same time.</li>
+<li>On the Mac, open <b>Apple menu &gt; System Settings &gt; Displays</b>.</li>
+<li>Click the projector, then set <b>Use as</b> to <b>Extended display</b>.</li>
+</ul>
+<p class="see"><b>You should see</b> an empty desktop on the wall, with none of your windows on it.</p>
+<details><summary>Nothing shows up</summary><p>Choose HDMI as the projector’s input. If it stays dark, try another cable or adapter.</p></details>
+</section>
+
+<section class="step" id="light" data-name="Light"><h1>Open the light</h1>
+<p>FlowScape draws in its own window, and that window belongs on the projector.</p>
+<ul class="do">
+<li>In Chrome on the Mac, open <b>linglab.org/flowscape</b>.</li>
+<li>Choose <i class="b">Exhibit</i> then <i class="b">My own wall</i> then <i class="b">Open the light window</i></li>
+<li>If Chrome asks to manage windows on all your displays, allow it. The window then jumps to the projector. Otherwise, drag it there.</li>
+<li><b>Click that window once</b> so it fills the projector. Your pointer gets there by sliding off the side of the Mac’s screen.</li>
+</ul>
+<p class="see"><b>You should see</b> a glowing frame with rings on the wall. On the Mac it says “Filling a 1920 × 1080 screen”, or your projector’s own size.</p>
+<details><summary>No window opened</summary><p>Chrome blocked it. Click the icon at the right end of the address bar, allow pop-ups for this page, then press the button again.</p></details>
+<details><summary>The Mac’s own screen went black</summary><p>In System Settings &gt; Desktop &amp; Dock, under Mission Control, turn on <b>Displays have separate Spaces</b>. Then log out and back in.</p></details>
+</section>
+
+<section class="step" id="camera" data-name="Camera"><h1>Place the camera</h1>
+<p>Put it where people will stand, at eye height. The light is drawn to look right from that spot.</p>
+<div class="try view"><figure aria-hidden="true"><canvas id="eye" width="480" height="270"></canvas><figcaption>What the camera sees</figcaption></figure><div><label for="aside"><span>To the side</span><output id="asidev"></output></label><input type="range" id="aside" min="0" max=".45" step=".005"><p class="small" id="asidehow"></p></div></div>
+<ul class="do">
+<li>Set it level with the projector or a little behind it, and <b id="asidesay">about 1 foot to one side</b>.</li>
+<li>Press <i class="b">Next: camera</i> and allow the camera. <b>All four sides of the glowing frame</b> should be in view, filling most of the picture.</li>
+<li><b>Using an iPhone?</b> Stand it sideways and locked, near the Mac, with its back cameras facing the wall. Then choose it in FlowScape’s list.</li>
+<li>Click the camera icon in the Mac’s menu bar and <b>turn off Center Stage, Portrait and Studio Light</b>. They change the picture in the middle of a scan.</li>
+</ul>
+<details><summary>The iPhone isn’t in the list</summary><p>Both need Wi-Fi and Bluetooth on and the same Apple Account, and it has to be an iPhone XR or newer. If it still doesn’t appear, plug it into the Mac with its charging cable.</p></details>
+</section>
+
+<section class="step" id="scan" data-name="Scan"><h1>Scan the wall</h1>
+<p id="phases"><span data-ph="stripes">Stripes find roughly where each point is,</span> <span data-ph="waves">waves find it exactly,</span> <span data-ph="colors">and colors show how the wall takes light.</span></p>
+<p class="warn">It flashes. Look away or step out if flashing patterns bother you.</p>
+<ul class="do">
+<li><b>Make the room dark</b>, and keep the FlowScape tab in front on the Mac.</li>
+<li>Press <i class="b">Next: scan</i> then <i class="b">Deep scan</i>. You get five seconds to let go of everything.</li>
+<li><b>Nobody moves or crosses the light</b> for about half a minute.</li>
+<li>A rising chime means it worked.</li>
+</ul>
+<details><summary>“The camera could not see the stripes”</summary><p>Darken the room, check that the camera faces the lit area, or move the projector closer.</p></details>
+<details><summary>“Something moved”</summary><p>Steady the camera and the projector, then scan again. A tripod on a bouncy floor is the usual cause.</p></details>
+</section>
+
+<section class="step" id="pick" data-name="Pick"><h1>Pick what glows</h1>
+<p>Everything is lit to begin with. Tap an object to light only that, and tap more to add them.</p>
+<p class="try hint">Try it on the picture here.</p>
+<ul class="do">
+<li>On the Mac, <b>tap the things you want lit</b>, or leave everything on.</li>
+<li><i class="b">Paint</i> and <i class="b">Erase</i> tidy the edges.</li>
+<li>Then press <i class="b">Let it flow</i></li>
+</ul>
+<details><summary>Some parts stay dark</summary><p>The camera couldn’t see them, or the projector can’t reach them. Move the camera a little closer to the projector and scan again.</p></details>
+</section>
+
+<section class="step" id="flow" data-name="Flow"><h1>Let it flow</h1>
+<p>You can take the camera away now. The projector has to stay exactly where it is.</p>
+<ul class="do">
+<li><b>Tap a scene</b> to start it, and tap more to stack them. Their light adds up.</li>
+<li><i class="b">Next: music</i> gives it something to follow: the room, a song, or music it makes itself.</li>
+<li><b>Dim the Mac’s screen</b> so it doesn’t light the room, but leave it open and awake.</li>
+</ul>
+<details><summary>The light is slightly off</summary><p>For a small shift, open Workshop and use <b>Line it up</b>. For anything bigger, scan again.</p></details>
+<details><summary>I closed or refreshed the page</summary><p>Open the light window again, go through to Scan and press <b>Use the last scan</b>. It fits as long as nothing has moved.</p></details>
+</section>
+
+<section class="step" id="more" data-name="More"><h1>Then try these</h1>
+<h3>Stars</h3>
+<p>Aim the projector at the ceiling. A plain ceiling needs no scan: choose <i class="b">Plain ceiling: skip the scan</i> then <i class="b">Use my location</i> and set which way the top of the picture points. It’s the real sky over your house.</p>
+<h3>Play</h3>
+<p>A game built from the shape of your wall, so scan something with ledges. For a PS5 controller, hold Create and PS together until the light flashes, pick it in the Mac’s Bluetooth settings, then press any button.</p>
+<div class="row"><a class="go" href="../">Open FlowScape</a><button class="alt" id="again">Start over</button></div>
+</section>
+
+<div id="pager"><button class="alt" id="back">Back</button><span id="where"></span><button class="go" id="next">Next</button></div>
+</main>
+<script type="module" src="setup.js"></script>
+</body></html>
