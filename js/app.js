@@ -1,40 +1,90 @@
 import { Engine, SCENES, ORDER, FIGURES, FRACTALS, WASHES, PALETTES, DEFAULTS } from './engine.js';
-import { Room } from './sim.js';
+import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
-import { growRegion } from './decode.js';
-import { Ear } from './ear.js';
+import { growRegion, findHero } from './decode.js';
+import { Ear, SCORES } from './ear.js';
+import { find, near, guess, say } from './places.js';
 import { MODE_NAMES } from './codered.js';
 
 const $ = s => document.querySelector(s), body = document.body, card = $('#card'), stage = $('#stage'), cam = $('#cam'), paint = $('#paint');
 const phone = matchMedia('(max-width:640px)').matches, touch = matchMedia('(pointer:coarse)').matches;
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('gf-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('gf-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 
-const S = { step: 'hello', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
+// three things to do with a scanned surface
+const MODES = {
+  exhibit: { name: 'Exhibit', step: 'flow', line: 'Living light that grows along whatever you point it at.', where: 'Where should it flow?' },
+  play: { name: 'Play', step: 'play', line: 'Sanguine, a dance with blades. Your wall is the level.', where: 'Where will she dance?' },
+  stars: { name: 'Stars', step: 'stars', line: 'The real sky above you, as if the ceiling were gone.', where: 'What should open to the sky?' },
+};
+const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
 const look = { ...DEFAULTS, ...store.get('look2', {}), hush: DEFAULTS.hush, ...store.get('look3', {}) };
 if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? 8]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
 const lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
 const scanOpt = { cell: 4, frames: 2, settle: 0, threshold: .12, ...store.get('scan', {}) };
 const ear = new Ear(); ear.onend = () => { S.msg = 'The sound stopped.'; render(); };
-let set0 = 0, room = null, E = null, win = null, stream = null, cancel = false, videoEl = null;
+let room = null, E = null, win = null, stream = null, cancel = false, videoEl = null;
 
 // ---- the opening screen is the same engine, on an imaginary wall
 function fit(c, max = 1280) { const w = c.clientWidth, h = c.clientHeight, k = Math.min(devicePixelRatio, max / Math.max(w, h)); const W = Math.round(w * k), H = Math.round(h * k); if (W && H && (c.width !== W || c.height !== H)) { c.width = W; c.height = H; } }
-const fresh = () => { const c = $('#stage').cloneNode(); $('#stage').replaceWith(c); return c; };
-function dropRoom() { if (!room) return; room.e.stop(); for (const x of [room.gl, room.e.gl]) x.g.getExtension('WEBGL_lose_context')?.loseContext(); room = null; if (S.pretend) E = null; fresh(); }
-function makeRoom() {
+const fresh = () => { const c = $('#stage').cloneNode(); c.classList.remove('dip'); $('#stage').replaceWith(c); return c; };
+function dropRoom() { if (bare) { bare.stop(); bare.gl.g.getExtension('WEBGL_lose_context')?.loseContext(); if (E === bare) E = null; bare = null; fresh(); } if (!room) return; room.e.stop(); for (const x of [room.gl, room.e.gl]) x.g.getExtension('WEBGL_lose_context')?.loseContext(); room = null; if (S.pretend) E = null; fresh(); }
+let bare = null;
+function makeRoom(set = 'chapel') {
   dropRoom(); const c = fresh(); fit(c, phone ? 1000 : 1500); const p = document.createElement('canvas'); p.width = 1280; p.height = 720;
-  const asp = Math.max(.8, Math.min(2, c.clientWidth / c.clientHeight)), w = asp > 1.2 ? 960 : 720, h = Math.round(w / asp);
-  const e = new Engine(p, { simW: phone ? 360 : 480, state: { ...look } }); room = new Room(c, e, { w, h, set: set0 }); e.after = () => room?.show(); return e;
+  const asp = Math.max(.8, Math.min(2, c.clientWidth / c.clientHeight)), w = (asp > 1.2 ? 960 : 720) * (touch || phone ? 1 : 4 / 3), h = Math.round(w / asp);
+  const e = new Engine(p, { simW: phone ? 360 : 480, state: { ...look } }); room = new Room(c, e, { w, h, set }); e.after = () => room?.show(); return e;
 }
-// the opening screen is the pretend chapel, already lit
-function background() { S.pretend = false; set0 = 0; const e = makeRoom(); e.set({ layers: { 8: 1 }, palette: 'Night chapel', drift: false }); e.order = []; e.snap(); e.ear = ear; e.setSurface(room.known()); e.cycle = 9; e.play(); e.start(touch ? 40 : 60); }
-addEventListener('resize', () => { if (room) fit($('#stage'), 1500); });
+// the opening screen is the pretend chapel, already lit, and shows whichever mode is pointed at
+let seen = '', cycle = 0, bg = 0;
+function background() { S.pretend = false; const e = makeRoom(), id = ++bg; e.set({ layers: { 8: 1 }, palette: 'Night chapel', drift: false }); e.order = []; e.snap(); e.ear = ear; const k = room.known(); e.setSurface(k); e.cycle = 9; e.play(); e.start(touch ? 30 : 60); seen = ''; preview(S.mode); clearInterval(cycle); cycle = setInterval(() => { if (S.step !== 'hello' || id !== bg) return clearInterval(cycle); if (!document.hidden) preview(['exhibit', 'play', 'stars'][(['exhibit', 'play', 'stars'].indexOf(seen) + 1) % 3]); }, 9000); }
+const still = {}; const picture = src => still[src] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); ok(asVideo(c)); }; i.onerror = no; i.src = src; });
+const asVideo = c => { Object.defineProperties(c, { readyState: { get: () => 4, configurable: true }, videoWidth: { get: () => c.width, configurable: true }, videoHeight: { get: () => c.height, configurable: true } }); return c; };   // a canvas the engine takes for a video
+async function preview(m) {
+  if (seen === m || !room || E || !['hello', 'place'].includes(S.step)) return; seen = m; const e = room.e, id = bg; body.dataset.see = m; document.querySelectorAll('#menu [data-mode]').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === m)); const t = $('#menuline'); if (t) t.textContent = MODES[m].line;
+  const st = $('#stage'); st.classList.add('dip'); try { const got = m === 'play' ? await picture(`img/play-${e.asp > 1.2 ? 'wide' : 'tall'}.jpg`) : m === 'stars' ? await skyFor(e) : null; await sleep(320); if (seen !== m || id !== bg || E) return;
+    if (m === 'stars') { got.set({ ...sky, when: got.tonight().getTime() + 3 * 36e5, rate: 90, az: 150, tilt: 42, fov: 95, lines: .35, names: false, stone: .5, trails: false, life: false }); got.show = 0; e.mode = 'sky'; } else { if (m === 'play') e.setVideo(got); e.set({ layers: m === 'play' ? { 6: 1 } : { 8: 1 } }); e.order = []; e.snap(); e.play(); } } catch (x) { console.warn(x); } finally { st.classList.remove('dip'); }
+}
+addEventListener('resize', () => { if (room) fit($('#stage'), 1500); if (bare) fitBare(); });
 
-function pretend() { closeLight(); S.pretend = true; S.surface = null; E = makeRoom(); E.start(touch ? 40 : 60); wire(E); go('scan'); }
+// ---- stars
+const sky = { ...(p => ({ lat: p.lat, lon: p.lon, place: p.n, exact: false }))(guess()), face: 180, faceUp: 0, up: false, tilt: 38, fov: 105, life: false, limit: 6.4, lines: .45, names: false, stone: .5, trails: false, meteors: true, moon: true, milky: 1, camFov: 66, ...store.get('sky', {}), when: null, rate: 1 };
+let skyKit = null; const skyFor = async e => { skyKit ||= import('../stars/sky.js').catch(x => { skyKit = null; throw x; }); const { Sky, loadSky } = await skyKit; const [d] = await Promise.all([loadSky(), document.fonts.load('400 28px Figtree').catch(() => {}), document.fonts.load('600 28px Figtree').catch(() => {})]); return e.sky ||= new Sky(e, d); };
+const turned = () => sky.up ? sky.faceUp : sky.face, aim = () => ({ ...sky, az: sky.up ? (sky.faceUp + 180) % 360 : sky.face, tilt: sky.up ? 90 : sky.tilt });
+function setSky(o, draw = true) { Object.assign(sky, o); const { when, rate, ...keep } = sky; store.set('sky', keep); E?.sky?.set('when' in o ? { ...aim() } : (({ when, ...r }) => r)(aim())); if (('lat' in o || 'when' in o) && ear.score) ear.score.own?.(); if (draw) render(); }
+async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); e.mode = 'sky'; tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
+// what the music hears
+const skyScore = () => { const k = E?.sky; if (!k) return { stars: [], planets: [] }; k.heavens(); const d = k.dat, R = 180 / Math.PI, m = k.sky, stars = []; for (let i = 0; i < d.n && d.mag[i] < 3.35; i++) { const r = d.ra[i] / R, q = d.de[i] / R, v = [Math.cos(q) * Math.cos(r), Math.cos(q) * Math.sin(r), Math.sin(q)], h = [0, 1, 2].map(j => m[j] * v[0] + m[3 + j] * v[1] + m[6 + j] * v[2]), alt = Math.asin(h[2]) * R; if (alt > 4) stars.push({ ra: d.ra[i], dec: d.de[i], mag: d.mag[i], alt, az: (Math.atan2(h[0], h[1]) * R + 360) % 360, top: 90 - Math.abs(sky.lat - d.de[i]) }); } return { stars, planets: [...k.bodies, k.moon].filter(b => b.alt > 4) }; };
+setInterval(() => { const k = E?.sky; if (k && E.mode === 'sky') { const w = ear.score?.sweep_?.(); k.sweep = w || [0, 0, .1, 0]; } }, 16);
+const hm = (d, o) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...o });
+function skyLine() {
+  const k = E?.sky; if (!k?.sky || E.mode !== 'sky') return 'Reading the catalogue.'; const i = k.info(), m = i.moon, up = i.planets, L = []; L.push(`${i.date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(i.date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}, ${hm(i.date)}.`);
+  if (i.sun > -.8) L.push(sky.when === null && sky.rate === 1 ? 'It is day outside, and these stars are up there now, hidden by the blue.' : 'Daytime, with the blue taken away.'); else if (i.sun > -12) L.push('Twilight.'); if (m.alt > 0 && sky.moon) L.push(`The ${m.name} is up.`); if (up.length) L.push(`${up.length > 1 ? up.slice(0, -1).join(', ') + ' and ' + up.at(-1) + ' are' : up[0] + ' is'} ${i.sun > -.8 ? 'up too' : 'out'}.`); if (i.shower && sky.meteors && i.sun < -8) L.push(`The ${i.shower} are falling.`); return L.join(' ');
+}
+function tellSky() { const e = $('#skysay'); if (e) { const t = skyLine(); if (e.textContent !== t) e.textContent = t; } }
+setInterval(() => { if (S.step === 'stars') tellSky(); }, 500);
+function locate() {
+  if (!navigator.geolocation) { S.msg = 'This browser cannot tell where it is. Type a city or coordinates instead.'; return render(); } S.msg = 'Asking for your position.'; render();
+  navigator.geolocation.getCurrentPosition(p => { const { latitude: lat, longitude: lon } = p.coords, n = near(lat, lon); S.msg = ''; setSky({ lat, lon, exact: true, place: n || say(lat, lon) }); }, e => { S.msg = e.code === 1 ? 'Your position is blocked. Allow it from the icon in the address bar, or type a city.' : 'No position came back. Type a city or coordinates instead.'; render(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 600000 });
+}
+// a phone lying against the wall, or pointed along the ceiling, can say which way that is
+async function compass() {
+  try { if (window.DeviceOrientationEvent?.requestPermission && await DeviceOrientationEvent.requestPermission() !== 'granted') throw 0; } catch { S.msg = 'The compass is blocked on this device. Turn the dial by hand.'; return render(); }
+  const ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'; let n = 0, t = setTimeout(() => { removeEventListener(ev, f); if (!n) { S.msg = 'No compass answered. Turn the dial by hand.'; render(); } }, 3000); const f = e => { const h = e.webkitCompassHeading ?? (e.absolute || ev.endsWith('absolute') ? (360 - e.alpha) % 360 : null); if (h === null || Number.isNaN(h)) return; if (++n > 5) { clearTimeout(t); removeEventListener(ev, f); setSky({ [sky.up ? 'faceUp' : 'face']: Math.round(h) }); } }; addEventListener(ev, f);
+}
+// no scan: the sky fills this whole screen, for a plain ceiling or just to look at
+function fitBare() { const c = $('#stage'); fit(c, 2200); bare.asp = c.width / c.height; bare.way = { cols: [], lo: [-bare.asp / 2, -.5], hi: [bare.asp / 2, .5] }; }
+function openBare() { closeLight(); dropRoom(); S.pretend = false; S.surface = null; S.kind = 'bare'; const c = fresh(); fit(c, 2200); E = bare = new Engine(c, { simW: 240, state: { ...look } }); fitBare(); E.start(60); wire(E); if (!store.get('sky', null)) sky.up = true; go('stars'); }
+const flat = () => S.kind === 'bare' || !!E?.ident;
+
+// a demo room, with the exact answer a perfect scan would give
+function demo(id) {
+  closeLight(); S.kind = 'demo'; S.pretend = true; S.set = id; S.haloed = false; S.undo = []; E = makeRoom(id); wire(E); const k = room.known(); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
+  const sp = SPACES.find(x => x.id === id), asp = room.w / room.h; sky.camFov = 2 * Math.atan(asp / Math.min(sp.fov, asp * sp.tall)) * 180 / Math.PI; if (S.mode === 'stars') sky.up = !!sp.up; go(MODES[S.mode].step);
+}
 function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
 
 // ---- the real projector window
-window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } };
+window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } if (S.step === 'stars') openSky(); };
 window.gfLight = l => {
   const was = S.light; S.light = l; if (!l) { E = S.pretend ? E : null; win = null; }
   if (l && S.surface && was && (was.w !== l.w || was.h !== l.h) && !S.pretend) S.msg = 'The projector window changed size, so the old scan may be off. Scan again if the light looks shifted.';
@@ -42,7 +92,7 @@ window.gfLight = l => {
 };
 window.gfKey = k => key(k);
 async function openLight() {
-  dropRoom();
+  dropRoom(); S.kind = 'real'; if (S.pretend) S.surface = null;
   win = window.open('projector.html', 'gf-light', `popup,width=960,height=540,left=${screenX + 80},top=${screenY + 80}`);
   if (!win) { S.msg = 'Chrome blocked the new window. Allow pop-ups for this page, then try again.'; background(); return render(); }
   S.msg = '';
@@ -131,92 +181,139 @@ $('#file').onchange = e => {
 let wake; async function awake() { try { wake = wake && !wake.released ? wake : await navigator.wakeLock?.request('screen'); } catch { /* fine */ } }
 
 // ---- steps
-const STEPS = [['light', 'Light'], ['eye', 'Camera'], ['scan', 'Scan'], ['shape', 'Shape'], ['flow', 'Flow'], ['music', 'Music']];
-const open = id => id === 'shape' || id === 'flow' || id === 'music' ? !!S.surface && !!E : id === 'scan' ? !!E : !S.pretend;
+const PATH = { real: ['place', 'light', 'eye', 'scan', 'shape'], demo: ['place', 'scan', 'shape'], bare: ['place'] }, NAMES = { place: 'Place', light: 'Light', eye: 'Camera', scan: 'Scan', shape: 'Shape', flow: 'Scenes', stars: 'Sky', music: 'Music', play: 'Dance' };
+const steps = () => [...(PATH[S.kind] || ['place']), ...(S.kind ? S.mode === 'exhibit' ? ['flow', 'music'] : S.mode === 'stars' ? ['stars', 'music'] : ['play'] : [])];
+const open = id => id === 'place' || (id === 'shape' || id === 'flow' ? !!S.surface && !!E : id === 'play' ? !!S.surface : id === 'stars' || id === 'music' ? !!E && (!!S.surface || S.kind === 'bare' || S.noscan) : id === 'scan' ? !!E : !S.pretend);
 function go(step) {
-  S.step = step; S.msg = step === 'flow' ? S.msg : ''; body.classList.remove('bare'); if (step !== 'flow' && step !== 'music') ear.stop();
-  if (step === 'hello') { closeLight(); stream?.getTracks().forEach(t => t.stop()); stream = null; dropRoom(); E = null; S.surface = null; background(); }
+  S.step = step; S.msg = step === 'flow' ? S.msg : ''; body.classList.remove('bare'); if (step !== 'flow' && step !== 'music' && step !== 'stars') ear.stop();
+  if (step === 'hello') { closeLight(); stream?.getTracks().forEach(t => t.stop()); stream = null; dropRoom(); E = null; S.surface = null; S.kind = ''; S.noscan = false; background(); }
+  if (step === 'place') { if (S.kind === 'demo' || S.kind === 'bare' || S.kind === 'last' || (!E && !room)) { dropRoom(); E = null; S.surface = null; S.kind = ''; S.pretend = false; background(); } else if (!E) preview(S.mode); }
   if (step === 'eye') { E?.pattern({ kind: 'aim' }); if (!stream) openCam(); }
   if (step === 'scan') { E?.pattern({ kind: 'aim' }); if (!S.pretend && !stream) return openCam(); }
-  if (['shape', 'flow', 'music'].includes(step)) E?.play(); if (step === 'flow' || step === 'music') awake();
-  render();
+  if (step === 'play') return dance();
+  if (step === 'shape' || step === 'flow') E?.play(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
+  render(); history.replaceState(null, '', step === 'hello' ? location.pathname : '#' + S.mode);
+}
+// choose from the menu, or switch while a surface is already lit
+function pick(m) { S.mode = m; store.set('mode', m); const to = MODES[m].step; if (S.step === 'hello' || S.step === 'place') return go('place'); if (S.kind === 'bare' && m !== 'stars') return go('place'); if (open(to) && !(m === 'play' && S.noscan && !S.surface)) go(to); else render(); }
+
+// ---- the game takes over the screen, and lights the wall if there is a real one
+let game = null;
+async function dance(id) {
+  const surface = S.surface; if (!surface || game) return; ear.stop(); game = { close() {} }; body.classList.add('playing'); const host = document.createElement('div'); host.id = 'game'; document.body.append(host); if (room) room.e.stop();
+  const { Sound } = await import('../game/sound.js'), wallE = !S.pretend && E && S.kind === 'real' ? E : null, sp = SPACES.find(q => q.id === S.set); let snd = null, wall = null;
+  const leave = (to = 'place') => { game?.close?.(); game = null; host.remove(); body.classList.remove('playing'); if (wallE) { wallE.setVideo(videoEl); Object.assign(wallE.s, look); wallE.snap(); } S.step = to; if (to === 'place') go('place'); };
+  if (!document.querySelector('link[data-game]')) await new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'game/game.css'; l.dataset.game = 1; l.onload = l.onerror = ok; document.head.append(l); }); let Play; try { ({ Play } = await import('../game/play.js')); } catch (x) { console.warn(x); S.msg = 'The game did not load. Check the connection and try again.'; leave('place'); S.msg = 'The game did not load. Check the connection and try again.'; return render(); }
+  const start = seed => {
+    snd = new Sound({ score: store.get('score', 'chamber'), seed, volume: store.get('volume', .9) }); snd.unlock(); if (wallE) { wall = asVideo(Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })); wallE.setVideo(wall); Object.assign(wallE.s, look, { layers: { 6: 1 } }); wallE.snap(); wallE.play(); }
+    game = new Play(host, { surface, place: S.kind === 'demo' ? sp?.name : 'Your wall', seed, sound: snd, wall, quality: touch || phone ? .7 : 1, exit: () => leave('place'), again: w => { if (w === 'place') return leave('place'); game.close(); host.innerHTML = ''; start(1 + Math.floor(Math.random() * 9999)); } }); game.onmusic = q => store.set('score', q); window.P = game;
+  };
+  start(id || 1 + Math.floor(Math.random() * 9999)); awake();
 }
 const h = (t, ...lines) => `<h1>${t}</h1>${lines.join('')}`;
+const when = d => new Date(d).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const VIEW = {
-  hello: () => h('Light that knows the stone', `<p>FlowScape learns the shape of a wall, a shelf or a sculpture, then lets slow light move over it like something alive.</p>`,
-    touch ? `<p class="small">The real thing needs a Mac with Chrome, a camera and a projector. The pretend room works right here.</p>` : `<p class="small">You need a projector connected as a second display, a camera and a darkish room.</p>`,
-    `<div class="row">${touch ? '<button class="go" data-a="pretend">Try the pretend room</button><button class="alt" data-a="light">Set up for real</button>' : '<button class="go" data-a="light">Start flowing</button><button class="alt" data-a="pretend">Try the pretend room</button>'}</div>`),
+  hello: () => '',
+  place: () => h(MODES[S.mode].where, `<div class="own"><button data-a="mine"><b>${S.mode === 'stars' ? 'My own ceiling or wall' : 'My own wall'}</b><span>${touch ? 'Needs a Mac with Chrome, a camera and a projector' : 'With a projector, a camera and a dark room'}</span></button>${S.mode === 'play' && S.last ? `<button data-a="mylast"><b>The wall I scanned</b><span>${when(S.last.when)}. Plays on this screen</span></button>` : ''}${S.mode === 'stars' ? `<button data-a="bare"><b>This whole screen</b><span>No scan. Mirror it to a projector for a plain ceiling</span></button>` : ''}</div>`,
+    `<h3>Or try a room</h3><div class="spaces">${[...SPACES].filter(x => x.not !== S.mode).sort((a, b) => S.mode === 'stars' ? (b.up ? 1 : 0) - (a.up ? 1 : 0) : 0).map(x => `<button data-set="${x.id}"><img src="img/${x.id}.jpg" alt="" width="352" height="220" loading="lazy"><span>${x.name}</span></button>`).join('')}</div>`),
   light: () => h('Open the light', S.light ? `<div class="state ${S.light.full ? 'ok' : ''}">${S.light.full ? `Filling a ${S.light.w} × ${S.light.h} screen` : 'The window is open but not full screen'}</div>` : '',
     `<p>${S.light ? (S.light.full ? 'Leave that window alone from here on. If it moves, the scan no longer fits.' : 'Drag it onto the projector, then click it once.') : 'Connect the projector with a cable, as a separate display rather than a mirror. Then open the light window.'}</p>`,
     S.light ? '' : `<p class="small">Turn off the projector’s automatic keystone and focus, since they shift the picture later.</p>`,
-    `<div class="row">${S.light ? '<button class="go" data-a="eye">Next: camera</button>' : '<button class="go" data-a="open">Open the light window</button>'}</div>`),
+    `<div class="row">${S.light ? '<button class="go" data-a="eye">Next: camera</button>' : '<button class="go" data-a="open">Open the light window</button>'}${S.light && S.mode === 'stars' ? '<button class="alt" data-a="noscan">Plain ceiling: skip the scan</button>' : ''}</div>`),
   eye: () => h('Aim the camera', `<p>Point it so the whole glowing frame is in view, from about where people will stand. A step to one side of the projector gives the strongest sense of depth.</p>`,
     S.cams.length > 1 ? `<select id="camsel" aria-label="Camera">${S.cams.map((c, i) => `<option value="${i}" ${c.deviceId === S.camId ? 'selected' : ''}></option>`).join('')}</select>` : '',
     `<p class="small" style="margin-top:12px">An iPhone near this Mac can appear in the list as a camera, and is easier to place than a laptop.</p>`,
     `<div class="row"><button class="go" data-a="scan" ${stream ? '' : 'disabled'}>Next: scan</button>${stream ? '' : '<button class="alt" data-a="cam">Try the camera again</button>'}</div>`),
-  scan: () => h(S.pretend ? 'Read the stone' : 'Read the shape', `<p>${S.pretend ? `A pretend projector throws stripes at a pretend ${set0 ? 'shelf' : 'chapel'}. A pretend camera works out where each pixel landed.` : 'The projector shows stripes while the camera works out where every pixel lands. This screen goes black and a chime tells you it is done.'}</p>`,
+  scan: () => h(S.pretend ? 'Read the stone' : 'Read the shape', `<p>${S.pretend ? 'This is how a real scan goes: a pretend projector throws stripes, and a pretend camera works out where each pixel landed.' : 'The projector shows stripes while the camera works out where every pixel lands. This screen goes black and a chime tells you it is done.'}</p>`,
     `<p class="small">The stripes flash. Look away, or skip this, if flashing patterns bother you.</p>`,
-    `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}${S.pretend ? `<button class="alt" data-a="swap">${set0 ? 'Use the chapel' : 'Use a shelf'}</button>` : ''}</div>`,
-    !E ? '<p class="small" style="margin-top:12px">Open the light window first (step 1).</p>' : ''),
+    `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>`,
+    !E ? '<p class="small" style="margin-top:12px">Open the light window first.</p>' : ''),
   shape: () => { const s = S.surface, deep = s.reliefPx > 2.2 * s.cell; return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}</div>`,
     `<p>${S.tool === 'tap' ? 'Tap an object to light only that. Tap more to add them.' : S.tool === 'halo' ? 'The bright part gets the halo in Vespers. Tap something else to move it there.' : S.tool === 'add' ? 'Paint where light should go.' : 'Rub out where light should not go.'}</p>`,
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
-    `<div class="row"><button class="go" data-a="flow">Let it flow</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
+    `<div class="row"><button class="go" data-a="next">${{ exhibit: 'Let it flow', play: 'Dance here', stars: 'Open the sky' }[S.mode]}</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
   flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(i => SCENES[i].name).join(' + ') : `${L.length} layers of light`,
     `<p>${!L.length ? 'Tap a scene to light it.' : one ? SCENES[L[0]].note + '. Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
     `<div class="scenes">${FIGURES.map(sceneBtn).join('')}</div><h3>Fractals</h3><div class="scenes">${FRACTALS.map(sceneBtn).join('')}</div>`, `<details id="washes" ${S.washes ?? has(WASHES) ? 'open' : ''}><summary>Scenes that fill the surface</summary><div class="scenes">${WASHES.map(sceneBtn).join('')}</div></details>`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
     slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4], FIGURES) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
-  music: () => h('Give it something to hear', `<p>${{ off: 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.', mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step and Flow.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' }[ear.kind]}</p>`,
-    `<div class="scenes">${Object.entries(EARS).filter(([k]) => k !== 'tab' || (!touch && navigator.mediaDevices?.getDisplayMedia)).map(([k, n]) => `<button data-ear="${k}" aria-pressed="${ear.kind === k}">${n}</button>`).join('')}</div>`,
-    ear.kind === 'off' ? '' : '<div id="meter" aria-hidden="true"><i></i><i></i><i></i><b></b></div>',
-    ear.kind === 'code' ? `<label class="sl"><span>Threat</span><input type="range" id="threat" min="0" max="1" step=".01" value="${ear.m.code.threat}"><output></output></label><p class="small" id="crs"></p>` : '',
-    `<div class="row">${ear.kind === 'song' ? `<button class="alt" data-a="pause">${ear.audio.paused ? 'Play' : 'Pause'}</button>` : ''}<button class="alt" data-a="flow">Back to scenes</button><button class="alt" data-a="bare">Hide this</button></div>`),
+  stars: () => { const d = new Date((E?.sky?.clock ?? Date.now()) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16); return h(`The sky over ${sky.place}`, `<p id="skysay" aria-live="off">${skyLine()}</p>`,
+    `<div class="pair"><button class="${sky.exact ? 'alt' : 'go'}" data-a="locate">Use my location</button><form id="where"><input id="city" list="cities" autocomplete="off" aria-label="City or coordinates" placeholder="City, or 42.37, -71.18"></form></div>`,
+    `<h3>When</h3><div class="scenes four"><button data-when="now" aria-pressed="${sky.when === null && sky.rate === 1}">Now</button><button data-when="tonight" aria-pressed="${!!S.night && sky.when !== null}">Tonight</button><input type="datetime-local" id="moment" value="${d}" aria-label="Date and time" class="wide"></div><div class="scenes four">${[[1, 'Real time'], [60, 'Minute a second'], [600, 'Ten minutes'], [3600, 'Hour']].map(([r, n]) => `<button data-rate="${r}" aria-pressed="${sky.rate === r}">${n}</button>`).join('')}</div>`,
+    `<h3>Where the light lands</h3><div class="dialrow"><div id="dial" role="slider" tabindex="0" aria-label="${sky.up ? 'Direction the top of the picture points' : 'Direction the wall is in'}" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${Math.round(turned())}" aria-valuetext="${bearing(turned())}"><div>${['N', 'E', 'S', 'W'].map(c => `<i><b>${c}</b></i>`).join('')}</div></div><div><div class="scenes"><button data-up="1" aria-pressed="${sky.up}">Ceiling</button><button data-up="0" aria-pressed="${!sky.up}">Wall</button></div><p class="small" id="facing">${facing()}</p>${touch ? '<button class="link" data-a="compass">Use this phone’s compass</button>' : ''}</div></div>`,
+    `<h3>How much sky</h3><div class="scenes three"><button data-fov="life" aria-pressed="${sky.life}">Life size</button><button data-fov="wide" aria-pressed="${!sky.life && sky.fov <= 130}">Wide</button><button data-fov="all" aria-pressed="${!sky.life && sky.fov > 130}">All of it</button></div>`,
+    `<div class="cks">${[['lines', 'Constellations'], ['names', 'Names'], ['trails', 'Star trails'], ['meteors', 'Shooting stars'], ['moon', 'Moon']].map(([k, n]) => `<label class="ck"><input type="checkbox" data-sky="${k}" ${sky[k] ? 'checked' : ''}>${n}</label>`).join('')}</div>`,
+    skySlide('limit', 'Darkness', 3.2, 7.4, .1), flat() ? '' : skySlide('stone', 'Stone', 0, 1, .02), sky.up || sky.life ? '' : skySlide('fov', 'Width', 30, 200, 1), sky.up ? '' : skySlide('tilt', 'Look up', 0, 85, 1),
+    `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + earName(ear.kind)}</button><button class="alt" data-a="bare_">Hide this</button></div>`); },
+  music: () => { const st = S.mode === 'stars', k = ear.kind, sc = SCORES.find(q => q.id === k), made = SCORES.map(q => [q.id, q.name]), room_ = [['code', 'Code Red'], ['mic', 'Room microphone'], ['song', 'A song'], ...(!touch && navigator.mediaDevices?.getDisplayMedia ? [['tab', 'A Chrome tab']] : [])], b = ([q, n]) => `<button data-ear="${q}" aria-pressed="${k === q}">${n}</button>`;
+    return h(st ? 'Let the sky play' : 'Give it something to hear', `<p>${S.tuning ? 'Tuning up.' : sc ? (st && k === 'frisky' ? 'Every bright star above you is a pin on the cylinder. A line crosses the sky, and each star rings as it passes: higher in the sky, higher note.' : st && k === 'orbit' ? 'A beam sweeps your horizon like radar. Bright stars are the kick, planets the rimshot, the rest the hats.' : `${sc.wall} From ${sc.from}.`) : { off: st ? 'Two of these play the sky itself: the music box is pinned with your stars, and the radar sweeps them.' : 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.', mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' }[k]}</p>`,
+    `<h3>Made as it plays</h3><div class="scenes three">${made.map(b).join('')}</div><h3>${st ? 'Or' : 'Or listen to'}</h3><div class="scenes">${room_.map(b).join('')}</div>`, k === 'off' ? '' : `<div id="meter" aria-hidden="true"><i></i><i></i><i></i><b></b></div>`,
+    k === 'code' ? `<label class="sl"><span>Threat</span><input type="range" id="threat" min="0" max="1" step=".01" value="${ear.m.code.threat}"><output></output></label><p class="small" id="crs"></p>` : '',
+    `<div class="row">${k === 'off' ? '' : '<button class="alt" data-ear="off">Silence</button>'}${k === 'song' ? `<button class="alt" data-a="pause">${ear.audio.paused ? 'Play' : 'Pause'}</button>` : ''}<button class="alt" data-a="bare_">Hide this</button></div>`); },
 };
-const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code: 'Code Red', off: 'Silence' };
+const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code: 'Code Red', off: 'Silence' }, earName = k => EARS[k] || SCORES.find(q => q.id === k)?.name || 'Silence';
+const bearing = a => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(a / 45) % 8], facing = () => sky.up ? `The top of the picture points ${bearing(sky.faceUp)}. Turn it until the N on the ceiling points north.` : `You look ${bearing(sky.face)} when you face this wall.`;
+const skySlide = (k, n, a, b, st) => `<label class="sl"><span>${n}</span><input type="range" id="sky-${k}" data-skyk="${k}" min="${a}" max="${b}" step="${st}" value="${sky[k]}"><output>${skyOut(k)}</output></label>`, skyOut = k => ({ limit: v => v < 4.4 ? 'City' : v < 5.8 ? 'Town' : v < 6.7 ? 'Country' : 'Desert', stone: v => v < .08 ? 'Clear' : v > .85 ? 'Gaps' : Math.round(v * 100) + '%', fov: v => Math.round(v) + '°', tilt: v => Math.round(v) + '°' })[k](sky[k]);
 const layerRow = i => `<div class="lay"><label class="sl"><span>${SCENES[i].name}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${SCENES[i].name} level"></label><button data-only="${i}" aria-label="Only ${SCENES[i].name}">Only</button></div>`;
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
-  try { await ear.listen(kind, file); } catch (e) { S.msg = e.name === 'NotAllowedError' ? (kind === 'tab' ? 'Nothing was shared.' : 'The sound is blocked. Allow it from the icon in the address bar, then try again.') : e.message === 'noaudio' ? 'That share had no sound. Pick a Chrome tab and turn on “Also share tab audio”.' : 'That did not play. Try another source.'; }
-  render();
+  const sc = SCORES.some(q => q.id === kind); if (sc) { S.tuning = true; render(); }
+  try { await ear.listen(kind, file, S.mode === 'stars' && ['frisky', 'orbit'].includes(kind) ? { sky: skyScore } : {}); } catch (e) { console.warn(e); S.msg = e.name === 'NotAllowedError' ? (kind === 'tab' ? 'Nothing was shared.' : 'The sound is blocked. Allow it from the icon in the address bar, then try again.') : e.message === 'noaudio' ? 'That share had no sound. Pick a Chrome tab and turn on “Also share tab audio”.' : 'That did not play. Try another source.'; }
+  S.tuning = false; render();
 }
 $('#song').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) hear('song', f); };
 // phones: never leave the microphone on in the background
 document.addEventListener('visibilitychange', () => { if (document.hidden && touch && ear.kind !== 'off') { const mic = ear.kind === 'mic'; ear.stop(); if (mic) S.msg = 'The microphone went off when you left.'; render(); } });
-(function meter() { requestAnimationFrame(meter); if (S.step !== 'music') return; const el = $('#meter'), m = ear.m; if (el) { ['bass', 'mid', 'high'].forEach((k, i) => { el.children[i].style.transform = `scaleX(${m[k].toFixed(3)})`; }); el.children[3].style.transform = `scale(${(.35 + .65 * m.kick).toFixed(3)})`; }
+(function meter() { requestAnimationFrame(meter); if (S.step !== 'music') return; const el = $('#meter'), m = ear.m; if (el && ear.kind !== 'off') { ['bass', 'mid', 'high'].forEach((k, i) => { el.children[i].style.transform = `scaleX(${m[k].toFixed(3)})`; }); el.children[3].style.transform = `scale(${(.35 + .65 * m.kick).toFixed(3)})`; }
   const c = m.code, t = $('#crs'); if (c && t) { const T = `D ${MODE_NAMES[c.mode]}, ${c.dark > .6 ? 'dark' : c.dark > .4 ? 'dusky' : 'open'} harmony. Feeds are simulated, except the Doomsday Clock. ${!(look.layers[14] > 0) ? '' : c.cams?.list().length ? 'Cameras: ' + c.cams.list().slice(0, 3).map(q => q.name).join(', ') + '.' : c.camErr ? 'The cameras would not load.' : 'Finding live cameras.'}`; if (t.textContent !== T) t.textContent = T; const o = $('#threat').nextElementSibling, v = Math.round(c.threat * 100) + '%'; if (o.textContent !== v) o.textContent = v; } })();
 const slider = (k, n, a, b, s, src = 'look') => { const v = (src === 'look' ? look : scanOpt)[k]; return `<label class="sl"><span>${n}</span><input type="range" id="${src}-${k}" data-k="${k}" data-src="${src}" min="${a}" max="${b}" step="${s}" value="${v}"><output>${+(+v).toFixed(3)}</output></label>`; };
 
 function render() {
-  const st = S.step; body.dataset.step = st; body.classList.toggle('cam', !S.pretend && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', st === 'hello');
-  const y = card.scrollTop; card.innerHTML = VIEW[st]() + (S.msg ? `<p class="small" role="status" style="color:var(--sun);margin-top:14px"></p>` : ''); if (S.msg) card.lastElementChild.textContent = S.msg; card.scrollTop = y;
+  const st = S.step, home = st === 'hello'; body.dataset.step = st; body.dataset.mode = S.mode; body.dataset.kind = S.kind; body.classList.toggle('cam', !S.pretend && S.kind === 'real' && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', home || st === 'place');
+  $('#menu').hidden = !home; card.hidden = home; $('#modes').hidden = home; document.querySelectorAll('#modes button').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === S.mode)); $('#shop').hidden = home || S.mode === 'play' || st === 'place';
+  if (home) return; const y = card.scrollTop, act = document.activeElement?.id, list = steps(); if (!list.includes(st)) list.push(st);
+  card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act && act !== 'card') document.getElementById(act)?.focus?.({ preventScroll: true });
   const sel = $('#camsel'); if (sel) { [...sel.options].forEach((o, i) => { o.textContent = S.cams[i].label || `Camera ${i + 1}`; }); sel.onchange = () => openCam(S.cams[sel.value].deviceId); }
-  $('#dots').innerHTML = st === 'hello' ? '' : STEPS.map(([id, n], i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${n}">${i + 1}<span>${n}</span></button>`).join('');
-  if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
+  if (st === 'stars') dial(); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
+}
+// turn the dial by dragging round it, or with the arrow keys
+function dial() {
+  // looking up, the compass is mirrored: with north at the top, east is on the left
+  const d = $('#dial'); if (!d) return; const key = sky.up ? 'faceUp' : 'face', k = sky.up ? -1 : 1, draw = a => { d.querySelectorAll('i').forEach((e, i) => { const t = k * (i * 90 - a); e.style.transform = `rotate(${t}deg)`; e.firstChild.style.transform = `rotate(${-t}deg)`; }); d.setAttribute('aria-valuenow', Math.round(a)); d.setAttribute('aria-valuetext', bearing(a)); $('#facing').textContent = facing(); }, put = a => { a = ((a % 360) + 360) % 360; setSky({ [key]: Math.round(a) }, false); draw(a); };
+  let last = null, at = 0; const ang = e => { const r = d.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI; }; draw(sky[key]);
+  d.onpointerdown = e => { last = ang(e); at = sky[key]; d.setPointerCapture(e.pointerId); e.preventDefault(); d.focus(); }; d.onpointermove = e => { if (last === null) return; const q = ang(e), t = ((q - last + 540) % 360) - 180; last = q; at -= k * t; put(at); }; d.onpointerup = d.onpointercancel = () => { last = null; };
+  d.onkeydown = e => { const q = { ArrowLeft: 5, ArrowUp: 5, ArrowRight: -5, ArrowDown: -5 }[e.key]; if (q) { e.preventDefault(); e.stopPropagation(); put(sky[key] + q * k); } };
 }
 const ACT = {
-  pretend, light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: doScan, flow: () => go('flow'), music: () => go('music'), bare: () => body.classList.add('bare'), pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
+  mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: doScan, flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
-  everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); }, swap: () => { set0 = 1 - set0; pretend(); },
+  everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); },
 };
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.a) ACT[d.a](); else if (d.step) go(d.step); else if (d.tool) { S.tool = d.tool; render(); }
+  const b = e.target.closest('button'); if (!b || b.closest('#game')) return; const d = b.dataset;
+  if (d.a) ACT[d.a]?.(); else if (d.step) go(d.step); else if (d.mode) pick(d.mode); else if (d.set) demo(d.set);
+  else if (d.when) { const night = d.when === 'tonight'; S.night = night; setSky({ when: night ? E?.sky?.tonight().getTime() ?? null : null, rate: 1 }); }
+  else if (d.rate) { const r = +d.rate, k = E?.sky; setSky(r === 1 && sky.rate !== 1 && k ? { rate: 1, when: k.clock } : { rate: r }); } else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) setSky(d.fov === 'life' ? { life: true } : { life: false, fov: d.fov === 'all' ? 190 : 105, ...(d.fov === 'all' && !sky.up ? { tilt: 62 } : {}) }); else if (d.tool) { S.tool = d.tool; render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
   else if (d.ear) hear(d.ear);
   else if (d.pal) { set({ palette: d.pal }); render(); }
 });
 document.addEventListener('toggle', e => { if (e.target.id === 'washes') S.washes = e.target.open; }, true);
-document.addEventListener('click', e => { if (e.target.id === 'stage' && (S.step === 'flow' || S.step === 'music')) body.classList.toggle('bare'); });
+const refit = () => setTimeout(() => { if (bare) fitBare(); }, 60);
+document.addEventListener('click', e => { if (e.target.id === 'stage' && ['flow', 'music', 'stars'].includes(S.step)) { body.classList.toggle('bare'); refit(); } });
+document.addEventListener('pointerover', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b) { clearInterval(cycle); preview(b.dataset.mode); } }); document.addEventListener('focusin', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b && b.matches(':focus-visible')) { clearInterval(cycle); preview(b.dataset.mode); } });
+document.addEventListener('submit', e => { if (e.target.id !== 'where') return; e.preventDefault(); const p = find($('#city').value); if (p) { S.msg = ''; setSky({ lat: p.lat, lon: p.lon, place: p.n, exact: false }); } else { S.msg = 'That place is not in the list. Try a bigger city nearby, or coordinates such as 42.37, -71.18.'; render(); } });
+document.addEventListener('change', e => { const t = e.target; if (t.id === 'moment' && t.value) S.night = false, setSky({ when: new Date(t.value).getTime(), rate: sky.rate }); if (t.id === 'city' && find(t.value) && t.value.length > 3) $('#where').requestSubmit(); if (t.dataset.sky) { const k = t.dataset.sky; setSky({ [k]: k === 'lines' ? (t.checked ? .45 : 0) : t.checked }); } });
 document.addEventListener('input', e => {
-  const t = e.target; if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
+  const t = e.target; if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
   if (t.dataset.src === 'scan') { scanOpt[k] = v; store.set('scan', scanOpt); } else set({ [k]: v });
   const o = t.parentElement.querySelector('output'); if (o) o.textContent = +(+v).toFixed(3);
 });
 function key(k) {
+  if (game) return; if (S.step === 'stars' || (S.step === 'music' && S.mode === 'stars')) { if (k === 'Escape') body.classList.remove('bare'), refit(); if (k === 'h') body.classList.toggle('bare'), refit(); if (k === 'f' && S.kind === 'bare') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (k === 'l') setSky({ lines: sky.lines ? 0 : .45 }); if (k === 'n') setSky({ names: !sky.names }); return; }
   if (S.step !== 'flow' && S.step !== 'music') return;
   if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); const now = E?.order.at(-1), L = { ...look.layers }, v = L[now] || 1; let n = O.indexOf(now); do n = (n + (k === 'ArrowRight' ? 1 : O.length - 1) + O.length) % O.length; while (L[O[n]] > 0 && O[n] !== now); delete L[now]; L[O[n]] = v; set({ layers: L }); render(); }
   if (k === ' ') { const P = Object.keys(PALETTES); set({ palette: P[(P.indexOf(look.palette) + 1) % P.length] }); render(); }
@@ -241,5 +338,8 @@ $('#workx').onclick = () => { $('#work').hidden = true; if (S.step !== 'hello') 
 $('#home').onclick = () => go('hello');
 addEventListener('pagehide', closeLight);
 
-window.__gf = { S, look, get E() { return E; }, get room() { return room; } };
-try { background(); render(); } catch (e) { card.innerHTML = '<h1>No WebGL here</h1><p>FlowScape needs a browser with WebGL 2, such as a recent Chrome or Safari.</p>'; console.error(e); }
+window.__gf = { S, look, sky, ear, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
+document.body.insertAdjacentHTML('beforeend', '<datalist id="cities"></datalist>'); import('./places.js').then(m => { $('#cities').innerHTML = m.CITIES.map(c => `<option value="${c.n}">`).join(''); });
+// flowscape/#stars, #play or #exhibit go straight there; #play=mantel also picks the room
+const jump = () => { const [m, q] = location.hash.slice(1).split('='); if (!MODES[m]) return false; S.mode = m; if (q && SPACES.some(x => x.id === q && x.not !== m)) { demo(q); return true; } go('place'); return true; };
+try { if (!jump()) { background(); render(); } } catch (e) { card.innerHTML = '<h1>No WebGL here</h1><p>FlowScape needs a browser with WebGL 2, such as a recent Chrome or Safari.</p>'; console.error(e); }

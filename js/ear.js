@@ -1,11 +1,13 @@
 // Hears music and boils it down to a few numbers the figures can dance to.
 import { CodeRed } from './codered.js';
+import { SCORES, open } from './scores/index.js';
+export { SCORES };
 
 export class Ear {
   constructor() { this.kind = 'off'; this.m = { level: .4, bass: 0, mid: 0, high: 0, kick: 0, hits: 0, snaps: 0, code: null }; this.max = [.02, .02, .02, .02]; this.flux = [[], []]; this.last = [0, 0]; this.t = 0; this.nextK = 1; this.nextS = .5; }
   async ctx() { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') await this.ac.resume(); if (!this.an) { this.an = this.ac.createAnalyser(); this.an.fftSize = 2048; this.an.smoothingTimeConstant = .35; this.bins = new Float32Array(1024); this.db = new Float32Array(1024); this.raw = new Float32Array(2048); this.prev = new Float32Array(1024); } return this.ac; }
-  // kind: off, mic, song, tab, code
-  async listen(kind, file) {
+  // kind: off, mic, song, tab, code, or one of the scores
+  async listen(kind, file, opts = {}) {
     const ac = kind === 'off' ? null : await this.ctx(); let stream = null;
     if (kind === 'mic') stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     if (kind === 'tab') { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false } }); if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); throw new Error('noaudio'); } }
@@ -13,8 +15,9 @@ export class Ear {
     if (stream) { this.stream = stream; this.src = ac.createMediaStreamSource(stream); this.src.connect(this.an); stream.getAudioTracks()[0].onended = () => { this.stop(); this.onend?.(); }; }
     if (kind === 'song') { const a = this.audio = new Audio(URL.createObjectURL(file)); a.loop = true; this.src = ac.createMediaElementSource(a); this.src.connect(this.an); this.src.connect(ac.destination); await a.play(); }
     if (kind === 'code') { this.src = ac.createGain(); this.src.connect(this.an); this.src.connect(ac.destination); this.m.code = new CodeRed(ac, this.src); }
+    if (SCORES.some(s => s.id === kind)) { const src = this.src = ac.createGain(); src.connect(this.an); src.connect(ac.destination); const s = await open(kind, ac, src, { slow: true, seed: 1 + Math.floor(Math.random() * 1e6), ...opts }); if (this.src !== src) { s.close(); setTimeout(() => src.disconnect(), 2500); return; } this.score = s; s.scene('free'); }
   }
-  stop() { this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; if (this.audio) { this.audio.pause(); URL.revokeObjectURL(this.audio.src); this.audio = null; } const c = this.m.code, s = this.src; if (c) { c.stop(); setTimeout(() => s.disconnect(), 1700); } else s?.disconnect(); this.m.code = null; this.m.wave = null; this.src = null; this.kind = 'off'; }
+  stop() { this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; if (this.audio) { this.audio.pause(); URL.revokeObjectURL(this.audio.src); this.audio = null; } const c = this.m.code, s = this.src; if (c) { c.stop(); setTimeout(() => s.disconnect(), 1700); } else if (this.score) { this.score.close(); this.score = null; setTimeout(() => s?.disconnect(), 5000); } else s?.disconnect(); this.m.code = null; this.m.wave = null; this.src = null; this.kind = 'off'; }
   step(dt) {
     const m = this.m, up = (k, v, a, r) => { m[k] += (v - m[k]) * Math.min(1, dt * (v > m[k] ? a : r)); }; this.t += dt; m.kick *= Math.exp(-dt * 4.2);
     if (this.kind === 'off') { // a slow breath of its own

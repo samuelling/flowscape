@@ -129,6 +129,18 @@ vec3 tint(float m,vec3 P,vec3 N){ float wv=.93+.09*sin(P.x*420.)*sin(P.y*420.+P.
 float gourd(vec3 p){ float a=length(p*vec3(1,.95,1))-.36; float b=length(p-vec3(.02,.44,0))-.21; float c=length(vec2(length(p.xz-vec2(.03,0))-.085,p.y-.68))-.03; return smin(smin(a,b,.16),c,.06); }
 vec2 map(vec3 p){ float w=p.z+.75+.012*sin(p.x*5.)*sin(p.y*4.+1.); vec2 r=vec2(min(w,p.y+.8),0.); r=U(r,vec2(gourd(p-vec3(-.05,-.45,.02)),1.)); vec3 q=p-vec3(.92,-.5,-.05); q.xz=rot(q.xz,.55); r=U(r,vec2(box(q,vec3(.27,.3,.24),.02),2.)); q=p-vec3(.9,-.05,-.08); q.xz=rot(q.xz,-.25); r=U(r,vec2(box(q,vec3(.17,.15,.17),.015),3.)); q=p-vec3(-.95,-.5,-.18); q.yz=rot(q.yz,.32); r=U(r,vec2(ring(q,.23,.075),4.)); return U(r,vec2(length(p-vec3(-.62,-.66,.32))-.14,5.)); }
 vec3 tint(float m,vec3 P,vec3 N){ return m==1.?vec3(.86,.82,.76):m==2.?vec3(.74,.70,.66):m==3.?vec3(.86):m==4.?vec3(.70,.76,.76):m==5.?vec3(.88,.74,.66):vec3(.80,.78,.74); }` },
+
+{ id: 'vault', name: 'Vaulted ceiling', note: 'Looking straight up at Gothic ribs', up: true, not: 'play', cam: [.42, -.34, 3.35], at: [.0, .0, -.35], atTall: [.0, .0, -.35], fov: 2.75, tall: 2.3, lamp: [-.55, .30, 3.45], aim: [0, 0, -.35], zoom: 2.45, glsl: `
+// up is away from the camera: two crossing barrels, ribs where they meet, bosses where ribs meet
+vec2 bay(vec2 p){ return mod(p+vec2(.80,.72),vec2(1.60,1.44))-vec2(.80,.72); }
+float roof(vec2 q){ vec2 u=clamp(abs(q)/vec2(.80,.72),0.,.9995); float a=pow(max(1.-pow(u.x,1.7),0.),.62), b=pow(max(1.-pow(u.y,1.7),0.),.62); return -.78*max(a,b)+.05; }
+float ln(vec2 q,vec2 a,vec2 b){ vec2 d=b-a; return length(q-a-d*clamp(dot(q-a,d)/dot(d,d),0.,1.)); }
+vec2 map(vec3 p){ vec2 q=bay(p.xy),m=abs(q); float z=roof(q); vec2 r=vec2((p.z-z)*.42,0.);
+  float di=abs(m.x*.72-m.y*.80)/length(vec2(.72,.80)); float t1=min(ln(m,vec2(.80,.72),vec2(.30,0.)),ln(m,vec2(.80,.72),vec2(0.,.28))); float rid=min(m.y+step(.42,m.x)*9.,m.x+step(.40,m.y)*9.), tr=min(.80-m.x,.72-m.y);
+  float h=p.z-z; float d=max(di-.030,h-.075); d=min(d,max(di-.016,h-.105)); d=min(d,max(t1-.020,h-.060)); d=min(d,max(rid-.016,h-.050)); d=min(d,max(tr-.050,h-.085)); d=min(d,max(tr-.026,h-.120)); r=U(r,vec2(d*.42,1.));
+  float R=length(q), an=atan(q.y,q.x); float bs=max(R-.112-.014*cos(an*8.),h-.130); bs=max(bs,-max(abs(R-.072)-.010,.110-h)); bs=min(bs,length(vec3(q*1.,(h-.13)*1.2))-.045); float b2=min(length(m-vec2(.30,0.)),length(m-vec2(0.,.28))); bs=min(bs,max(b2-.048,h-.100)); r=U(r,vec2(bs*.45,2.));
+  float cl=length(m-vec2(.80,.72)), ca=cos(atan(m.y-.72,m.x-.80)*8.); float cr=mix(.165,.050,smoothstep(-.10,.24,p.z)); float col=max((cl-cr-.008*ca)*.7,p.z-.24); col=min(col,length(vec2(cl-.135,p.z-.02))-.026); col=min(col,length(vec2(cl-.092,p.z-.13))-.018); r=U(r,vec2(length(vec3(m-vec2(.80,.72),(p.z-.265)*.9))-.058,2.)); r=U(r,vec2(col*.7,1.)); return r; }
+vec3 tint(float m,vec3 P,vec3 N){ vec2 q=bay(P.xy); if(m==2.) return vec3(.80,.66,.38)*(.85+.3*vn(P.xy*60.)); if(m==1.) return vec3(.80,.77,.71)*(.90+.14*fb(P.xy*9.)); float c=abs(q.x)/.80>abs(q.y)/.72?q.y:q.x; float jo=smoothstep(.0,.10,fract(c*13.))*.10+.90; return vec3(.70,.69,.68)*jo*(.90+.16*fb(P.xy*5.)); }` },
 ];
 export const ROOM = s => LIB + `uniform vec2 uRes; uniform float uPAsp; uniform vec3 uCam,uAt,uLamp,uAim; uniform float uFit,uZoom; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
 ` + s.glsl + `

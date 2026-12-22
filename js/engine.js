@@ -327,6 +327,7 @@ export class Engine {
   tick(dt) {
     dt = Math.min(dt, .05);
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
+    if (this.mode === 'sky' && this.sky) return this.sky.tick(dt);
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
     this.fade(dt);
     if (s.drift && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }

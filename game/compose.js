@@ -1,6 +1,7 @@
 // Writes the four movements of a level for whatever was scanned. Every one is played through by the solver before it is offered.
 import { TALL } from './terrain.js';
 import { Rules, R, air, DIRS, points } from './rules.js';
+import { copy, rehearse, settle } from './pen.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), B = () => R.breath * R.slack;
 
 export class Composer {
@@ -9,6 +10,29 @@ export class Composer {
     this.white = []; this.connect(); this.hero = this.findEye(halo); this.start = this.firstStep(); this.approach();
   }
   pick(a) { return a[Math.floor(this.rnd() * a.length)]; }
+  // where a spot in the picture belongs: the ledge or lily under it
+  under(x, y, lilies = []) { let best = null; for (const l of [...this.rules.stone, ...lilies]) { if (x < l.x0 - .15 || x > l.x1 + .15) continue; const d = Math.abs(l.y(clamp(x, l.x0, l.x1)) - y); if (d < .5 && (!best || d < best.d)) best = { d, l }; } return best && best.l; }
+  // The next phrase from here. The solver writes it, then it is drawn by hand: once cleanly, twice with an unsteady hand. A step that does not come out as written is struck off and the solver asked again.
+  way(w, { tries = 8, budget = 3e6, ms = 900, max = 4, risky = null } = {}) {
+    const rules = this.rules, foes = w.foes, boss = foes[0]?.boss ? foes[0] : null, F = [...w.white, ...w.red], at = w.at, b = rules.board(F, foes, { x: at.x, y: at.y, f: this.under(at.x, at.y, F) || rules.lily(at.x, at.y) }, w.thorns), t0 = Date.now(); let loose = null;
+    const last = boss && boss.hits >= 2, next = boss && w.M.looks[Math.min(3, w.look + 1)], safe = n => last || !rules.sees({ ...boss, face: next[0], tilt: next[1] }, n.x, n.y) || rules.hidden(n.x, n.y, w.red);
+    for (const bold of boss ? risky === null ? [false, true] : [risky] : [false]) {
+      for (const m of b.N) for (const l of [m.nx, m.fly]) for (const e of l) e.bad = false;
+      for (let n = 0; n < tries && Date.now() - t0 < ms; n++) {
+        const r = boss ? this.through(b, bold ? () => true : safe, last) : rules.solve(b, { max, cuts: w.cuts, budget }); if (!r || (!boss && !r.solved)) break;
+        const steps = boss ? r.steps : r.phrases[0], h = rehearse(w, rules, b, steps, { risky: bold }), out = { line: rules.trace(b, steps), par: boss ? 3 - boss.hits : r.par, risky: bold, sure: !h.bad, p: h.p }; if (h.bad) { h.bad.bad = true; loose ||= out; continue; }
+        const s = [1, 2].map(seed => rehearse(w, rules, b, steps, { risky: bold, shake: .09, seed: seed * 977 + n })), f = s.find(x => x.bad); if (!f) return { ...out, firm: true, p: s[0].p }; if (!loose?.sure) loose = out; f.bad.bad = true;
+      }
+      if (loose?.sure) return loose;
+    }
+    return loose;
+  }
+  // Play a level through to the end, phrase by phrase, exactly as it will be asked for in the game. Nothing that fails this is ever offered.
+  prove(m, ms = 1200) {
+    const t0 = Date.now(), w = Object.assign(copy(this.rules, { at: m.start, foes: m.foes, white: m.white, thorns: m.thorns, cuts: m.cuts, looks: m.looks }), { thorns: m.thorns }); let n = 0, firm = 0;
+    while (w.foes.length) { if (n++ >= 6 || Date.now() - t0 > ms) return null; const r = this.way(w, { risky: false }); if (!r || !r.sure) return null; firm += r.firm ? 1 : 0; settle(w, r.p); w.foes = w.foes.filter(f => f.alive).map((f, i) => ({ ...f, i })); }
+    return { par: n, firm: firm / n };
+  }
   points(F) { const N = []; for (const f of F) for (const x of points(f)) N.push({ f, x, y: f.y(x) }); return N; }
   // everything that can be reached from a ledge and got back from (the best ledge, unless told which)
   web(F, root = null) {
@@ -18,6 +42,8 @@ export class Composer {
     for (const f of roots) { if (tried.has(f)) continue; const i = N.findIndex(m => m.f === f); if (i < 0) continue; const a = go([i], true), b = go([i], false), both = new Set([...a].filter(k => b.has(k))), feet = new Set([...both].map(k => N[k].f)); let len = 0; for (const x of feet) { tried.add(x); len += x.len; } if (!best || len > best.len) best = { N, in: both, out: a, feet, len }; }
     return best || { N, in: new Set(), feet: new Set(), len: 0 };
   }
+  // the web she lives in: the one round her feet, or, if that is a perch she can leave but not get back to, the big one below it
+  home(F, f) { const w = this.web(F, f); if (w.in.size > 5) return w; const big = this.web(F); return big.in.size > w.in.size && [...w.out || []].some(i => big.in.has(i)) ? big : w; }
   okLily(x, y, gap = .85) { const T = this.T; if (Math.abs(x) > T.W / 2 - .9 || y < .5 || y > TALL - 1.5 || !T.lit(x, y) || !T.lit(x, y + 1.1) || !T.lit(x - .5, y) || !T.lit(x + .5, y)) return false; for (const l of this.white) if (Math.hypot(l.x - x, l.cy - y) < 1.5) return false; for (const l of this.rules.stone) if (x > l.x0 - .3 && x < l.x1 + .3 && Math.abs(l.y(x) - y) < gap) return false; return true; }
   // White lilies already growing here: just enough that no part of the scene is cut off, and a scatter where there is little to stand on
   connect() {
@@ -70,57 +96,57 @@ export class Composer {
 
   movement(k, start = this.start, ms = 1500) {
     if (k === 3) return this.finale(start, ms);
-    const t0 = Date.now(), cuts = k === 0 ? 3 : R.cuts, small = this.T.W < 9; let best = null, tried = 0, solved = 0, far = null;
+    const t0 = Date.now(), cuts = k === 0 ? 3 : R.cuts, small = this.T.W < 9; let best = null, tried = 0, solved = 0, failed = 0, lean = 0, far = null;
     const good = [9, 9.6, 12.6][k];
     while (Date.now() - t0 < ms && tried < 400) {
       tried++; let thorns = [], white = this.white, first = [], plan = null;
-      if (k === 2 && tried < 300) {   // somewhere only blood can reach
+      if (k === 2 && tried < 300 && (best || Date.now() - t0 < ms * .5)) {   // somewhere only blood can reach; if this place will not have it, an ordinary knot will do
         if (!far) { const w0 = this.web([...this.rules.stone, ...this.white], start.f), one = new Map(); for (const p of this.stands(start, w0, small ? 2.5 : 3.2)) if (p.f.len < 5.5) { const g = this.siege(p, start); if (g && (!one.has(p.f) || this.rnd() < .5)) one.set(p.f, { T: p, ...g }); } far = [...one.values()].sort((a, b) => a.sum - b.sum).slice(0, 9); if (!far.length) { tried = 300; continue; } }
         const { T, ...sg } = this.pick(far); thorns = sg.thorns; white = sg.white;
         const F = [...this.rules.feet(thorns), ...white], w = this.web(F, F.find(l => l.id === start.f.id && l.kind === start.f.kind && start.x >= l.x0 - .05 && start.x <= l.x1 + .05) || start.f); if (w.feet.has(T.f)) continue; const goal = w.N.filter(n => n.f === T.f || (T.f.kind === 'stone' && n.f.id === T.f.id)), ways = [];
         for (const a of this.shore(w, start)) for (let d = 0; d < 4; d++) { const b = this.rules.bleed(a.x, a.y, ...DIRS[d]); if (goal.some(g => air(b.x, b.y, g.x, g.y) <= B()) && [...w.in].some(i => air(w.N[i].x, w.N[i].y, b.x, b.y) <= B())) ways.push(a); }
         if (!ways.length) continue; first = [this.pick(ways), T]; if (Math.hypot(first[0].x - T.x, first[0].y - T.y) < 1.5) continue; plan = w;
       }
-      const w = plan || this.web([...this.rules.stone, ...white], start.f), S = this.stands(start, w, k === 0 ? 2 : 1.8); if (S.length < 2) { if (tried > 30) break; continue; }
+      const w = plan || this.home([...this.rules.stone, ...white], start.f); let S = this.stands(start, w, k === 0 ? 2 : 1.8); if (S.length < 3) S = this.stands(start, w, 1.2); if (S.length < 2) { if (plan) { far = far.filter(q => q.T !== first[1]); if (!far.length) tried = 300; } else if (++lean > 30) break; continue; }
       const want = k === 0 ? 3 : k === 1 ? 4 : this.rnd() < .5 ? 5 : 4, P = this.spaced(S, want, 1.7, first) || this.spaced(S, want - 1, 1.4, first) || this.spaced(S, Math.max(2, first.length), 1.1, first); if (!P) continue;
       const foes = P.map((p, i) => this.foe(p, { shield: k === 1 ? i === 0 || this.rnd() < .2 : k === 2 ? i > 1 && this.rnd() < .35 : false }));
       if (!this.look2(foes, start)) continue;
-      const b = this.rules.board(white, foes, start, thorns), r = this.rules.solve(b, { max: k === 0 ? 1 : 4, cuts }); if (!r.solved) continue; solved++;
+      const b = this.rules.board(white, foes, start, thorns), r = this.rules.solve(b, { max: k === 0 ? 1 : 4, cuts, budget: 1.5e6 }); if (!r.solved) continue; solved++;
       const m = this.weigh(b, r, foes), trap = r.stats.ends ? r.stats.seen / r.stats.ends : 0, safe = r.stats.safe.size, tense = 1 - Math.abs(trap - .55) * 1.8; let sc, need = false;
       if (k === 0) sc = m.feet * .9 + Math.min(m.spread, 9) * .4 - Math.abs(m.len - 11) * .14 - m.turns * .3 + foes.length;
       else { sc = (r.par === 2 ? 3 : r.par === 3 ? 2.6 : 1) + 3.2 * tense + (safe >= 3 ? 1 : safe - 2) + Math.min(m.feet, 7) * .18 + Math.min(m.spread, 9) * .1 + foes.length * .25; if (k === 2 && thorns.length && sc + 4 > (best ? best.score : 0)) { const dry = this.rules.solve(b, { max: 4, blooms: false, cuts }); need = !dry.solved && !dry.gave; if (need) sc += 4; } }
-      if (!best || sc > best.score) best = { score: sc, foes, white, thorns, start, par: r.par, trap, safe, need, m, hint: this.rules.lines(b, r) };
+      if (best && sc + .5 <= best.score) continue; const lv = { score: sc, foes, white, thorns, start, cuts, par: r.par, trap, safe, need, m, hint: this.rules.lines(b, r) }, ok = this.prove(lv); if (!ok) { failed++; continue; } lv.score += ok.firm * .5; lv.par = ok.par; lv.firm = ok.firm; if (!best || lv.score > best.score) best = lv;
       if (best.score > good && tried > 12) break;
     }
-    if (!best) best = this.fallback(start); return Object.assign(best, { tried, solved, ms: Date.now() - t0, k, cuts });
+    if (!best) best = this.fallback(start); return Object.assign(best, { tried, solved, failed, ms: Date.now() - t0, k, cuts });
   }
   // nothing clever fits: one saint, somewhere she can certainly reach
   fallback(start) {
     const done = (foes, r, b) => ({ score: 0, foes, white: this.white, thorns: [], start, par: 1, m: {}, trap: 0, safe: 0, hint: r ? this.rules.lines(b, r) : [] });
-    for (let gap = 2; gap >= .8; gap -= .4) { const w = this.web([...this.rules.stone, ...this.white], start.f); for (const p of this.stands(start, w, gap)) for (const face of [-1, 1]) { const foes = [this.foe(p, { face })]; if (this.rules.sees(foes[0], start.x, start.y)) continue; const b = this.rules.board(this.white, foes, start), r = this.rules.solve(b, { max: 1 }); if (r.solved) return done(foes, r, b); } }
+    for (let gap = 2; gap >= .8; gap -= .4) { const w = this.home([...this.rules.stone, ...this.white], start.f); for (const p of this.stands(start, w, gap)) for (const face of [-1, 1]) { const foes = [this.foe(p, { face })]; if (this.rules.sees(foes[0], start.x, start.y)) continue; const b = this.rules.board(this.white, foes, start), r = this.rules.solve(b, { max: 1 }); if (r.solved) return done(foes, r, b); } }
     const x = clamp(start.x + (start.x > 0 ? -2.4 : 2.4), -this.T.W / 2 + 1, this.T.W / 2 - 1), l = this.rules.lily(x, clamp(start.y, .6, 7.5), true); this.white.push(l); const foes = [this.foe({ x, y: l.cy, f: l }, { face: x > start.x ? 1 : -1 })], b = this.rules.board(this.white, foes, start), r = this.rules.solve(b, { max: 1 }); return done(foes, r.solved ? r : null, b);
   }
 
   // The Regard: a great eye in the roundest thing here. Three cuts. It looks somewhere new after each, and there is always a place it cannot see.
   eye(face, tilt) { const h = this.hero; return { boss: true, x: h.x, y: h.y, r: h.r, face, tilt, half: .6, range: 14, shield: false }; }
   finale(start, ms) {
-    const t0 = Date.now(), h = this.hero; let best = null, tried = 0; const looks = [[1, -.95], [-1, -.95], [1, -.3], [-1, -.3], [1, -1.5708], [1, .45], [-1, .45]], F = [...this.rules.stone, ...this.white];
+    const t0 = Date.now(), h = this.hero; let best = null, tried = 0, failed = 0; const looks = [[1, -.95], [-1, -.95], [1, -.3], [-1, -.3], [1, -1.5708], [1, .45], [-1, .45]], F = [...this.rules.stone, ...this.white];
     while (tried < 120 && Date.now() - t0 < ms) {
-      tried++; const w = this.web(F, start.f), S = this.stands(start, w).filter(p => Math.hypot(p.x - h.x, p.y + .6 - h.y) > h.r + 1), P = (tried < 80 && this.spaced(S, 2, 2)) || this.spaced(S, 1, 1) || [], guards = P.map((p, i) => this.foe(p, { shield: i === 1 })); if (!this.look2(guards, start)) continue;
+      tried++; const w = this.home(F, start.f), S = this.stands(start, w).filter(p => Math.hypot(p.x - h.x, p.y + .6 - h.y) > h.r + 1), P = (tried < 80 && this.spaced(S, 2, 2)) || this.spaced(S, 1, 1) || [], guards = P.map((p, i) => this.foe(p, { shield: i === 1 })); if (!this.look2(guards, start)) continue;
       const order = looks.slice().sort(() => this.rnd() - .5).slice(0, 4); if (this.rules.sees(this.eye(...order[0]), start.x, start.y)) continue; let ok = true, sc = 0, at = start, hint = [], alive = guards.slice();
       for (let i = 0; i < 3 && ok; i++) { // from here, through the eye (and a guard if one is near), to somewhere the next look misses
         const foes = [this.eye(1, 0), ...alive], b = this.rules.board(this.white, foes, at), run = this.through(b, n => i === 2 || (!this.rules.sees(this.eye(...order[i + 1]), n.x, n.y) )); if (!run) { ok = false; break; }
         const share = run.safe / run.all; sc += share < .1 ? .2 : 1 - Math.abs(share - .4); at = { x: run.end.x, y: run.end.y, f: run.end.f }; hint.push(run.line); const last = foes[run.last]; alive = alive.filter((_, q) => !run.cut.has(q + 1)).map(e => ({ ...e, face: last.x > e.x ? 1 : -1 }));
       }
-      if (ok) { const s = sc + guards.length * .35 + (guards.length - alive.length) * .2; if (!best || s > best.score) best = { score: s, foes: [this.eye(...order[0]), ...guards], looks: order, white: this.white, thorns: [], start, par: 3, m: {}, trap: 0, safe: 0, hint }; if (tried > 20) break; }
+      if (ok) { const s = sc + guards.length * .35 + (guards.length - alive.length) * .2; if (!best || s > best.score) { const lv = { score: s, foes: [this.eye(...order[0]), ...guards], looks: order, white: this.white, thorns: [], start, cuts: R.cuts, par: 3, m: {}, trap: 0, safe: 0, hint }, ok = this.prove(lv); if (ok) best = lv; else failed++; } if (best && tried > 20) break; }
     }
-    if (!best) best = { score: 0, foes: [this.eye(1, -1.5708)], looks: [[1, -1.5708], [1, .45], [1, -1.5708], [-1, .45]], white: this.white, thorns: [], start, par: 3, m: {}, trap: 0, safe: 0, weak: true, hint: [] }; return Object.assign(best, { k: 3, tried, ms: Date.now() - t0, cuts: R.cuts });
+    if (!best) best = { score: 0, foes: [this.eye(1, -1.5708)], looks: [[1, -1.5708], [1, .45], [1, -1.5708], [-1, .45]], white: this.white, thorns: [], start, par: 3, m: {}, trap: 0, safe: 0, weak: true, hint: [] }; return Object.assign(best, { k: 3, tried, failed, ms: Date.now() - t0, cuts: R.cuts });
   }
   // shortest way through foe 0 that ends out of sight of the others still standing
-  through(b, okEnd) {
+  through(b, okEnd, last = false) {
     const { N, foes, vis } = b, n = foes.length, key = (i, m, l) => (i * 8 + m) * 4 + l, face = foes.map(e => [...foes.map(o => o.x > e.x ? 1 : -1), e.face]), s0 = { i: b.start, m: 0, l: n, from: null }, seen = new Set([key(b.start, 0, n)]), q = [s0]; let all = 0, safe = 0, end = null; const bits = m => (m & 1) + (m >> 1 & 1) + (m >> 2 & 1);
-    for (let h = 0; h < q.length; h++) { const c = q[h], a = N[c.i]; for (const list of [a.nx, a.fly]) for (const e of list) { if (N[e.to].on >= 0) continue; let m = c.m, l = c.l, ok = true; for (const [x, , side, graze] of e.cuts) if (!(m >> x & 1)) { if (graze || (side && side === -face[x][l])) { ok = false; break; } if (bits(m) < R.cuts) { m |= 1 << x; l = x; } } if (!ok) continue; const k = key(e.to, m, l); if (seen.has(k)) continue; seen.add(k); q.push({ i: e.to, m, l, from: c, edge: e }); } }
-    for (const c of q) { if (!(c.m & 1)) continue; all++; let ex = !okEnd(N[c.i]); for (let e = 1; e < n && !ex; e++) if (!(c.m >> e & 1) && vis[e][face[e][c.l] > 0 ? 1 : 0][c.i]) ex = true; if (ex && !b.veil[c.i]) continue; safe++; if (!end || bits(c.m) > bits(end.m)) end = c; }
-    if (!end) return null; const w = []; for (let x = end; x; x = x.from) w.unshift(x); const line = this.rules.trace(b, w), cut = new Set(); for (let e = 0; e < n; e++) if (end.m >> e & 1) cut.add(e); return { end: N[end.i], line, cut, last: end.l, all, safe };
+    for (let h = 0; h < q.length; h++) { const c = q[h], a = N[c.i]; for (const list of [a.nx, a.fly]) for (const e of list) { if (e.bad || N[e.to].on >= 0) continue; let m = c.m, l = c.l, ok = true; for (const [x, , side, graze] of e.cuts) if (!(m >> x & 1)) { if (graze || (side && side === -face[x][l])) { ok = false; break; } if (bits(m) < R.cuts) { m |= 1 << x; l = x; } } if (!ok) continue; const k = key(e.to, m, l); if (seen.has(k)) continue; seen.add(k); q.push({ i: e.to, m, l, from: c, edge: e }); } }
+    for (const c of q) { if (!(c.m & 1)) continue; all++; let ex = !okEnd(N[c.i]); for (let e = 1; e < n && !ex && !last; e++) if (!(c.m >> e & 1) && vis[e][face[e][c.l] > 0 ? 1 : 0][c.i]) ex = true; if (ex && !b.veil[c.i]) continue; safe++; if (!end || bits(c.m) > bits(end.m)) end = c; }
+    if (!end) return null; const w = []; for (let x = end; x; x = x.from) w.unshift(x); const line = this.rules.trace(b, w), cut = new Set(), steps = w.map(x => ({ i: x.i, edge: x.edge, got: new Set(foes.map((_, e) => e).filter(e => x.m >> e & 1)) })); for (let e = 0; e < n; e++) if (end.m >> e & 1) cut.add(e); return { end: N[end.i], line, steps, cut, last: end.l, all, safe };
   }
 }

@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Sky bench</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap"><body style="margin:0;background:#000"><canvas id="p" hidden></canvas><canvas id="r" style="display:block"></canvas><script type="module">
+import { Engine } from '../js/engine.js'; import { Room } from '../js/sim.js'; import { Sky, loadSky } from '../stars/sky.js';
+// begin({set, w, h, plain, ...sky options}): a pretend room, an exact scan, and the sky projected into it
+window.begin = async (o = {}) => { await document.fonts.load('400 28px Figtree').catch(() => {}); const w = o.w || 1280, h = o.h || 720, p = document.getElementById('p'), r = document.getElementById('r'); p.width = 1920; p.height = 1080; const E = window.E = new Engine(p); if (!o.plain) { r.width = w; r.height = h; const R = window.R = new Room(r, E, { w, h, set: o.set || 'chapel' }); E.setSurface(R.known()); } else { p.hidden = false; r.hidden = true; p.style.width = w + 'px'; } window.S = E.sky = new Sky(E, await loadSky()); S.set(o); S.show = o.show || 0; E.mode = 'sky'; E.set({ feather: .35 }); step(1); return S.info(); };
+window.step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) E.tick(dt); window.R?.show(o_.amb); }; window.o_ = window.o_ || {}; window.ready = 1;
+</script></body></html>

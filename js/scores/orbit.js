@@ -1,8 +1,8 @@
 // Orbitakt's radar (github.com/samuelling/orbitakt): a beam sweeps round and whatever it passes sounds. There it circles you and hits satellites;
 // here it circles her and hits the level. Saints are kicks, lilies are hats and rimshots, brambles are the gated hat. The puzzle is the pattern.
 const V = new URL('./vendor/orbitakt/', import.meta.url), mtof = m => 440 * 2 ** ((m - 69) / 12), SC = [[0, 2, 3, 7, 8], [0, 3, 5, 7, 10], [0, 2, 3, 5, 7, 9, 10], [0, 2, 5, 7, 10]];
-export async function orbit(ctx, out, { seed = 1, slow = false, points = null } = {}) {
-  const [a, b, p] = await Promise.all(['dsp.js', 'worklet.js', 'plate.js'].map(f => fetch(new URL(f, V)).then(r => r.text()))); if (!ctx.__orbit) { const u = URL.createObjectURL(new Blob([a + '\n' + b], { type: 'text/javascript' })); ctx.__orbit = ctx.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); } await ctx.__orbit; return new Orbit(ctx, out, new Function(p + '\nreturn makePlateIR;')(), seed, slow, points);
+export async function orbit(ctx, out, { seed = 1, slow = false, points = null, sky = null } = {}) {
+  const [a, b, p] = await Promise.all(['dsp.js', 'worklet.js', 'plate.js'].map(f => fetch(new URL(f, V)).then(r => r.text()))); if (!ctx.__orbit) { const u = URL.createObjectURL(new Blob([a + '\n' + b], { type: 'text/javascript' })); ctx.__orbit = ctx.audioWorklet.addModule(u).finally(() => URL.revokeObjectURL(u)); } await ctx.__orbit; const o = new Orbit(ctx, out, new Function(p + '\nreturn makePlateIR;')(), seed, slow, points); o.sky = sky; return o;
 }
 class Orbit {
   constructor(ctx, out, ir, seed, slow, points) {
@@ -15,7 +15,10 @@ class Orbit {
   list(t, L) { const o = { type: 'list', t, count: Math.min(12, L.length), phase: [], vel: [], pan: [], freq: [] }; L.sort((a, b) => a.d - b.d).slice(0, 12).forEach(p => { const ph = ((p.a / 6.2832) % 1 + 1) % 1, i = Math.round(ph * this.sc.length * 2); o.phase.push(ph); o.vel.push(Math.max(.25, 1 - .6 * Math.min(1, p.d))); o.pan.push(Math.sin(p.a) * .8); o.freq.push(t === 0 ? this.pitch(i % 3 === 0 ? 0 : i % 3 === 1 ? 4 : 2, 0) : t === 1 ? this.pitch(i, 2) : t === 2 ? this.pitch(i, 4) : this.pitch(i, 3)); }); this.node.port.postMessage(o); }
   // where everything is, seen from her: bearing clockwise from straight up, distance 0..1
   level({ x, y, foes = [], red = [], white = [], thorns = [] }) { const rel = A => A.map(p => ({ a: Math.atan2(p.x - x, p.y - y), d: Math.hypot(p.x - x, p.y - y) / 9 })); this.pts = null; this.list(0, rel(foes)); this.list(1, rel(red)); this.list(2, rel(white)); this.list(3, rel(thorns)); }
-  own() { if (!this.pts) return; for (let t = 0; t < 4; t++) this.list(t, this.pts.filter(p => p.k === t).map(p => ({ a: p.a = p.a + (p.w || 0), d: p.d }))); }
+  // the real sky: the beam goes round the compass, and what it crosses sounds. Bright stars are kicks, planets rimshots, the rest hats.
+  heaven() { const S = this.sky(), f = s => ({ a: s.az * Math.PI / 180, d: 1 - s.alt / 90 }), U = S.stars.filter(s => s.alt > 8).sort((a, b) => a.mag - b.mag); this.list(0, U.slice(0, 5).map(f)); this.list(1, S.planets.map(f)); this.list(2, U.slice(5, 17).map(f)); this.list(3, U.slice(17, 24).filter(s => s.alt < 45).map(f)); }
+  sweep_() { return this.sky ? [2, this.sweep * 2 * Math.PI, .3, 1] : null; }
+  own() { if (this.sky) return this.heaven(); if (!this.pts) return; for (let t = 0; t < 4; t++) this.list(t, this.pts.filter(p => p.k === t).map(p => ({ a: p.a = p.a + (p.w || 0), d: p.d }))); }
   scene(name, k = 0) {
     if (name === 'off') { this.set('run', 0); this.set('master', 0); clearInterval(this.iv); this.out.gain.setTargetAtTime(0, this.ctx.currentTime, .5); return; } this.set('run', 1); if (name === 'title') { this.own(); this.set('master', .5); this.set('bpm', 70); } if (name === 'plan') { this.root = 38 + (this.seed + k * 5) % 7; this.sc = SC[(this.seed + k) % 4]; } if (name === 'plan' || name === 'rest') { this.set('master', .46); this.set('bpm', 72 + k * 4); this.set('dub', .5); this.set('throwAmt', 0); } if (name === 'dance') { this.set('master', .9); this.set('bpm', 92 + k * 5); this.set('dub', .6); this.set('division', 4); } if (name !== 'dance') this.set('division', 2);
     if (name === 'bloom') { this.set('throwAmt', .7); this.set('master', .6); setTimeout(() => this.set('throwAmt', 0), 1600); } if (name === 'end' || name === 'free') { this.set('master', .8); this.set('bpm', 78); this.own(); clearInterval(this.iv); this.iv = setInterval(() => this.own(), 6000); }

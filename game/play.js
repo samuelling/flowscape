@@ -1,7 +1,8 @@
 // Sanguine, the game. Draw one line; she dances it.
 import * as T3 from './vendor/three.js';
 import { Terrain, TALL } from './terrain.js';
-import { Rules, R, air } from './rules.js';
+import { Rules, R } from './rules.js';
+import * as Pen from './pen.js';
 import { World } from './world.js';
 import { Stage } from './stage.js';
 import { Dancer, makeEnv, SCALE } from './dancer.js';
@@ -75,8 +76,8 @@ export class Play {
   snap() { return { at: { ...this.at }, foes: this.foes.map(f => ({ alive: f.alive, face: f.face, tilt: f.tilt, hits: f.hits })), red: this.red.map(l => [l.x, l.cy]), white: this.white.map(l => [l.x, l.cy]), look: this.look, cracks: this.cracks, t: this.t }; }
   // her turn: remember where we are, and ask whether it can still be done
   think() {
-    this.set('plan'); this.line = null; this.tsGoal = 1; this.history.push(this.snap()); this.where(); if (this.history.length > 1 || this.phrases) this.s('scene', 'rest', this.k); this.dancer.pose(this.under(this.at.x, this.at.y)?.kind === 'lily' && this.red.length ? 'hush' : 'idle'); this.dancer.yawGoal = this.at.x > 0 ? -.62 : .62; this.hud(); this.way = null; this.wayFor = this.history.length; const id = this.stamp = (this.stamp || 0) + 1, boss = this.foes.find(f => f.boss && f.alive), F = this.foes.filter(f => f.alive).map(({ x, y, face, shield, boss, r, tilt, half, range }) => ({ x, y, face, shield, boss, r, tilt, half, range }));
-    this.ask('check', { at: this.at, foes: F, red: this.red.map(l => ({ x: l.x, y: l.cy })), white: this.white.map(l => ({ x: l.x, y: l.cy })), thorns: this.M.thorns, cuts: this.cuts, eye: boss ? { next: this.M.looks[Math.min(3, this.look + 1)] } : null }).then(r => {
+    this.set('plan'); this.line = null; this.tsGoal = 1; this.history.push(this.snap()); this.where(); if (this.history.length > 1 || this.phrases) this.s('scene', 'rest', this.k); this.dancer.pose(this.under(this.at.x, this.at.y)?.kind === 'lily' && this.red.length ? 'hush' : 'idle'); this.dancer.yawGoal = this.at.x > 0 ? -.62 : .62; this.hud(); this.way = null; this.wayFor = this.history.length; const id = this.stamp = (this.stamp || 0) + 1, F = this.foes.filter(f => f.alive).map(({ x, y, face, shield, boss, r, tilt, half, range, hits }) => ({ x, y, face, shield, boss, r, tilt, half, range, hits }));
+    this.ask('check', { at: this.at, foes: F, red: this.red.map(l => ({ x: l.x, y: l.cy })), white: this.white.map(l => ({ x: l.x, y: l.cy })), thorns: this.M.thorns, cuts: this.cuts, look: this.look, looks: this.M.looks }).then(r => {
       if (id !== this.stamp) return; this.way = r.line || null; if (!r.ok && r.lily) { this.addWhite(r.lily.x, r.lily.y); this.s('mercy'); this.say('A white lily opens where you needed one.', 5); this.history.at(-1).white.push([r.lily.x, r.lily.y]); } else if (!r.ok) this.say('This one has closed up. Rewind a phrase and try another way.', 6); if (this.k === 0 && this.history.length === 1 && this.lineCount === 0) this.teach = this.rt + 1.6;
     }).catch(e => console.warn(e));
   }
@@ -90,56 +91,23 @@ export class Play {
   }
   hint() { if (this.mode !== 'plan' || !this.way) return this.s('no'); this.teach = this.rt; this.hinted = true; this.s('hint'); }
 
-  // ---- where she can stand
-  under(x, y, up = .30, down = .30) { let best = null; for (const l of [...this.feet || [], ...this.white, ...this.red]) { const lily = l.kind === 'lily', pad = lily ? .10 : .06; if (x < l.x0 - pad || x > l.x1 + pad) continue; const g = l.y(clamp(x, l.x0, l.x1)), d = y - g; if (d > up || d < -down) continue; if (!best || Math.abs(d) < best.d) best = { d: Math.abs(d), f: l, y: g, kind: l.kind }; } return best; }
-  faces(cuts) { const last = cuts.length ? this.foes[cuts.at(-1).i] : null; return this.foes.map(f => f.boss ? 0 : last && last !== f && Math.abs(last.x - f.x) > .15 ? Math.sign(last.x - f.x) : f.face); }
-  eyeLook(cuts) { return this.M.looks[Math.min(3, this.look + (cuts.some(c => this.foes[c.i].boss) ? 1 : 0))]; }
-  seers(x, y, cuts) {
-    const F = this.faces(cuts), dead = new Set(cuts.map(c => c.i)); if (this.rules.hidden(x, y, this.red)) return []; if (this.foes.some(f => f.boss && f.hits + (dead.has(f.i) ? 1 : 0) >= 3)) return [];
-    return this.foes.filter(f => { if (!f.alive) return false; if (f.boss) { const [face, tilt] = this.eyeLook(cuts); return this.rules.sees({ ...f, face, tilt }, x, y); } return !dead.has(f.i) && this.rules.sees({ ...f, face: F[f.i] }, x, y); });
-  }
+  under(x, y, up, down) { return Pen.under(this, x, y, up, down); }
+  faces(cuts) { return Pen.faces(this, cuts); }
+  eyeLook(cuts) { return Pen.eyeLook(this, cuts); }
+  seers(x, y, cuts) { return Pen.seers(this, x, y, cuts); }
+  plan() { return Pen.plan(this, this.line); }
 
   // ---- drawing
   point(e) { const b = this.canvas.getBoundingClientRect(), v = new T3.Vector3((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2, .5).unproject(this.stage.cam), o = this.stage.cam.position, d = v.sub(o), k = (.35 - o.z) / d.z; return { x: o.x + d.x * k, y: o.y + d.y * k }; }
   down(e) {
     if (e.button || this.mode !== 'plan') return; const p = this.point(e), d = hyp(p.x - this.at.x, (p.y - this.at.y - .6) * .8); try { this.canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     if (d > 1.5) { this.panning = { x: e.clientX, y: e.clientY, px: this.pan.x, py: this.pan.y }; this.nudge = this.rt + .9; return; }
-    this.teach = 0; this.touch = e.pointerType === 'touch'; this.grab = { x: p.x - this.at.x, y: p.y - this.at.y }; this.line = { pts: [{ x: this.at.x, y: this.at.y, on: true, br: R.breath, len: 0, z: 0 }], cuts: [], stop: null, ptr: p }; this.dancer.pose('ready'); this.say(''); this.s('take'); this.hud();
+    this.teach = 0; this.line = Pen.take(this, p, e.pointerType === 'touch'); this.dancer.pose('ready'); this.say(''); this.s('take'); this.hud();
   }
-  move(e) { if (this.panning) { const k = this.aimCam.w / this.canvas.clientWidth; this.pan.x = this.panning.px - (e.clientX - this.panning.x) * k; this.pan.y = this.panning.py + (e.clientY - this.panning.y) * k; return; } if (!this.line || this.mode !== 'plan') return; this.host.classList.toggle('undo', this.inBar(e)); for (const q of e.getCoalescedEvents?.() || [e]) this.pull(this.point(q)); this.hud(); }
-  up(e) { this.panning = null; if (!this.line || this.mode !== 'plan') return; if (e && this.inBar(e) && this.line.pts.at(-1).len > .6) return this.drop(); const p = this.plan(); if (p.rest < 3 || this.line.pts[p.rest].len < .35) return this.drop(); this.commit(p); }
+  move(e) { if (this.panning) { const k = this.aimCam.w / this.canvas.clientWidth; this.pan.x = this.panning.px - (e.clientX - this.panning.x) * k; this.pan.y = this.panning.py + (e.clientY - this.panning.y) * k; return; } if (!this.line || this.mode !== 'plan') return; this.host.classList.toggle('undo', this.inBar(e)); const all = e.getCoalescedEvents?.() || []; for (const q of all.length ? all : [e]) Pen.pull(this, this.line, this.point(q)); this.hud(); }
+  up(e) { this.panning = null; if (!this.line || this.mode !== 'plan') return; if (e && this.inBar(e) && this.line.pts.at(-1).len > .6) return this.drop(); const p = this.plan(); if (!Pen.enough(this.line, p)) return this.drop(); this.commit(p); }
   inBar(e) { const b = this.canvas.getBoundingClientRect(); return e.clientY > b.bottom - Math.max(54, b.height * .075); }
   drop() { this.panning = null; if (!this.line || this.mode !== 'plan') return; this.line = null; this.dancer.pose('idle'); this.s('drop'); this.hud(); }
-  body(p) { return p.on ? p.y + R.chest : p.y; }
-  // the tip of the line follows the pointer, obeying breath, stone and shields as it goes
-  pull(ptr) {
-    const L = this.line, P = L.pts; L.ptr = ptr; let tip = P.at(-1); const w = Math.exp(-tip.len / 1.1), off = this.touch ? { x: this.grab.x * w, y: this.grab.y * w - (1 - w) * .85 } : { x: this.grab.x * w, y: this.grab.y * w }, tx = ptr.x - off.x, ty = ptr.y - off.y;
-    // dragging back along the line rubs it out, as far as the last cut: a cut is a knot
-    const knot = L.cuts.length ? L.cuts.at(-1).n + 1 : 0, floor = Math.max(0, tip.len - 1.6); let back = -1, bd = hyp(tx - tip.x, ty - tip.y), tol = this.touch ? .20 : .13; for (let i = P.length - 2; i >= knot && P[i].len > floor - .01; i--) { if (P[i + 1].on && !P[i].on) tol *= .55; const d = hyp(tx - P[i].x, ty - P[i].y); if (d < bd - .06 && d < tol && tip.len - P[i].len > .30) { bd = d; back = i; } }   /* a landing holds: a sharp turn off a ledge is not a change of mind */ if (back >= 0) { P.length = back + 1; L.stop = null; tip = P.at(-1); }
-    const W = this.T.W / 2 - .3, step = .07;
-    for (let n = 0; n < 90; n++) {
-      let dx = tx - tip.x, dy = ty - tip.y, d = hyp(dx, dy); if (d < step * 1.3) break; dx /= d; dy /= d; let nx = clamp(tip.x + dx * step, -W, W), ny = clamp(tip.y + dy * step, .15, TALL - .35), on = false, foot = null;
-      if (tip.on) { const f = tip.foot || this.under(tip.x, tip.y)?.f; if (f) { const gx = clamp(tx, f.x0, f.x1), gy = f.y(gx); if (nx >= f.x0 - .04 && nx <= f.x1 + .04 && ty - gy < .42 && ty - gy > -.55 && Math.abs(tx - tip.x) > .02) { nx = tip.x + Math.sign(tx - tip.x) * Math.min(step, Math.abs(tx - tip.x)); ny = f.y(clamp(nx, f.x0, f.x1)); on = true; foot = f; } } }
-      if (!on) { // land only when heading for the stone, or when that is where the hand is; leaving it must feel free
-        const near = d < .35 ? .24 : .10, g = this.under(nx, ny, near, near); if (g) { const l = g.f, want = Math.abs(ty - l.y(clamp(tx, l.x0, l.x1))) < .28 && tx > l.x0 - .15 && tx < l.x1 + .15, toward = (g.y - tip.y) * dy > 0 && Math.abs(g.y - tip.y) > .001; if (want || (toward && !(tip.on && l === tip.foot))) { on = true; foot = l; ny = g.y; } } }
-      const len = tip.len + hyp(nx - tip.x, ny - tip.y); if (len - tip.len < .004) break; const br = on ? R.breath : tip.br - air(tip.x, tip.y, nx, ny); if (br < 0) { if (L.stop !== 'breath') this.s('gasp'); L.stop = 'breath'; break; }
-      const p = { x: nx, y: ny, on, foot, br, len }; P.push(p); const hit = this.cross(P.length - 1); if (hit === 'shield') { P.pop(); while (P.length > 1 && P.at(-1).near) P.pop(); if (L.stop !== 'shield') this.s('clang', nx / this.T.W * 2, .5); L.stop = 'shield'; L.cuts = L.cuts.filter(c => c.n < P.length); break; } if (on && !tip.on) this.s('touch', nx / this.T.W * 2); L.stop = null; tip = p; if (P.length > 1300) break;
-    }
-    if (tip.len > (L.heard || 0)) { this.s('draw', tip.len - (L.heard || 0), tip.x / this.T.W * 2); L.heard = tip.len; } else if (tip.len < (L.heard || 0) - .5) L.heard = tip.len;
-  }
-  // what the newest bit of line does to whoever is near it
-  cross(n) {
-    const L = this.line, P = L.pts, b = P[n], a = P[n - 1], bx = b.x, by = this.body(b), ax = a.x, ay = this.body(a), F = this.faces(L.cuts); b.near = false;
-    for (const f of this.foes) {
-      if (!f.alive) continue; const cy = f.boss ? f.y : f.y + R.chest, rad = f.boss ? f.r * .85 : R.cut, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-6, t = clamp(((f.x - ax) * dx + (cy - ay) * dy) / l2), q = hyp(ax + dx * t - f.x, (ay + dy * t - cy) * .75); if (q > rad) continue; const mine = L.cuts.find(c => c.i === f.i);
-      let m = n; while (m > 0 && P[n].len - P[m].len < .55) m--; let ux = bx - P[m].x, uy = by - this.body(P[m]); const ul = hyp(ux, uy) || 1; ux /= ul; uy /= ul;
-      if (mine) { if (n - mine.n0 < 14) { mine.dx = ux; mine.dy = uy; if (!f.boss) mine.track = null; } continue; }
-      if (f.shield && Math.abs(ux) > .25 && Math.sign(ux) === -F[f.i]) { b.near = true; L.block = f; return 'shield'; } if (L.cuts.length >= this.cuts) { L.spent = this.rt; continue; }
-      L.cuts.push({ i: f.i, n, n0: n, dx: ux, dy: uy, track: null }); this.s('mark', L.cuts.length, f.x / this.T.W * 2);
-    }
-    return null;
-  }
-  plan() { const L = this.line, P = L.pts; let rest = P.length - 1; while (rest > 0 && !P[rest].on) rest--; const cuts = L.cuts.filter(c => c.n <= rest); for (const c of L.cuts) if (!c.track) { const f = this.foes[c.i]; c.track = this.rules.bleed(f.x, f.boss ? f.y - R.chest : f.y, c.dx, c.dy); } return { rest, cuts, end: P[rest], seers: this.seers(P[rest].x, P[rest].y, cuts), tail: rest < P.length - 1 }; }
 
   // ---- dancing
   commit(p) {
@@ -224,7 +192,7 @@ export class Play {
     if (this.mode === 'plan' && !L) { const k = this.nudge > this.rt ? 1 : .55; M.add(K.ring, this.at.x, this.at.y + .62, this.dancer.pos.z, .84 + .06 * Math.sin(this.rt * 2.6) + (k > .9 ? .1 : 0), CHALK, .32 * k + .10 * Math.sin(this.rt * 2.6)); } M.end(this.t);
   }
   shot(now) {   // where the camera would like to be
-    const a = this.stage.cam.aspect, T = this.T, H1 = Math.max(TALL, T.W / a) * 1.09, D = this.dancer, c = this.aimCam, plan = Math.max(1, H1 / 12.6), dz = Math.max(plan * 1.12, H1 / 6.4); this.planZ = plan; if (this.mode === 'title') { const w = a > 1.1; c.z = H1 / 2.25; c.x = D.pos.x + (w ? 2.25 * a * .21 : 0); c.y = D.pos.y + (w ? 1.02 : .72); }
+    const a = this.stage.cam.aspect, T = this.T, H1 = Math.max(TALL, T.W / a) * 1.09, D = this.dancer, c = this.aimCam, plan = Math.max(1, H1 / 19), dz = Math.max(plan * 1.12, H1 / 6.4); this.planZ = plan; if (this.mode === 'title') { const w = a > 1.1; c.z = H1 / (w ? 2.25 : 3.05); c.x = D.pos.x + (w ? 2.25 * a * .21 : 0); c.y = D.pos.y + (w ? 1.02 : .30); }
     else if (this.mode === 'dance') { const d = this.d, k = clamp(1 - Math.abs(d.cuts.reduce((m, q) => Math.min(m, Math.abs(q.at * d.ds - d.s)), 9)) / 1.3); c.x = D.pos.x + (this.dir || 0) * .5; c.y = D.pos.y + .5; c.z = dz * (1 + .26 * k); }
     else if (this.mode === 'plan') { const tip = this.line?.pts.at(-1) || { x: this.at.x, y: this.at.y + .5 }; if (plan > 1.12) { c.x = tip.x + this.pan.x; c.y = tip.y + this.pan.y; } else { c.x = this.pan.x * .2; c.y = 4.55; } c.z = plan; if (this.line) { this.pan.x *= .92; this.pan.y *= .92; } } else if (this.mode === 'answer' || this.mode === 'fall') { c.x = D.pos.x; c.y = D.pos.y + .6; c.z = mix(plan, dz, .7); } else if (this.mode === 'bloom') { c.x = D.pos.x; c.y = D.pos.y + .7; c.z = dz * 1.15; } else { c.x = plan > 1.12 ? this.at.x : 0; c.y = 4.55; c.z = this.mode === 'end' ? 1 : plan; } c.w = T.W * 1.09 / c.z * Math.max(1, H1 * a / (T.W * 1.09)); if (now) Object.assign(this.cam, { x: c.x, y: c.y, z: c.z, vx: 0, vy: 0, vz: 0 });
   }
