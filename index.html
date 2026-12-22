@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>GUideflow</title>
+<title>FlowScape</title>
 <meta name="description" content="Scan a real surface with a camera and a projector, then let slow psychedelic light move over it.">
 <meta name="theme-color" content="#0c0922">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%230c0922'/><path d='M4 20c5-9 8 5 13-3s7-3 11-7v18H4z' fill='%232f14d8'/><path d='M4 25c6-6 9 2 13-3s7-1 11-4v10H4z' fill='%236ff0b0'/></svg>">
@@ -12,12 +12,12 @@
 <canvas id="stage" aria-hidden="true"></canvas>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="paint"></canvas>
-<header><button id="home" class="mark" aria-label="GUideflow, back to start">GUideflow</button>
+<header><button id="home" class="mark" aria-label="FlowScape, back to start">FlowScape</button>
 <nav id="dots" aria-label="Steps"></nav><button id="shop" class="quiet">Workshop</button></header>
 <main id="card" aria-live="polite"></main>
 <div id="dark" hidden><p id="darkmsg"></p><div class="bar"><i></i></div><button id="stopscan" class="quiet">Stop</button></div>
 <aside id="work" hidden><div class="wh"><h2>Workshop</h2><button id="workx" class="quiet">Close</button></div><div id="knobs"></div></aside>
 <input type="file" id="file" accept="video/*" hidden>
-<noscript>GUideflow needs JavaScript and WebGL.</noscript>
+<noscript>FlowScape needs JavaScript and WebGL.</noscript>
 <script type="module" src="js/app.js"></script>
 </body></html>

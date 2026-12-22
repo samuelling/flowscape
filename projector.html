@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>GUideflow light</title>
+<html lang="en"><head><meta charset="utf-8"><title>FlowScape light</title>
 <meta name="viewport" content="width=device-width">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
@@ -21,5 +21,5 @@ addEventListener('resize', () => { size(); tell(); }); document.addEventListener
 addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); });
 addEventListener('keydown', e => host?.gfKey?.(e.key));
 addEventListener('pagehide', () => host?.gfLight?.(null));
-if (host?.gfAttach) { host.gfAttach(engine, window); tell(); } else document.getElementById('hint').textContent = 'Open this window from the GUideflow page';
+if (host?.gfAttach) { host.gfAttach(engine, window); tell(); } else document.getElementById('hint').textContent = 'Open this window from the FlowScape page';
 </script></body></html>

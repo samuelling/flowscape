@@ -1,6 +1,6 @@
-# GUideflow
+# FlowScape
 
-Scan a real surface with a camera and a projector, then let slow light move over it. Live at https://linglab.org/guideflow/
+Scan a real surface with a camera and a projector, then let slow light move over it. Live at https://linglab.org/flowscape/
 
 No build step and no dependencies: plain ES modules and WebGL 2. Nothing leaves the browser.
 

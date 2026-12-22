@@ -87,7 +87,7 @@ async function doScan() {
 $('#stopscan').onclick = () => { cancel = true; };
 
 // ---- remember the last real scan, so a refresh doesn't cost one
-const db = () => new Promise((r, j) => { const q = indexedDB.open('guideflow', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => r(q.result); q.onerror = j; });
+const db = () => new Promise((r, j) => { const q = indexedDB.open('flowscape', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => r(q.result); q.onerror = j; });
 async function save(s) { try { (await db()).transaction('s', 'readwrite').objectStore('s').put({ ...s, when: Date.now() }, 'last'); S.last = { ...s, when: Date.now() }; } catch { /* fine */ } }
 (async () => { try { const q = (await db()).transaction('s').objectStore('s').get('last'); q.onsuccess = () => { S.last = q.result || null; if (S.step === 'scan') render(); }; } catch { /* fine */ } })();
 
@@ -137,7 +137,7 @@ function go(step) {
 }
 const h = (t, ...lines) => `<h1>${t}</h1>${lines.join('')}`;
 const VIEW = {
-  hello: () => h('Light that knows the stone', `<p>GUideflow learns the shape of a wall, a shelf or a sculpture, then lets slow light move over it like something alive.</p>`,
+  hello: () => h('Light that knows the stone', `<p>FlowScape learns the shape of a wall, a shelf or a sculpture, then lets slow light move over it like something alive.</p>`,
     touch ? `<p class="small">The real thing needs a Mac with Chrome, a camera and a projector. The pretend room works right here.</p>` : `<p class="small">You need a projector connected as a second display, a camera and a darkish room.</p>`,
     `<div class="row">${touch ? '<button class="go" data-a="pretend">Try the pretend room</button><button class="alt" data-a="light">Set up for real</button>' : '<button class="go" data-a="light">Start flowing</button><button class="alt" data-a="pretend">Try the pretend room</button>'}</div>`),
   light: () => h('Open the light', S.light ? `<div class="state ${S.light.full ? 'ok' : ''}">${S.light.full ? `Filling a ${S.light.w} × ${S.light.h} screen` : 'The window is open but not full screen'}</div>` : '',
@@ -212,4 +212,4 @@ $('#home').onclick = () => go('hello');
 addEventListener('pagehide', closeLight);
 
 window.__gf = { S, look, get E() { return E; }, get room() { return room; } };
-try { background(); render(); } catch (e) { card.innerHTML = '<h1>No WebGL here</h1><p>GUideflow needs a browser with WebGL 2, such as a recent Chrome or Safari.</p>'; console.error(e); }
+try { background(); render(); } catch (e) { card.innerHTML = '<h1>No WebGL here</h1><p>FlowScape needs a browser with WebGL 2, such as a recent Chrome or Safari.</p>'; console.error(e); }
