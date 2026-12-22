@@ -1,4 +1,4 @@
-import { Engine, SCENES, ORDER, FIGURES, FRACTALS, WASHES, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, BUILDS, FIGURES, FRACTALS, WASHES, PALETTES, DEFAULTS } from './engine.js';
 import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion, findHero } from './decode.js';
@@ -18,7 +18,7 @@ const MODES = {
 };
 const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
 const look = { ...DEFAULTS, ...store.get('look2', {}), hush: DEFAULTS.hush, ...store.get('look3', {}) };
-if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? 8]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
+if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? 18]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
 const lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
 const scanOpt = { cell: 4, frames: 2, settle: 0, threshold: .12, ...store.get('scan', {}) };
 const ear = new Ear(); ear.onend = () => { S.msg = 'The sound stopped.'; render(); };
@@ -36,13 +36,13 @@ function makeRoom(set = 'chapel') {
 }
 // the opening screen is the pretend chapel, already lit, and shows whichever mode is pointed at
 let seen = '', cycle = 0, bg = 0;
-function background() { S.pretend = false; const e = makeRoom(), id = ++bg; e.set({ layers: { 8: 1 }, palette: 'Night chapel', drift: false }); e.order = []; e.snap(); e.ear = ear; const k = room.known(); e.setSurface(k); e.cycle = 9; e.play(); e.start(touch ? 30 : 60); seen = ''; preview(S.mode); clearInterval(cycle); cycle = setInterval(() => { if (S.step !== 'hello' || id !== bg) return clearInterval(cycle); if (!document.hidden) preview(['exhibit', 'play', 'stars'][(['exhibit', 'play', 'stars'].indexOf(seen) + 1) % 3]); }, 9000); }
+function background() { S.pretend = false; const e = makeRoom(), id = ++bg; e.set({ layers: { 18: 1 }, palette: 'Night chapel', drift: false }); e.order = []; e.snap(); e.ear = ear; const k = room.known(); e.setSurface(k); e.cycle = 9; e.play(); e.start(touch ? 30 : 60); seen = ''; preview(S.mode); clearInterval(cycle); cycle = setInterval(() => { if (S.step !== 'hello' || id !== bg) return clearInterval(cycle); if (!document.hidden) preview(['exhibit', 'play', 'stars'][(['exhibit', 'play', 'stars'].indexOf(seen) + 1) % 3]); }, 9000); }
 const still = {}; const picture = src => still[src] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); ok(asVideo(c)); }; i.onerror = no; i.src = src; });
 const asVideo = c => { Object.defineProperties(c, { readyState: { get: () => 4, configurable: true }, videoWidth: { get: () => c.width, configurable: true }, videoHeight: { get: () => c.height, configurable: true } }); return c; };   // a canvas the engine takes for a video
 async function preview(m) {
   if (seen === m || !room || E || !['hello', 'place'].includes(S.step)) return; seen = m; const e = room.e, id = bg; body.dataset.see = m; document.querySelectorAll('#menu [data-mode]').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === m)); const t = $('#menuline'); if (t) t.textContent = MODES[m].line;
   const st = $('#stage'); st.classList.add('dip'); try { const got = m === 'play' ? await picture(`img/play-${e.asp > 1.2 ? 'wide' : 'tall'}.jpg`) : m === 'stars' ? await skyFor(e) : null; await sleep(320); if (seen !== m || id !== bg || E) return;
-    if (m === 'stars') { got.set({ ...sky, when: got.tonight().getTime() + 3 * 36e5, rate: 90, az: 150, tilt: 42, fov: 95, lines: .35, names: false, stone: .5, trails: false, life: false }); got.show = 0; e.mode = 'sky'; } else { if (m === 'play') e.setVideo(got); e.set({ layers: m === 'play' ? { 6: 1 } : { 8: 1 } }); e.order = []; e.snap(); e.play(); } } catch (x) { console.warn(x); } finally { st.classList.remove('dip'); }
+    if (m === 'stars') { got.set({ ...sky, when: got.tonight().getTime() + 3 * 36e5, rate: 90, az: 150, tilt: 42, fov: 95, lines: .35, names: false, stone: .5, trails: false, life: false }); got.show = 0; e.mode = 'sky'; } else { if (m === 'play') e.setVideo(got); e.set({ layers: m === 'play' ? { 6: 1 } : { 18: 1 } }); e.order = []; e.snap(); e.play(); } } catch (x) { console.warn(x); } finally { st.classList.remove('dip'); }
 }
 addEventListener('resize', () => { if (room) fit($('#stage'), 1500); if (bare) fitBare(); });
 
@@ -236,9 +236,9 @@ const VIEW = {
   flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(i => SCENES[i].name).join(' + ') : `${L.length} layers of light`,
     `<p>${!L.length ? 'Tap a scene to light it.' : one ? SCENES[L[0]].note + '. Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
-    `<div class="scenes">${FIGURES.map(sceneBtn).join('')}</div><h3>Fractals</h3><div class="scenes">${FRACTALS.map(sceneBtn).join('')}</div>`, `<details id="washes" ${S.washes ?? has(WASHES) ? 'open' : ''}><summary>Scenes that fill the surface</summary><div class="scenes">${WASHES.map(sceneBtn).join('')}</div></details>`,
+    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
-    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4], FIGURES) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
+    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
   stars: () => { const d = new Date((E?.sky?.clock ?? Date.now()) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16); return h(`The sky over ${sky.place}`, `<p id="skysay" aria-live="off">${skyLine()}</p>`,
     `<div class="pair"><button class="${sky.exact ? 'alt' : 'go'}" data-a="locate">Use my location</button><form id="where"><input id="city" list="cities" autocomplete="off" aria-label="City or coordinates" placeholder="City, or 42.37, -71.18"></form></div>`,
     `<h3>When</h3><div class="scenes four"><button data-when="now" aria-pressed="${sky.when === null && sky.rate === 1}">Now</button><button data-when="tonight" aria-pressed="${!!S.night && sky.when !== null}">Tonight</button><input type="datetime-local" id="moment" value="${d}" aria-label="Date and time" class="wide"></div><div class="scenes four">${[[1, 'Real time'], [60, 'Minute a second'], [600, 'Ten minutes'], [3600, 'Hour']].map(([r, n]) => `<button data-rate="${r}" aria-pressed="${sky.rate === r}">${n}</button>`).join('')}</div>`,
@@ -257,6 +257,7 @@ const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code
 const bearing = a => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(a / 45) % 8], facing = () => sky.up ? `The top of the picture points ${bearing(sky.faceUp)}. Turn it until the N on the ceiling points north.` : `You look ${bearing(sky.face)} when you face this wall.`;
 const skySlide = (k, n, a, b, st) => `<label class="sl"><span>${n}</span><input type="range" id="sky-${k}" data-skyk="${k}" min="${a}" max="${b}" step="${st}" value="${sky[k]}"><output>${skyOut(k)}</output></label>`, skyOut = k => ({ limit: v => v < 4.4 ? 'City' : v < 5.8 ? 'Town' : v < 6.7 ? 'Country' : 'Desert', stone: v => v < .08 ? 'Clear' : v > .85 ? 'Gaps' : Math.round(v * 100) + '%', fov: v => Math.round(v) + '°', tilt: v => Math.round(v) + '°' })[k](sky[k]);
 const layerRow = i => `<div class="lay"><label class="sl"><span>${SCENES[i].name}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${SCENES[i].name} level"></label><button data-only="${i}" aria-label="Only ${SCENES[i].name}">Only</button></div>`;
+const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES]], shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
@@ -298,11 +299,11 @@ document.addEventListener('click', e => {
   else if (d.when) { const night = d.when === 'tonight'; S.night = night; setSky({ when: night ? E?.sky?.tonight().getTime() ?? null : null, rate: 1 }); }
   else if (d.rate) { const r = +d.rate, k = E?.sky; setSky(r === 1 && sky.rate !== 1 && k ? { rate: 1, when: k.clock } : { rate: r }); } else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) setSky(d.fov === 'life' ? { life: true } : { life: false, fov: d.fov === 'all' ? 190 : 105, ...(d.fov === 'all' && !sky.up ? { tilt: 62 } : {}) }); else if (d.tool) { S.tool = d.tool; render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
+  else if (d.shelf) { S.shelf = +d.shelf; render(); }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
   else if (d.ear) hear(d.ear);
   else if (d.pal) { set({ palette: d.pal }); render(); }
 });
-document.addEventListener('toggle', e => { if (e.target.id === 'washes') S.washes = e.target.open; }, true);
 const refit = () => setTimeout(() => { if (bare) fitBare(); }, 60);
 document.addEventListener('click', e => { if (e.target.id === 'stage' && ['flow', 'music', 'stars'].includes(S.step)) { body.classList.toggle('bare'); refit(); } });
 document.addEventListener('pointerover', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b) { clearInterval(cycle); preview(b.dataset.mode); } }); document.addEventListener('focusin', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b && b.matches(':focus-visible')) { clearInterval(cycle); preview(b.dataset.mode); } });
@@ -324,9 +325,9 @@ addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagN
 // ---- workshop: every control, for people who want it
 function workshop() {
   const ck = (k, n) => `<label class="ck"><input type="checkbox" data-k="${k}" data-src="look" ${look[k] ? 'checked' : ''}>${n}</label>`, s = S.surface;
-  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('glow', 'Fractal glow', .2, 2, .05)}${slider('react', 'Music pull', 0, 1.5, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
+  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('build', 'Building speed', .2, 3, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('glow', 'Fractal glow', .2, 2, .05)}${slider('react', 'Music pull', 0, 1.5, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
   <h3>Relief</h3>${slider('relief', 'Depth', 0, 2.5, .05)}${ck('flip', 'Swap near and far')}
-  <h3>Light</h3>${slider('brightness', 'Brightness', .1, 2, .05)}${slider('gamma', 'Gamma', .5, 1.8, .05)}${slider('comp', 'Cancel colour', 0, 1, .05)}${slider('outside', 'Spill outside', 0, 1, .05)}${slider('feather', 'Soft edge', 0, 1, .05)}
+  <h3>Light</h3>${slider('brightness', 'Brightness', .1, 2, .05)}${slider('gamma', 'Gamma', .5, 1.8, .05)}${slider('comp', 'Cancel color', 0, 1, .05)}${slider('outside', 'Spill outside', 0, 1, .05)}${slider('feather', 'Soft edge', 0, 1, .05)}
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}
   <h3>Next scan</h3>${slider('cell', 'Finest stripe', 2, 16, 2, 'scan')}${slider('frames', 'Frames each', 1, 8, 1, 'scan')}${slider('settle', 'Lag, ms', 0, 700, 10, 'scan')}${slider('threshold', 'Reject below', .02, .5, .01, 'scan')}
   <p class="small">Lag 0 measures it for you. A wider stripe helps a blurry camera; more frames help a dark room.</p>

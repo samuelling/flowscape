@@ -53,11 +53,12 @@ Six engines from Sam's other apps play in all three modes (`js/scores`). In Star
 6. **Flow.** Scenes run in camera space, using relief, edges and the mask.
 7. **Contours.** `js/contours.js` traces the relief into lines: ledges and outlines ("curves"), and the middles of columns, rails and rims ("limbs"), found by standing on one edge and looking across the raised side for the other. `journey()` strings them into a path that crawls along curves and winds round limbs, hidden on the far side.
 8. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main color and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
-9. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
+9. **Structure.** `js/structure.js` reads the traced lines as a building: towers (pairs of uprights with something raised between them, followed down to their footing), ledges, closed forms, and a growth field whose arrival times are slowed by edges. `js/builds.js` animates them: Pillars, Overgrowth, Rosettes, Cascade, Drafting, and Opus, a piece of about 90 seconds that runs through all of them. The overgrowth patterns are in `growth()` in the engine. See `test/structure.html`.
+10. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
 
-10. **Fractals.** Afterglow redraws its own last frame slightly moved, like the old music visualizers, but the relief steers the movement and bends the rings. Filigree is a Julia set whose plane is pushed around by the surface normals. Infinite stone runs a solid Apollonian fractal and shows where the scanned surface cuts through it.
+11. **Fractals.** Afterglow redraws its own last frame slightly moved, like the old music visualizers, but the relief steers the movement and bends the rings. Filigree is a Julia set whose plane is pushed around by the surface normals. Infinite stone runs a solid Apollonian fractal and shows where the scanned surface cuts through it.
 
-11. **Layers.** Any number of scenes run together, each with its own level (`layers: { sceneId: 0..1 }`), summed as light in linear space with a soft ceiling that keeps the hue.
+12. **Layers.** Any number of scenes run together, each with its own level (`layers: { sceneId: 0..1 }`), summed as light in linear space with a soft ceiling that keeps the hue.
 
 **Code Red.** `js/codered.js` ports the music engine of https://linglab.org/codered/ and `js/codered-cams.js` is its camera collage (public Caltrans cameras, nothing recorded). Feeds are simulated except the Doomsday Clock, as in that draft.
 

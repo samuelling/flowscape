@@ -3,7 +3,7 @@
 import { Contours } from './contours.js';
 
 const TAU = Math.PI * 2, R = Math.random, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-export const KIND = { 8: 'serpent', 9: 'ghosts', 10: 'ivy', 11: 'strider', 12: 'shoal', 13: 'struck', 14: 'codered' };
+export const KIND = { 8: 'serpent', 9: 'ghosts', 10: 'ivy', 11: 'strider', 12: 'shoal', 13: 'struck', 14: 'codered', 18: 'opus', 19: 'pillars', 20: 'overgrowth', 21: 'rosettes', 22: 'cascade', 23: 'drafting' };
 
 export class Figures {
   constructor(w, s) {
@@ -14,7 +14,7 @@ export class Figures {
   get empty() { return !this.K.all.length; }
   // m: what the music is doing. on: { sceneId: weight }
   step(dt, m, o, on) {
-    const { x, c, k } = this; this.t += dt; this.m = m; this.o = o; this.dt = dt; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); this.blobs.fill(0); this.bn = 0; if (this.empty) return;
+    const { x, c, k } = this; this.t += dt; this.m = m; this.o = o; this.grown = false; if (this.grow && !on[18] && !on[20]) this.grow = null; this.dt = dt; x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); this.blobs.fill(0); this.bn = 0; if (this.empty) return;
     this.hit = this.hits !== undefined && m.hits !== this.hits; this.snap = this.snaps !== undefined && m.snaps !== this.snaps; this.hits = m.hits; this.snaps = m.snaps;
     x.setTransform(k, 0, 0, k, 0, 0); x.lineCap = x.lineJoin = 'round';
     for (const id in KIND) { const w = on[id] || 0; if (!w) { delete this.live[id]; continue; } const L = this.live[id] ||= []; x.globalAlpha = this.w = w; this[KIND[id]](L, dt, m, w); }
