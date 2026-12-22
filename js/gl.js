@@ -44,7 +44,7 @@ export class GL {
       const u = pr.u[k], v = U[k]; if (!u) continue;
       switch (u.t) {
         case g.SAMPLER_2D: g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, v.t); g.uniform1i(u.l, unit++); break;
-        case g.FLOAT: g.uniform1f(u.l, v); break; case g.INT: g.uniform1i(u.l, v); break;
+        case g.FLOAT: v.length ? g.uniform1fv(u.l, v) : g.uniform1f(u.l, v); break; case g.INT: g.uniform1i(u.l, v); break;
         case g.FLOAT_VEC2: g.uniform2fv(u.l, v); break; case g.FLOAT_VEC3: g.uniform3fv(u.l, v); break; case g.FLOAT_VEC4: g.uniform4fv(u.l, v); break;
       }
     }

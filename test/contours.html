@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>FlowScape contour test</title><body style="margin:0;background:#000"><canvas id=c width=960 height=540></canvas><canvas id=d width=960 height=540></canvas><script type=module>
+// Shows the traced ledges (white), limbs (green) and one journey (pink) on the pretend room.
+import { Engine } from '../js/engine.js'; import { Room } from '../js/sim.js'; import { Contours } from '../js/contours.js';
+try {
+const p = document.createElement('canvas'); p.width = 1280; p.height = 720; const e = new Engine(p), r = new Room(c, e, { set: +(new URLSearchParams(location.search).get('set') || 0) }), s = r.known(), t = performance.now(), K = window.K = new Contours(s); window.ms = performance.now() - t;
+const x = d.getContext('2d'); x.scale(960 / s.mw, 540 / s.mh); const L = (P, col, w) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); P.forEach(q => x.lineTo(q[0], q[1])); x.stroke(); };
+K.curves.forEach(q => L(q.P, 'rgba(255,255,255,.7)', .7)); K.limbs.forEach(q => { L(q.P, '#3fe58f', 1.6); }); const J = K.journey(); let z = null; for (const q of J) { if (q[2] > .5 && z) L([z, q], '#ff5c93', 2); z = q; }
+window.ready = { ms: window.ms, curves: K.curves.length, limbs: K.limbs.map(l => [l.len, +l.hw.toFixed(1)]), H: [.05,.25,.5,.75,.95,1].map(q => +Float32Array.from(K.H).sort()[Math.min(K.H.length-1, K.H.length*q|0)].toFixed(2)), j: J.length };
+} catch (x) { window.fail = x.stack; }
+</script>

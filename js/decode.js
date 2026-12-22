@@ -247,10 +247,10 @@ export function blur(a, w, h, r) {
 export function buildSurface(dec, photo, mw = 480) {
   const { w, h, valid, light } = dec, mh = Math.round(mw * h / w), n = mw * mh;
   const rel = relief(dec), inv = invertMap(dec);
-  const hgt = new Float32Array(n), wt = new Float32Array(n), lum = new Float32Array(n), cnt = new Float32Array(n), rgb = new Float32Array(n * 3);
+  const hgt = new Float32Array(n), wt = new Float32Array(n), lum = new Float32Array(n), cnt = new Float32Array(n), rim = new Uint8Array(n), X0 = dec.projW * .025, Y0 = dec.projH * .025, rgb = new Float32Array(n * 3);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, j = Math.min(mh - 1, (y * mh / h) | 0) * mw + Math.min(mw - 1, (x * mw / w) | 0);
-    cnt[j]++; lum[j] += light[i]; if (valid[i]) { hgt[j] += rel.height[i]; wt[j]++; }
+    cnt[j]++; lum[j] += light[i]; if (valid[i]) { if (dec.px[i] < X0 || dec.py[i] < Y0 || dec.px[i] > dec.projW - X0 || dec.py[i] > dec.projH - Y0) rim[j] = 1; hgt[j] += rel.height[i]; wt[j]++; }
     for (let c = 0; c < 3; c++) rgb[j * 3 + c] += photo ? photo[i * 4 + c] : light[i];
   }
   const a = new Float32Array(n);
@@ -272,7 +272,7 @@ export function buildSurface(dec, photo, mw = 480) {
     for (let c = 0; c < 3; c++) pic[j * 4 + c] = Math.min(255, rgb[j * 3 + c]); pic[j * 4 + 3] = 255;
     mask[j] = reach[j] ? 255 : 0;
   }
-  return { mw, mh, surf, photo: pic, mask, warp: inv.warp, gw: inv.gw, gh: inv.gh, aspect: w / h, coverage: dec.coverage, reliefPx: rel.scale, cell: Math.max(...dec.effCell), projW: dec.projW, projH: dec.projH };
+  return { mw, mh, rim, surf, photo: pic, mask, warp: inv.warp, gw: inv.gw, gh: inv.gh, aspect: w / h, coverage: dec.coverage, reliefPx: rel.scale, cell: Math.max(...dec.effCell), projW: dec.projW, projH: dec.projH };
 }
 
 // Tap-to-select: grow over neighbours of similar height and colour

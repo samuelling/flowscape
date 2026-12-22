@@ -16,6 +16,8 @@ try {
   };
   window.shot = (i, t = 0) => { e.a = e.b = i; e.x = 0; for (let k = 0; k < (t || 3); k++) e.tick(.033); r.show(); return c.toDataURL('image/jpeg', .85); };
   window.at = t => { e.a = e.b = 7; e.x = 0; e.cycle = t - 5; for (let k = 0; k < 125; k++) e.tick(.04); r.show(); return c.toDataURL('image/jpeg', .9); };
+  // a figure scene after n seconds, on a steady made-up beat
+  window.fig = (i, sec, ph = 0) => { if (!window.s) { window.s = r.known(); e.setSurface(s); e.play(); } if (e.b !== i) { e.a = e.b = i; e.x = 0; e.figs = null; } const M = e.music; for (let k = 0; k < sec * 25; k++) { window.beat = (window.beat || 0) + .04; M.kick *= .84; if (window.beat > .8) { window.beat = 0; M.hits++; M.kick = 1; } if (Math.random() < .08) M.snaps++; M.level = .6; M.bass = M.kick; M.mid = .5; M.high = .4; e.tick(.04); } r.show(); return c.toDataURL('image/jpeg', .9); };
   window.ready = 1;
 } catch (x) { window.fail = x.message; console.log(x.message); }
 </script>
