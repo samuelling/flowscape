@@ -67,3 +67,4 @@ body.scanning header,body.scanning #card{display:none}
 #meter i{height:10px;border-radius:5px;background:var(--sea);transform-origin:0 50%;transform:scaleX(0)}
 #meter b{width:22px;height:22px;border-radius:50%;background:var(--rose)}
 @media (max-width:640px){#dots{padding:4px 2px;gap:0}#dots button{min-width:26px;padding:0 6px}#dots [aria-current] span{display:none}header{gap:6px}.mark{font-size:20px;padding:0 12px}#shop{padding:0 10px;font-size:14px}#stage{transition:transform .6s}.bare #stage{transform:translateY(20vh)}}
+#card h3{font:600 15px Figtree,system-ui;color:var(--soft);margin:0 0 6px}

@@ -1,4 +1,4 @@
-import { Engine, SCENES, ORDER, FIGURES, WASHES, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, FIGURES, FRACTALS, WASHES, PALETTES, DEFAULTS } from './engine.js';
 import { Room } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion } from './decode.js';
@@ -160,9 +160,9 @@ const VIEW = {
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="flow">Let it flow</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
   flow: () => h(SCENES[look.scene].name, `<p>${SCENES[look.scene].note}.</p>`,
-    `<div class="scenes">${FIGURES.map(sceneBtn).join('')}</div>`, `<details id="washes" ${S.washes || look.scene < 8 ? 'open' : ''}><summary>Scenes that fill the surface</summary><div class="scenes">${WASHES.map(sceneBtn).join('')}</div></details>`,
+    `<div class="scenes">${FIGURES.map(sceneBtn).join('')}</div><h3>Fractals</h3><div class="scenes">${FRACTALS.map(sceneBtn).join('')}</div>`, `<details id="washes" ${S.washes || look.scene < 8 ? 'open' : ''}><summary>Scenes that fill the surface</summary><div class="scenes">${WASHES.map(sceneBtn).join('')}</div></details>`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
-    slider('speed', 'Pace', .1, 3, .05), look.scene < 5 || look.scene > 7 ? slider('hush', 'Darkness', 0, 1, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift from scene to scene</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`),
+    slider('speed', 'Pace', .1, 3, .05), look.scene < 5 || (look.scene > 7 && look.scene < 15) ? slider('hush', 'Darkness', 0, 1, .05) : look.scene > 14 ? slider('glow', 'Glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift from scene to scene</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`),
   music: () => h('Give it something to hear', `<p>${{ off: 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.', mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step and Flow.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' }[ear.kind]}</p>`,
     `<div class="scenes">${Object.entries(EARS).filter(([k]) => k !== 'tab' || (!touch && navigator.mediaDevices?.getDisplayMedia)).map(([k, n]) => `<button data-ear="${k}" aria-pressed="${ear.kind === k}">${n}</button>`).join('')}</div>`,
     ear.kind === 'off' ? '' : '<div id="meter" aria-hidden="true"><i></i><i></i><i></i><b></b></div>',
@@ -219,7 +219,7 @@ addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagN
 // ---- workshop: every control, for people who want it
 function workshop() {
   const ck = (k, n) => `<label class="ck"><input type="checkbox" data-k="${k}" data-src="look" ${look[k] ? 'checked' : ''}>${n}</label>`, s = S.surface;
-  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
+  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('glow', 'Fractal glow', .2, 2, .05)}${slider('react', 'Music pull', 0, 1.5, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
   <h3>Relief</h3>${slider('relief', 'Depth', 0, 2.5, .05)}${ck('flip', 'Swap near and far')}
   <h3>Light</h3>${slider('brightness', 'Brightness', .1, 2, .05)}${slider('gamma', 'Gamma', .5, 1.8, .05)}${slider('comp', 'Cancel colour', 0, 1, .05)}${slider('outside', 'Spill outside', 0, 1, .05)}${slider('feather', 'Soft edge', 0, 1, .05)}
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}

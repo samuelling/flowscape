@@ -3,7 +3,7 @@ import { CodeRed } from './codered.js';
 
 export class Ear {
   constructor() { this.kind = 'off'; this.m = { level: .4, bass: 0, mid: 0, high: 0, kick: 0, hits: 0, snaps: 0, code: null }; this.max = [.02, .02, .02, .02]; this.flux = [[], []]; this.last = [0, 0]; this.t = 0; this.nextK = 1; this.nextS = .5; }
-  async ctx() { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') await this.ac.resume(); if (!this.an) { this.an = this.ac.createAnalyser(); this.an.fftSize = 2048; this.an.smoothingTimeConstant = .35; this.bins = new Float32Array(1024); this.db = new Float32Array(1024); this.prev = new Float32Array(1024); } return this.ac; }
+  async ctx() { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') await this.ac.resume(); if (!this.an) { this.an = this.ac.createAnalyser(); this.an.fftSize = 2048; this.an.smoothingTimeConstant = .35; this.bins = new Float32Array(1024); this.db = new Float32Array(1024); this.raw = new Float32Array(2048); this.prev = new Float32Array(1024); } return this.ac; }
   // kind: off, mic, song, tab, code
   async listen(kind, file) {
     const ac = kind === 'off' ? null : await this.ctx(); let stream = null;
@@ -14,12 +14,15 @@ export class Ear {
     if (kind === 'song') { const a = this.audio = new Audio(URL.createObjectURL(file)); a.loop = true; this.src = ac.createMediaElementSource(a); this.src.connect(this.an); this.src.connect(ac.destination); await a.play(); }
     if (kind === 'code') { this.src = ac.createGain(); this.src.connect(this.an); this.src.connect(ac.destination); this.m.code = new CodeRed(ac, this.src); }
   }
-  stop() { this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; if (this.audio) { this.audio.pause(); URL.revokeObjectURL(this.audio.src); this.audio = null; } const c = this.m.code, s = this.src; if (c) { c.stop(); setTimeout(() => s.disconnect(), 1700); } else s?.disconnect(); this.m.code = null; this.src = null; this.kind = 'off'; }
+  stop() { this.stream?.getTracks().forEach(t => t.stop()); this.stream = null; if (this.audio) { this.audio.pause(); URL.revokeObjectURL(this.audio.src); this.audio = null; } const c = this.m.code, s = this.src; if (c) { c.stop(); setTimeout(() => s.disconnect(), 1700); } else s?.disconnect(); this.m.code = null; this.m.wave = null; this.src = null; this.kind = 'off'; }
   step(dt) {
     const m = this.m, up = (k, v, a, r) => { m[k] += (v - m[k]) * Math.min(1, dt * (v > m[k] ? a : r)); }; this.t += dt; m.kick *= Math.exp(-dt * 4.2);
     if (this.kind === 'off') { // a slow breath of its own
       const t = this.t; up('level', .42 + .16 * Math.sin(t * .23) + .08 * Math.sin(t * .61), 3, 3); up('bass', .3 + .2 * Math.sin(t * .4), 3, 3); up('mid', .3 + .2 * Math.sin(t * .31 + 2), 3, 3); up('high', .2, 3, 3); if (t > this.nextK) { this.nextK = t + 2.1 + Math.random() * 1.1; m.hits++; m.kick = .45; } if (t > this.nextS) { this.nextS = t + .5 + Math.random() * 1.6; m.snaps++; } return m;
     }
+    // the waveform itself, for the fractals: starts at a rising zero crossing so it stands still, scaled to its own loudness
+    this.an.getFloatTimeDomainData(this.raw); let z = 0; while (z < 1000 && !(this.raw[z] < 0 && this.raw[z + 1] >= 0)) z++; let pk = .02; const W = m.wave ||= new Float32Array(256);
+    for (let i = 0; i < 256; i++) { W[i] = this.raw[z + i * 4] || 0; pk = Math.max(pk, Math.abs(W[i])); } this.pk = Math.max(pk, (this.pk || .02) * Math.exp(-dt / 3)); for (let i = 0; i < 256; i++) W[i] /= this.pk;
     m.code?.step(dt); this.an.getFloatFrequencyData(this.db); const hz = this.ac.sampleRate / 2048, B = this.bins, band = (a, b) => { let s = 0, f = 0; const i0 = Math.max(1, a / hz | 0), i1 = Math.max(i0 + 1, b / hz | 0); for (let i = i0; i < i1; i++) { s += B[i]; f += Math.max(0, B[i] - this.prev[i]); } return [s / (i1 - i0), f / (i1 - i0)]; };
     for (let i = 0; i < 1024; i++) B[i] = Math.max(0, (Math.max(-95, this.db[i]) + 82) / 70); // decibels, floored, so quiet rooms read as zero
     const b = [band(35, 160), band(250, 2200), band(4500, 12000), band(60, 8000)]; this.prev.set(B); const n = b.map(([v], i) => { this.max[i] = Math.max(.12, v, this.max[i] * Math.exp(-dt / 9)); return v / this.max[i]; });

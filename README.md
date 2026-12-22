@@ -17,6 +17,8 @@ No build step and no dependencies: plain ES modules and WebGL 2. Nothing leaves 
 8. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main colour and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
 9. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
 
+10. **Fractals.** Afterglow redraws its own last frame slightly moved, like the old music visualizers, but the relief steers the movement and bends the rings. Filigree is a Julia set whose plane is pushed around by the surface normals. Infinite stone runs a solid Apollonian fractal and shows where the scanned surface cuts through it.
+
 **Code Red.** `js/codered.js` ports the music engine of https://linglab.org/codered/ and `js/codered-cams.js` is its camera collage (public Caltrans cameras, nothing recorded). Feeds are simulated except the Doomsday Clock, as in that draft.
 
 Scenes are listed in `SCENES`; shaders are in the same file. Vespers is a 96-second cycle: stars and halo, dark, wisps descend, hover, swoop, gone.
