@@ -1,4 +1,4 @@
-import { Engine, SCENES, ORDER, FIGURES, WASHES, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, BUILDS, FIGURES, WASHES, PALETTES, DEFAULTS } from './engine.js';
 import { Room } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion } from './decode.js';
@@ -10,7 +10,7 @@ const phone = matchMedia('(max-width:640px)').matches, touch = matchMedia('(poin
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('gf-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('gf-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 
 const S = { step: 'hello', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
-const look = { ...DEFAULTS, ...store.get('look2', {}), scene: DEFAULTS.scene, hush: DEFAULTS.hush, ...store.get('look3', {}) }; if (look.scene === 6 || !PALETTES[look.palette]) { look.scene = 8; look.palette = DEFAULTS.palette; }
+const look = { ...DEFAULTS, ...store.get('look2', {}), ...store.get('look3', {}), ...(store.get('seen', 0) < 2 ? { scene: DEFAULTS.scene } : {}) }; store.set('seen', 2); if (look.scene === 6 || !PALETTES[look.palette]) { look.scene = 15; look.palette = DEFAULTS.palette; }
 const scanOpt = { cell: 4, frames: 2, settle: 0, threshold: .12, ...store.get('scan', {}) };
 const ear = new Ear(); ear.onend = () => { S.msg = 'The sound stopped.'; render(); };
 let set0 = 0, room = null, E = null, win = null, stream = null, cancel = false, videoEl = null;
@@ -25,11 +25,11 @@ function makeRoom() {
   const e = new Engine(p, { simW: phone ? 360 : 480, state: { ...look } }); room = new Room(c, e, { w, h, set: set0 }); e.after = () => room?.show(); return e;
 }
 // the opening screen is the pretend chapel, already lit
-function background() { S.pretend = false; set0 = 0; const e = makeRoom(); e.set({ scene: 8, palette: 'Night chapel', drift: false }); e.a = e.b = 8; e.ear = ear; e.x = 0; e.setSurface(room.known()); e.cycle = 9; e.play(); e.start(touch ? 40 : 60); }
+function background() { S.pretend = false; set0 = 0; const e = makeRoom(); e.set({ scene: 15, palette: 'Night chapel', drift: false }); e.a = e.b = 15; e.ear = ear; e.x = 0; e.setSurface(room.known()); e.cycle = 9; e.play(); e.start(touch ? 40 : 60); }
 addEventListener('resize', () => { if (room) fit($('#stage'), 1500); });
 
 function pretend() { closeLight(); S.pretend = true; S.surface = null; E = makeRoom(); E.start(touch ? 40 : 60); wire(E); go('scan'); }
-function wire(e) { e.ear = ear; e.onscene = i => { look.scene = i; if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
+function wire(e) { e.ear = ear; e.onscene = i => { look.scene = i; S.set = undefined; if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
 
 // ---- the real projector window
 window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.a = E.b = look.scene; wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } };
@@ -160,7 +160,7 @@ const VIEW = {
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="flow">Let it flow</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
   flow: () => h(SCENES[look.scene].name, `<p>${SCENES[look.scene].note}.</p>`,
-    `<div class="scenes">${FIGURES.map(sceneBtn).join('')}</div>`, `<details id="washes" ${S.washes || look.scene < 8 ? 'open' : ''}><summary>Scenes that fill the surface</summary><div class="scenes">${WASHES.map(sceneBtn).join('')}</div></details>`,
+    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n], k) => `<button data-set="${k}" aria-pressed="${shelf() === k}">${n}</button>`).join('')}</div><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
     slider('speed', 'Pace', .1, 3, .05), look.scene < 5 || look.scene > 7 ? slider('hush', 'Darkness', 0, 1, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift from scene to scene</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`),
   music: () => h('Give it something to hear', `<p>${{ off: 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.', mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step and Flow.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' }[ear.kind]}</p>`,
@@ -170,6 +170,7 @@ const VIEW = {
     `<div class="row">${ear.kind === 'song' ? `<button class="alt" data-a="pause">${ear.audio.paused ? 'Play' : 'Pause'}</button>` : ''}<button class="alt" data-a="flow">Back to scenes</button><button class="alt" data-a="bare">Hide this</button></div>`),
 };
 const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code: 'Code Red', off: 'Silence' };
+const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Washes', WASHES]], shelf = () => S.set ?? SETS.findIndex(s => s[1].includes(look.scene));
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.scene === i}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
@@ -199,10 +200,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.a) ACT[d.a](); else if (d.step) go(d.step); else if (d.tool) { S.tool = d.tool; render(); }
   else if (d.scene) { const i = +d.scene; if (i === 6 && !videoEl) $('#file').click(); else if (i === 6 && look.scene === 6) $('#file').click(); else { set({ scene: i }); if (i === 14 && ear.kind === 'off') hear('code'); render(); } }
+  else if (d.set) { S.set = +d.set; render(); }
   else if (d.ear) hear(d.ear);
   else if (d.pal) { set({ palette: d.pal }); render(); }
 });
-document.addEventListener('toggle', e => { if (e.target.id === 'washes') S.washes = e.target.open; }, true);
 document.addEventListener('click', e => { if (e.target.id === 'stage' && (S.step === 'flow' || S.step === 'music')) body.classList.toggle('bare'); });
 document.addEventListener('input', e => {
   const t = e.target; if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
@@ -211,7 +212,7 @@ document.addEventListener('input', e => {
 });
 function key(k) {
   if (S.step !== 'flow' && S.step !== 'music') return;
-  if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); set({ scene: O[(O.indexOf(look.scene) + (k === 'ArrowRight' ? 1 : O.length - 1)) % O.length] }); render(); }
+  if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); S.set = undefined; set({ scene: O[(O.indexOf(look.scene) + (k === 'ArrowRight' ? 1 : O.length - 1)) % O.length] }); render(); }
   if (k === ' ') { const P = Object.keys(PALETTES); set({ palette: P[(P.indexOf(look.palette) + 1) % P.length] }); render(); }
 }
 addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagName)) key(e.key); });
@@ -219,7 +220,7 @@ addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagN
 // ---- workshop: every control, for people who want it
 function workshop() {
   const ck = (k, n) => `<label class="ck"><input type="checkbox" data-k="${k}" data-src="look" ${look[k] ? 'checked' : ''}>${n}</label>`, s = S.surface;
-  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
+  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('build', 'Building speed', .2, 3, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
   <h3>Relief</h3>${slider('relief', 'Depth', 0, 2.5, .05)}${ck('flip', 'Swap near and far')}
   <h3>Light</h3>${slider('brightness', 'Brightness', .1, 2, .05)}${slider('gamma', 'Gamma', .5, 1.8, .05)}${slider('comp', 'Cancel colour', 0, 1, .05)}${slider('outside', 'Spill outside', 0, 1, .05)}${slider('feather', 'Soft edge', 0, 1, .05)}
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}

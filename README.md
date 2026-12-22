@@ -15,7 +15,8 @@ No build step and no dependencies: plain ES modules and WebGL 2. Nothing leaves 
 
 7. **Contours.** `js/contours.js` traces the relief into lines: ledges and outlines ("curves"), and the middles of columns, rails and rims ("limbs"), found by standing on one edge and looking across the raised side for the other. `journey()` strings them into a path that crawls along curves and winds round limbs, hidden on the far side.
 8. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main colour and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
-9. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
+9. **Structure.** `js/structure.js` reads the traced lines as a building: towers (pairs of uprights with something raised between them, followed down to their footing), ledges, closed forms, and a growth field whose arrival times are slowed by edges. `js/builds.js` animates them: Pillars, Overgrowth, Rosettes, Cascade, Drafting, and Opus, a piece of about 90 seconds that runs through all of them. The overgrowth patterns are in `growth()` in the engine. See `test/structure.html`.
+10. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
 
 **Code Red.** `js/codered.js` ports the music engine of https://linglab.org/codered/ and `js/codered-cams.js` is its camera collage (public Caltrans cameras, nothing recorded). Feeds are simulated except the Doomsday Clock, as in that draft.
 
