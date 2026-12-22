@@ -63,16 +63,20 @@ export class Rules {
     for (const f of F) for (const x of points(f)) add(f, x);
     const base = N.length; foes.forEach((e, i) => { if (e.boss) return; for (let d = 0; d < 4; d++) { const b = this.bleed(e.x, e.y, ...DIRS[d]); add(this.lily(b.x, b.y), b.x, i, d); } });
     if (start) { const f = F.find(l => start.f && l.kind === start.f.kind && l.id === start.f.id && start.x >= l.x0 - .05 && start.x <= l.x1 + .05) || start.f || this.lily(start.x, start.y); N.push({ f, x: start.x, y: start.y, on: -1, dir: -1, nx: [], fly: [] }); }
-    const cx = foes.map(e => e.x), cy = foes.map(e => e.y + (e.boss ? 0 : R.chest)), B = R.breath * R.slack, rad = foes.map(e => e.boss ? e.r * .8 : R.cut * .8), n = foes.length;
+    const cx = foes.map(e => e.x), cy = foes.map(e => e.y + (e.boss ? 0 : R.chest)), B = R.breath * R.slack, rad = foes.map(e => e.boss ? e.r * .66 : R.cut * .8), n = foes.length;
     // what a stretch of line does to everyone near it
     const touch = pts => {
       const cuts = [];
       for (let e = 0; e < n; e++) {
-        let hit = null;
-        for (let i = 1; i < pts.length && !hit; i++) { const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-6, t = clamp(((cx[e] - ax) * dx + (cy[e] - ay) * dy) / l2); if (Math.hypot(ax + dx * t - cx[e], (ay + dy * t - cy[e]) * .75) < rad[e]) { const l = Math.sqrt(l2); hit = [dx / l, dy / l]; if (t > .98 && i < pts.length - 1) { const ex = pts[i + 1][0] - bx, ey = pts[i + 1][1] - by, m = Math.hypot(ex, ey) || 1; hit = [hit[0] + ex / m, hit[1] + ey / m]; } } }
-        if (!hit) continue; const m = Math.hypot(...hit) || 1, side = hit[0] / m; cuts.push([e, bucket(hit[0], hit[1]), foes[e].shield && Math.abs(side) > .25 ? Math.sign(side) : 0]);
+        let hit = null, come = 0, when = 0, close = 9;
+        for (let i = 1; i < pts.length && !hit; i++) {
+          const [ax, ay] = pts[i - 1], [bx, by] = pts[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1e-6, t = clamp(((cx[e] - ax) * dx + (cy[e] - ay) * dy) / l2), q = Math.hypot(ax + dx * t - cx[e], (ay + dy * t - cy[e]) * .75); close = Math.min(close, q);
+          if (q < rad[e]) { const l = Math.sqrt(l2); hit = [dx / l, dy / l]; come = dx / l; when = i + t; if (t > .98 && i < pts.length - 1) { const ex = pts[i + 1][0] - bx, ey = pts[i + 1][1] - by, m = Math.hypot(ex, ey) || 1; hit = [hit[0] + ex / m, hit[1] + ey / m]; } }
+        }
+        if (!hit) { if (close < rad[e] * 1.5) cuts.push([e, 0, 0, 1, 0]); continue; }
+        cuts.push([e, bucket(hit[0], hit[1]), foes[e].shield && Math.abs(come) > .22 ? Math.sign(come) : 0, 0, when]);       // a shield is met by the way she arrives
       }
-      return { cuts };
+      return { cuts: cuts.sort((a, b) => a[4] - b[4]) };
     };
     const edge = (to, pts, list) => list.push({ to, pts, ...touch(pts) }), up = (p, h) => [p.x, p.y + h], near = (a, e) => Math.abs(cx[e] - a.x) < 5 && Math.abs(cy[e] - a.y) < 5;
     const bend = (a, b, e) => { const ux = cx[e] - a.x, uy = cy[e] - a.y, vx = b.x - cx[e], vy = b.y - cy[e]; return (ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1); };
@@ -83,7 +87,7 @@ export class Rules {
       // detours through somebody, or out and back to the same ledge
       if (Math.abs(a.x - b.x) < 6) for (let e = 0; e < n; e++) { if (!near(a, e) || !near(b, e)) continue; const c = air(a.x, a.y, cx[e], cy[e]) + air(cx[e], cy[e], b.x, b.y); if (c <= B && bend(a, b, e) > (a.f === b.f ? -.3 : -.35)) edge(j, [up(a, .15), [cx[e], cy[e]], up(b, .15)], a.fly); }
     }
-    return { N, base, foes, white, vis: foes.map(e => [-1, 1].map(face => N.map(m => this.sees({ ...e, face }, m.x, m.y) ? 1 : 0))), pow: foes.map((_, i) => 5 ** i), veil: N.map(m => this.hidden(m.x, m.y, white)), start: N.length - 1, full: 5 ** n };
+    return { N, base, foes, white, vis: foes.map(e => [-1, 1].map(face => { const f = { ...e, face }; return N.map(m => this.sees(f, m.x, m.y) || this.sees(f, m.x - .16, m.y) || this.sees(f, m.x + .16, m.y) ? 1 : 0); })), pow: foes.map((_, i) => 5 ** i), veil: N.map(m => this.hidden(m.x, m.y, white)), start: N.length - 1, full: 5 ** n };
   }
   // Breadth first over phrases. A state is where she rests, how each foe fell (that decides what grew) and who fell last (that is where the rest look).
   // Lilies open only when a phrase ends, so they are footholds and cover from the next one on.
@@ -101,7 +105,7 @@ export class Rules {
           const c = Q[h], list = E[c.i], room = cuts - FELL[c.s] + c0; work += list.length; if (work > budget) return { solved: false, gave: true, stats };
           for (let q = 0; q < list.length; q++) {
             const ed = list[q]; if (!open[ed.to]) continue; let s = c.s, l = c.l, ok = true, left = room;
-            for (let z = 0; z < ed.cuts.length; z++) { const [e, d, side] = ed.cuts[z]; if (dig(s, e)) continue; if (side && side === -face[e][l]) { ok = false; break; } if (left > 0) { s += (d + 1) * pow[e]; l = e; left--; } } if (!ok) continue;
+            for (let z = 0; z < ed.cuts.length; z++) { const [e, d, side, graze] = ed.cuts[z]; if (dig(s, e)) continue; if (graze || (side && side === -face[e][l])) { ok = false; break; } if (left > 0) { s += (d + 1) * pow[e]; l = e; left--; } } if (!ok) continue;
             const kk = key(ed.to, s, l); if (seen[kk] === stamp) continue; seen[kk] = stamp; const st = { i: ed.to, s, l, up: h, edge: ed, root: c.root }; Q.push(st);
             if (FELL[s] === n) { const out = [story(Q, st)]; let r = st.root; while (r && r.Q) { out.unshift(story(r.Q, r.c)); r = r.c.root; } return { solved: true, par: ph, stats, work, phrases: out }; }
           }
@@ -117,5 +121,7 @@ export class Rules {
     return { solved: false, stats, work };
   }
   // the solver's answer as lines to draw
-  lines(b, r) { return r.phrases.map(w => { const P = [[b.N[w[0].i].x, b.N[w[0].i].y]]; for (const s of w) if (s.edge) for (const p of s.edge.pts.slice(1)) P.push(p.slice()); return P; }); }
+  lines(b, r) { return r.phrases.map(w => this.trace(b, w)); }
+  // on stone the line runs along the ledge; in the air it goes through whoever it is meant to cut
+  trace(b, w) { const at = i => [b.N[i].x, b.N[i].y], P = [at(w[0].i)]; for (const s of w) if (s.edge) { for (const p of s.edge.pts.slice(1, -1)) P.push(p.slice()); P.push(at(s.i)); } return P; }
 }

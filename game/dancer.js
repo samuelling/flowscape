@@ -1,0 +1,112 @@
+// The dancer: loads the rigged model, poses it from a small library of ballet positions, and lets springs and cloth do the follow-through.
+import * as T3 from './vendor/three.js';
+const V = (x = 0, y = 0, z = 0) => new T3.Vector3(x, y, z), Q = () => new T3.Quaternion(), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
+export const TALLNESS = 1.62, SCALE = TALLNESS / 1.97;
+
+// Each position gives turns for the trunk (forward, twist, sideways) and plain directions for the limbs. x is her left, y up, z the way she faces.
+const L = (o) => ({ hips: [0, 0, 0], spine: [0, 0, 0], chest: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], drop: 0, ...o });
+export const POSES = {
+  idle: L({ chest: [-.08, .10, .02], neck: [.06, .10, .05], head: [.10, .15, .12], armL: [.46, -.85, .26], foreL: [-.34, -.74, .58], armR: [-.72, -.64, .06], foreR: [-.58, -.62, .52], legL: [-.07, -1, .10], shinL: [-.05, -1, .01], legR: [.08, -.99, -.10], shinR: [.06, -.99, -.11] }),
+  muse: L({ hips: [0, 0, .04], spine: [-.05, 0, -.05], chest: [-.12, .10, -.05], neck: [.06, .05, .06], head: [.12, .10, .17], armL: [.30, -.78, .55], foreL: [-.52, .62, .58], armR: [-.80, -.52, -.05], foreR: [-.70, -.50, .50], legL: [-.08, -1, .12], shinL: [-.06, -1, .02], legR: [.09, -.99, -.10], shinR: [.07, -.99, -.12] }),
+  ready: L({ chest: [-.14, 0, 0], spine: [-.06, 0, 0], neck: [-.05, 0, 0], head: [-.05, 0, -.08], armL: [.80, .20, .30], foreL: [.45, .80, .35], armR: [-.84, -.30, .20], foreR: [-.74, -.40, .52], legL: [.02, -.92, .40], shinL: [0, -1, .02], legR: [-.02, -.98, -.18], shinR: [0, -.93, -.36] }),
+  glide: L({ hips: [.30, 0, 0], spine: [-.10, 0, 0], chest: [-.22, 0, 0], neck: [-.12, 0, 0], head: [-.12, 0, 0], armL: [.62, .10, -.78], foreL: [.52, -.04, -.85], armR: [-.26, .10, .96], foreR: [-.08, .22, .97], legL: [.05, -.42, -.91], shinL: [.02, -.30, -.95], legR: [0, -.95, .30], shinR: [0, -.98, -.18] }),
+  jete: L({ hips: [.05, 0, 0], spine: [-.22, 0, 0], chest: [-.30, .1, 0], neck: [-.12, 0, 0], head: [-.16, 0, 0], armL: [.34, .42, .84], foreL: [.10, .52, .85], armR: [-.86, .24, -.44], foreR: [-.80, .10, -.58], legL: [.06, .02, -1], shinL: [.03, .16, -.98], legR: [-.02, -.05, 1], shinR: [0, .02, 1] }),
+  rise: L({ hips: [-.06, 0, 0], spine: [-.12, 0, 0], chest: [-.16, 0, 0], neck: [-.18, 0, 0], head: [-.20, 0, 0], armL: [.42, .90, .10], foreL: [-.40, .90, .16], armR: [-.42, .90, .10], foreR: [.40, .90, .16], legL: [.30, -.34, .89], shinL: [-.24, -.90, -.36], legR: [0, -.99, -.12], shinR: [0, -.99, -.14] }),
+  fall: L({ hips: [.10, 0, 0], spine: [-.05, 0, 0], chest: [-.05, 0, 0], neck: [.16, 0, 0], head: [.14, 0, 0], armL: [.78, .62, -.06], foreL: [.56, .82, -.04], armR: [-.78, .62, -.06], foreR: [-.56, .82, -.04], legL: [.05, -.90, .42], shinL: [.02, -.94, -.34], legR: [-.04, -.98, -.14], shinR: [-.02, -.86, -.50] }),
+  spin: L({ chest: [-.10, .2, 0], spine: [-.05, .1, 0], neck: [0, .2, 0], head: [-.04, .2, 0], armL: [.66, -.10, .74], foreL: [-.62, .02, .78], armR: [-.66, -.10, .74], foreR: [.62, .02, .78], legL: [.97, .06, .20], shinL: [.98, .16, .10], legR: [0, -1, .02], shinR: [0, -1, -.02] }),
+  kick: L({ hips: [-.24, 0, 0], spine: [-.20, 0, 0], chest: [-.24, 0, 0], neck: [.05, 0, 0], head: [0, 0, 0], armL: [.88, .06, -.46], foreL: [.84, -.10, -.52], armR: [-.88, .06, -.46], foreR: [-.84, -.10, -.52], legL: [.06, .84, .54], shinL: [.02, .94, .34], legR: [0, -.99, .12], shinR: [0, -1, -.06] }),
+  dive: L({ hips: [.06, 0, 0], chest: [-.10, 0, 0], neck: [.10, 0, 0], head: [.10, 0, 0], armL: [.22, .97, .06], foreL: [-.24, .97, .02], armR: [-.22, .97, .06], foreR: [.24, .97, .02], legL: [-.03, -1, 0], shinL: [-.03, -1, -.02], legR: [.05, -1, -.03], shinR: [.04, -1, -.05] }),
+  land: L({ hips: [.26, 0, 0], spine: [.10, 0, 0], chest: [.04, 0, 0], neck: [.05, 0, 0], head: [.10, 0, 0], armL: [.76, -.36, -.54], foreL: [.66, -.30, -.68], armR: [-.40, -.24, .88], foreR: [-.12, -.10, .98], legL: [.05, -.66, -.74], shinL: [.02, -.50, -.86], legR: [-.02, -.70, .71], shinR: [0, -.82, -.57] }),
+  hush: L({ hips: [.34, 0, 0], spine: [.30, 0, 0], chest: [.30, 0, 0], neck: [.22, 0, 0], head: [.28, .1, 0], armL: [.46, -.44, .77], foreL: [-.84, .10, .53], armR: [-.46, -.40, .79], foreR: [.80, .34, .50], legL: [.10, -.20, .97], shinL: [.02, -.86, -.50], legR: [-.06, -.93, .35], shinR: [0, -.26, -.96] }),
+  bow: L({ hips: [.52, 0, 0], spine: [.24, 0, 0], chest: [.22, 0, 0], neck: [.22, 0, 0], head: [.30, 0, 0], armL: [.90, -.10, -.42], foreL: [.82, .20, -.54], armR: [-.90, -.10, -.42], foreR: [-.82, .20, -.54], legL: [.04, -.74, -.67], shinL: [0, -.46, -.89], legR: [0, -.93, .37], shinR: [0, -.98, -.20] }),
+  hurt: L({ hips: [-.34, 0, .1], spine: [-.30, 0, 0], chest: [-.34, 0, 0], neck: [-.30, 0, 0], head: [-.36, 0, .2], armL: [.74, .42, .52], foreL: [.40, .70, .60], armR: [-.80, .10, .60], foreR: [-.60, .50, .62], legL: [.04, -.90, .43], shinL: [0, -.94, -.34], legR: [-.04, -.98, .18], shinR: [0, -.80, -.60] }),
+};
+const TURN = ['hips', 'spine', 'chest', 'neck', 'head'], LIMB = ['armL', 'foreL', 'armR', 'foreR', 'legL', 'shinL', 'legR', 'shinR'];
+export const mirror = p => { const o = { drop: p.drop }; for (const k of TURN) o[k] = [p[k][0], -p[k][1], -p[k][2]]; for (const k of LIMB) { const s = k.slice(0, -1) + (k.endsWith('L') ? 'R' : 'L'), v = p[s]; o[k] = [-v[0], v[1], v[2]]; } return o; };
+const STIFF = { hips: 190, spine: 150, chest: 130, neck: 110, head: 90, armL: 105, armR: 105, foreL: 80, foreR: 80, legL: 230, legR: 230, shinL: 210, shinR: 210, drop: 200 };
+
+// ---- a ribbon of cloth: points that remember where they were
+class Strand {
+  constructor(n, len, { gravity = 5, drag = .035 } = {}) { this.n = n; this.seg = len / (n - 1); this.p = Array.from({ length: n }, () => V()); this.o = this.p.map(() => V()); this.g = gravity; this.d = drag; this.fresh = true; }
+  // rest: where each point would like to be, and how strongly it wants it
+  step(dt, root, rest, hold, wind, floor) {
+    const { p, o, n, seg } = this; if (this.fresh) { p.forEach((v, i) => { v.copy(rest ? rest[i] : root).add(V(0, rest ? 0 : -i * seg, 0)); o[i].copy(v); }); this.fresh = false; }
+    const f = 1 - this.d, g = -this.g * dt * dt; o[0].copy(p[0]); p[0].copy(root);
+    for (let i = 1; i < n; i++) { const a = p[i], b = o[i], x = a.x, y = a.y, z = a.z; a.x += (a.x - b.x) * f + wind.x * dt * dt; a.y += (a.y - b.y) * f + g + wind.y * dt * dt; a.z += (a.z - b.z) * f + wind.z * dt * dt; b.set(x, y, z); if (rest) { const k = 1 - Math.pow(1 - hold(i / (n - 1)), dt * 60); a.lerp(rest[i], k); } const fz = Math.min(floor(a.x, a.y), root.z + .06); if (a.z < fz) a.z += Math.min(fz - a.z, .02); }
+    for (let it = 0; it < 4; it++) for (let i = 1; i < n; i++) { const a = p[i - 1], b = p[i], dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz) || 1e-6, e = (l - seg) / l; if (i === 1) { b.x -= dx * e; b.y -= dy * e; b.z -= dz * e; } else { const h = e * .5; a.x += dx * h; a.y += dy * h; a.z += dz * h; b.x -= dx * h; b.y -= dy * h; b.z -= dz * h; } }
+  }
+}
+// strips of cloth with a curved section, all in one mesh
+class Cloth {
+  constructor(strands, width, colour, mat, across = 5) {
+    this.s = strands; this.w = width; this.c = across; const n = strands.reduce((a, s) => a + s.n * across, 0), P = this.P = new Float32Array(n * 3), N = this.N = new Float32Array(n * 3), C = new Float32Array(n * 3), I = []; let o = 0;
+    strands.forEach((s, q) => { for (let i = 0; i < s.n; i++) for (let j = 0; j < across; j++) { const c = colour(i / (s.n - 1), j / (across - 1) * 2 - 1, q); C.set(c, (o + i * across + j) * 3); if (i < s.n - 1 && j < across - 1) { const a = o + i * across + j; I.push(a, a + 1, a + across, a + 1, a + across + 1, a + across); } } o += s.n * across; });
+    const g = this.g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(P, 3).setUsage(T3.DynamicDrawUsage)); g.setAttribute('normal', new T3.BufferAttribute(N, 3).setUsage(T3.DynamicDrawUsage)); g.setAttribute('color', new T3.BufferAttribute(C, 3)); g.setIndex(I); this.mesh = new T3.Mesh(g, mat); this.mesh.frustumCulled = false; this.t = V(); this.b = V(); this.n = V();
+  }
+  update(side) {
+    const { P, N, t, b, n, c } = this; let o = 0;
+    this.s.forEach((s, q) => { for (let i = 0; i < s.n; i++) { const a = s.p[Math.max(0, i - 1)], d = s.p[Math.min(s.n - 1, i + 1)], u = i / (s.n - 1); t.subVectors(d, a).normalize(); b.copy(side(q, i)); b.addScaledVector(t, -b.dot(t)).normalize(); n.crossVectors(b, t); const w = this.w(u, q); for (let j = 0; j < c; j++) { const v = j / (c - 1) * 2 - 1, k = (o + j) * 3, cup = (v * v - .4) * w * .34, r = Math.sin(u * 19 + q * 2.1 + v * 2) * w * .10 * Math.abs(v); P[k] = s.p[i].x + b.x * v * w + n.x * (cup + r); P[k + 1] = s.p[i].y + b.y * v * w + n.y * (cup + r); P[k + 2] = s.p[i].z + b.z * v * w + n.z * (cup + r); const l = -v * .55; N[k] = n.x + b.x * l; N[k + 1] = n.y + b.y * l; N[k + 2] = n.z + b.z * l; } o += c; } });
+    this.g.attributes.position.needsUpdate = this.g.attributes.normal.needsUpdate = true;
+  }
+}
+
+export function makeEnv(gl) {                                                  // the studio reflected in porcelain and steel
+  const w = 128, h = 64, d = new Float32Array(w * h * 4), box = (x, y, cx, cy, rx, ry, s = .12) => { const dx = Math.abs(((x - cx + 1.5) % 1) - .5), e = Math.max(dx - rx, Math.abs(y - cy) - ry); return clamp(1 - e / s * 6); };
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const x = (i + .5) / w, y = (j + .5) / h, q = (j * w + i) * 4, up = 1 - y; let r = .020 + .03 * up, g = .018 + .034 * up, b = .055 + .11 * up; const k = box(x, y, .60, .70, .055, .13), l = box(x, y, .93, .62, .020, .24), m = box(x, y, .40, .60, .012, .26), f = clamp(1 - Math.hypot((x - .75) * 3, (y - .12) * 4)); r += 5.2 * k + 1.6 * l + 1.3 * m + .55 * f; g += 5.0 * k + 2.2 * l + 1.5 * m + .02 * f; b += 4.9 * k + 3.6 * l + 2.4 * m + .05 * f; d[q] = r; d[q + 1] = g; d[q + 2] = b; d[q + 3] = 1; }
+  const t = new T3.DataTexture(d, w, h, T3.RGBAFormat, T3.FloatType); t.mapping = T3.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T3.LinearFilter; t.needsUpdate = true; const p = new T3.PMREMGenerator(gl), e = p.fromEquirectangular(t).texture; t.dispose(); p.dispose(); return e;
+}
+export const rim = (m, col = [.5, .62, 1.], k = 1.1, pow = 2.6) => { m.onBeforeCompile = s => { s.uniforms.uRimC = m.userData.rim = { value: new T3.Vector3(...col).multiplyScalar(k) }; s.uniforms.uGlow = m.userData.glow = { value: new T3.Vector3() }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRimC,uGlow;').replace('#include <opaque_fragment>', `float rf=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),${pow.toFixed(1)}); outgoingLight+=uRimC*rf*(.35+.65*clamp(normal.y*.6+.5+normal.x*.4,0.,1.))+uGlow;\n#include <opaque_fragment>`); }; return m; };
+
+export class Dancer {
+  constructor(gltf, env) {
+    this.root = new T3.Group(); this.model = gltf.scene; this.root.add(this.model); this.model.traverse(o => { if (o.isSkinnedMesh) this.skin = o; }); const sk = this.skin; sk.frustumCulled = false; const m0 = sk.material; this.mat = rim(new T3.MeshPhysicalMaterial({ map: m0.map, normalMap: m0.normalMap, normalScale: m0.normalScale, roughnessMap: m0.roughnessMap, metalnessMap: m0.metalnessMap, aoMap: m0.roughnessMap, aoMapIntensity: .8, roughness: 1, metalness: 1, clearcoat: .55, clearcoatRoughness: .12, envMap: env, envMapIntensity: .60 })); this.mat.map.anisotropy = 4; sk.material = this.mat;
+    this.model.updateMatrixWorld(true); const inv = new T3.Matrix4().copy(this.root.matrixWorld).invert(); this.b = {}; const P0 = V(), S0 = V();
+    for (const b of sk.skeleton.bones) { const m = new T3.Matrix4().multiplyMatrices(inv, b.matrixWorld), q = Q(); m.decompose(P0, q, S0); this.b[b.name] = { o: b, p0: P0.clone(), q0: q, D: Q(), W: Q(), P: V() }; }
+    this.order = ['hips', 'spine', 'chest', 'neck', 'head', 'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR', 'legL', 'shinL', 'footL', 'legR', 'shinR', 'footR']; const child = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', clavL: 'armL', armL: 'foreL', foreL: 'handL', legL: 'shinL', shinL: 'footL', clavR: 'armR', armR: 'foreR', foreR: 'handR', legR: 'shinR', shinR: 'footR' };
+    for (const k of this.order) { const b = this.b[k]; b.parent = this.b[b.o.parent.name] || null; b.holder = b.parent ? null : b.o.parent.getWorldQuaternion(Q()); if (child[k]) b.d0 = this.b[child[k]].p0.clone().sub(b.p0).normalize(); }
+    this.tip0 = { L: V(.132, -.222, .105), R: V(-.132, -.222, .105) }; this.toe0 = { L: V(.131, -.05, -.03), R: V(-.131, -.05, -.03) };
+    this.state = {}; for (const k of [...TURN, ...LIMB]) this.state[k] = { x: POSES.idle[k].slice(), v: [0, 0, 0] }; this.state.drop = { x: [0], v: [0] }; this.goal = POSES.idle; this.speed = 1; this.yaw = .9; this.yawGoal = .9; this.pos = V(); this.spin = 0; this.tilt = 0; this.air = 0; this.life = 0; this.vel = V(); this.last = V(); this.breath = 1;
+    // the skirt is a spider lily hung upside down
+    const silk = new T3.MeshPhysicalMaterial({ vertexColors: true, side: T3.DoubleSide, roughness: .58, metalness: 0, specularIntensity: .35, envMap: env, envMapIntensity: .22, sheen: .25, sheenColor: new T3.Color(.8, .10, .14), sheenRoughness: .45 }); this.silk = rim(silk, [1., .10, .16], .34, 2.2);
+    const outer = 13, inner = 9; this.petals = []; for (let i = 0; i < outer + inner; i++) { const o = i < outer, n = o ? outer : inner, th = 2 * Math.PI * (i % n + (o ? 0 : .5)) / n + (o ? .1 : 0), len = (o ? .64 : .44) * (1 + .13 * Math.sin(i * 2.7)); this.petals.push({ th, len: len * SCALE, o, s: new Strand(8, len * SCALE, { gravity: 2.0, drag: .10 }), rest: Array.from({ length: 8 }, () => V()), side: V() }); }
+    this.skirt = new Cloth(this.petals.map(p => p.s), (u, q) => (this.petals[q].o ? .056 : .050) * SCALE * Math.pow(Math.sin(Math.PI * (.14 + .84 * u)), .75) * (1 - .30 * u), (u, v, q) => { const e = Math.abs(v), k = .16 + .84 * u * u, d = this.petals[q].o ? 1 : .62; return [(.52 * k + .20 * e * u) * d, (.003 + .008 * u * e) * d, (.014 + .012 * u) * d]; }, this.silk);
+    this.ribbons = [new Strand(26, 1.9, { gravity: 1.05, drag: .030 }), new Strand(20, 1.35, { gravity: 1.2, drag: .036 })]; this.ribbon = new Cloth(this.ribbons, (u, q) => (q ? .026 : .034) * (1 - .55 * u) * (.75 + .25 * Math.sin(u * 9)), (u, v) => [.50 - .10 * u, .010 + .01 * Math.abs(v), .026], this.silk, 3);
+    // light left by the blades
+    const tn = this.tn = 22, tg = new T3.BufferGeometry(); this.trail = { L: [], R: [] }; tg.setAttribute('position', new T3.BufferAttribute(new Float32Array(tn * 4 * 3), 3).setUsage(T3.DynamicDrawUsage)); tg.setAttribute('aF', new T3.BufferAttribute(new Float32Array(tn * 4 * 2), 2).setUsage(T3.DynamicDrawUsage)); const ti = []; for (let s = 0; s < 2; s++) for (let i = 0; i < tn - 1; i++) { const a = s * tn * 2 + i * 2; ti.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } tg.setIndex(ti);
+    this.slash = new T3.Mesh(tg, new T3.ShaderMaterial({ transparent: true, depthWrite: false, side: T3.DoubleSide, blending: T3.AdditiveBlending, uniforms: { uC: { value: new T3.Vector3(.85, .95, 1.35) } }, vertexShader: 'attribute vec2 aF; varying vec2 vF; void main(){ vF=aF; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vF; uniform vec3 uC; void main(){ float a=vF.x*vF.x*(.12*vF.y+1.1*smoothstep(.72,1.,vF.y)); gl_FragColor=vec4(uC*a,1.); }' })); this.slash.frustumCulled = false; this.edge = 0;
+    this.group = new T3.Group(); this.group.add(this.root, this.skirt.mesh, this.ribbon.mesh, this.slash); this.root.scale.setScalar(SCALE); this.tmp = { q: Q(), q2: Q(), e: new T3.Euler(), v: V(), w: V(), u: V() }; this.bodyMeshes = [sk, this.skirt.mesh, this.ribbon.mesh];
+  }
+  pose(name, flip = false) { const p = POSES[name]; this.poseName = name; this.goal = flip ? mirror(p) : p; }
+  // put her somewhere at once (a new scene), cloth and all
+  place(x, y, z, yaw = this.yaw) { this.pos.set(x, y, z); this.last.copy(this.pos); this.yaw = this.yawGoal = yaw; for (const p of this.petals) p.s.fresh = true; for (const r of this.ribbons) r.fresh = true; this.trail.L.length = this.trail.R.length = 0; for (const k of [...TURN, ...LIMB]) { this.state[k].x = this.goal[k].slice(); this.state[k].v = [0, 0, 0]; } }
+  update(dt, t, floor) {
+    if (dt <= 0) return; const S = this.state, { q, q2, e, v, w, u } = this.tmp, steps = Math.max(1, Math.ceil(dt / .012)), h = dt / steps; this.life += dt;
+    for (let i = 0; i < steps; i++) for (const k in S) { const s = S[k], g = k === 'drop' ? [this.goal.drop || 0] : this.goal[k], K = STIFF[k] * this.speed * this.speed, C = 2 * Math.sqrt(K) * (LIMB.includes(k) ? .82 : .95); for (let j = 0; j < g.length; j++) { s.v[j] += (K * (g[j] - s.x[j]) - C * s.v[j]) * h; s.x[j] += s.v[j] * h; } }
+    let dy = this.yawGoal - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * (1 - Math.exp(-dt * 11)); const br = Math.sin(this.life * 1.9) * .5 + .5, calm = this.breath * (1 - this.air);
+    const face = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)), cheat = -clamp(face, -1.5, 1.5) * clamp(1 - Math.abs(this.spinRate || 0) * .15) * .78, SH = { hips: 0, spine: .20, chest: .24, neck: .26, head: .30 }; const turn = (k, x) => { const a = S[k].x; return e.set(a[0] + x[0], a[1] + x[1] + cheat * SH[k], a[2] + x[2], 'YXZ'); }, B = this.b;
+    for (const k of this.order) {
+      const b = B[k], p = b.parent, D = b.D; if (p) { D.copy(p.D); b.P.copy(b.p0).sub(p.p0).applyQuaternion(p.D).add(p.P); } else { D.identity(); b.P.copy(b.p0); }
+      if (TURN.includes(k)) { const x = k === 'chest' ? [-.035 * br * calm, 0, 0] : k === 'head' ? [.02 * br * calm, Math.sin(this.life * .7) * .06 * calm, Math.sin(this.life * .53) * .05 * calm] : [0, 0, 0]; D.multiply(q.setFromEuler(turn(k, x))); }
+      else if (S[k]) { const a = S[k].x; v.set(a[0], a[1] + (k.startsWith('arm') ? .03 * br * calm : 0), a[2]).normalize(); if (k.startsWith('arm') || k.startsWith('fore')) v.applyQuaternion(q2.copy(B.chest.D).slerp(Q(), .55)); w.copy(b.d0).applyQuaternion(D); D.premultiply(q.setFromUnitVectors(w, v)); }
+      else if (k.startsWith('clav')) { const a = S['arm' + k[4]].x, up = clamp(a[1]) * .42; w.copy(b.d0).applyQuaternion(D); v.set(a[0], 0, a[2] * .4).normalize().multiplyScalar(1 - up).add(u.set(0, up + .08, 0)).normalize(); D.premultiply(q.setFromUnitVectors(w, v).slerp(q2.identity(), .45)); }
+      else if (k.startsWith('hand')) { const f = B['fore' + k[4]]; w.copy(f.d0).applyQuaternion(D); v.copy(w).add(u.set(0, .22 * Math.sin(this.life * 1.3 + (k[4] === 'L' ? 0 : 1.4)) * calm - .10, .0)).normalize(); D.premultiply(q.setFromUnitVectors(w, v)); }
+      b.W.copy(D).multiply(b.q0); const l = p ? q.copy(p.W).invert().multiply(b.W) : q.copy(b.holder).invert().multiply(b.W); b.o.quaternion.copy(l);
+    }
+    // stand on whichever blade is lower; in the air, hang from the hips instead
+    const tip = s => { const f = B['foot' + s]; return v.copy(this.tip0[s]).sub(f.p0).applyQuaternion(f.D).add(f.P).clone(); }, TL = tip('L'), TR = tip('R'), low = TL.y < TR.y ? TL : TR, R = this.root, air = this.air; const ty = mix(-low.y, -.90, air), tz = mix(-low.z * .75, 0, air), tx = mix(-low.x * .6, 0, air);
+    q.setFromAxisAngle(u.set(0, 1, 0), this.yaw + this.spin); q2.setFromAxisAngle(u.set(0, 0, 1), this.tilt); R.quaternion.copy(q2).multiply(q); v.set(tx, ty + S.drop.x[0], tz).multiplyScalar(SCALE).applyQuaternion(R.quaternion); R.position.copy(this.pos).add(v); R.updateMatrixWorld(true);
+    this.vel.subVectors(this.pos, this.last).divideScalar(dt); this.last.copy(this.pos); this.sew(dt, floor || (() => -9));
+    // blade light
+    for (const s of ['L', 'R']) { const f = B['foot' + s], A = this.trail[s], a = this.toe0[s].clone().sub(f.p0).applyQuaternion(f.D).add(f.P).applyMatrix4(R.matrixWorld), b = tip(s).applyMatrix4(R.matrixWorld), d = A[0] ? A[0].b.distanceTo(b) : 1; A.unshift({ a, b, k: clamp(this.edge * (.25 + d / Math.max(dt, .004) * .12), 0, 1.4) }); if (A.length > this.tn) A.pop(); this['tip' + s] = b; }
+    const pa = this.slash.geometry.attributes.position, fa = this.slash.geometry.attributes.aF; ['L', 'R'].forEach((s, q3) => { const A = this.trail[s]; for (let i = 0; i < this.tn; i++) { const z = A[Math.min(i, A.length - 1)], k = (q3 * this.tn + i) * 2, f = z.k * (1 - i / (this.tn - 1)); pa.setXYZ(k, z.a.x, z.a.y, z.a.z); pa.setXYZ(k + 1, z.b.x, z.b.y, z.b.z); fa.setXY(k, f, 0); fa.setXY(k + 1, f, 1); } }); pa.needsUpdate = fa.needsUpdate = true;
+  }
+  sew(dt, floor) {
+    const { v, w } = this.tmp, B = this.b, H = B.hips, R = this.root.matrixWorld, n = Math.min(3, Math.max(1, Math.ceil(dt / .017))), h = dt / n, t = this.life, wind = V(-this.vel.x * 1.4, -this.vel.y * 1.1, .3), swirl = Math.abs(this.spinRate || 0);
+    const at = (x, y, z, out) => out.set(x, y, z).sub(H.p0).applyQuaternion(H.D).add(H.P).applyMatrix4(R);
+    for (const p of this.petals) { const c = Math.sin(p.th), s = Math.cos(p.th), r0 = .094 + .010 * Math.abs(c), lift = clamp(swirl * .055, 0, .9) + clamp(-this.vel.y * .10, -.25, .55); let r = r0, y = 1.045; const L = p.len / SCALE / 7; for (let i = 0; i < 8; i++) { at(c * r, y, s * r * .82, p.rest[i]); const f = i / 7, a = (p.o ? 1.32 : 1.50) - (p.o ? 1.95 : 1.30) * Math.min(f, .5) + (f > .5 ? (f - .5) * 2.7 : 0) + lift * (1 - .3 * f) + .06 * Math.sin(t * 1.7 + p.th * 3); r += Math.sin(clamp(a, .05, 1.9)) * L; y -= Math.cos(clamp(a, .05, 1.9)) * L; } p.side.set(s, 0, -c * .82).applyQuaternion(H.D).transformDirection(R); }
+    const hd = B.head, bun = v.set(0, 1.692, -.095).sub(hd.p0).applyQuaternion(hd.D).add(hd.P).applyMatrix4(R).clone(), curl = (i, q) => V(Math.sin(t * 1.3 + i * .55 + q) * .9, Math.cos(t * 1.1 + i * .4 + q * 2) * .4, Math.sin(t * .9 + i * .7) * .3);
+    for (let k = 0; k < n; k++) { for (const p of this.petals) p.s.step(h, p.rest[0], p.rest, u => .46 - .31 * u, wind, floor); this.ribbons.forEach((r, q) => r.step(h, bun, null, null, w.copy(wind).multiplyScalar(.35).add(curl(k + q * 4, q)), floor)); }
+    this.skirt.update((q, i) => this.petals[q].side); const up = V(0, 1, 0); this.ribbon.update((q, i) => w.set(Math.sin(i * .28 + t * 1.2 + q), .55, Math.cos(i * .28 + t * 1.2 + q)));
+  }
+  dispose() { this.skirt.g.dispose(); this.ribbon.g.dispose(); this.slash.geometry.dispose(); }
+}

@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><title>Sanguine test bench</title><body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas><script type="module">
+// A bare page for looking at parts of the game on their own. The test script passes scans in as plain objects.
+import { Terrain } from '../game/terrain.js'; import { World } from '../game/world.js'; import { Stage } from '../game/stage.js'; import * as D from '../game/dancer.js'; import * as SN from '../game/saints.js'; import { Blood } from '../game/blood.js'; import { Flora } from '../game/flora.js'; import { Composer } from '../game/compose.js'; import { Rules, R } from '../game/rules.js'; import * as T3 from '../game/vendor/three.js'; import { findHero } from '../js/decode.js';
+export const unpack = d => { const b = (x, T) => { const s = atob(x), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return new T(u.buffer); }; const s = { mw: d.mw, mh: d.mh, aspect: d.aspect, surf: b(d.surf, Float32Array), photo: b(d.photo, Uint8Array), mask: b(d.mask, Uint8Array), coverage: d.coverage, reliefPx: d.reliefPx, cell: d.cell }; s.halo = findHero(s); return s; };
+window.G = { unpack, Terrain, World, Stage, T3, Blood, Flora, Composer, Rules, R, ...SN, ...D }; window.ready = 1;
+</script>

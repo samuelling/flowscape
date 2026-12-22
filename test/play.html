@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sanguine test stage</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap"><link rel="stylesheet" href="../game/game.css"><body style="margin:0;background:#000"><div id="g"></div><script type="module">
+import { Play } from '../game/play.js'; import { findHero } from '../js/decode.js';
+const unpack = d => { const b = (x, T) => { const s = atob(x), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return new T(u.buffer); }; const s = { mw: d.mw, mh: d.mh, aspect: d.aspect, surf: b(d.surf, Float32Array), photo: b(d.photo, Uint8Array), mask: b(d.mask, Uint8Array) }; s.halo = findHero(s); return s; };
+window.begin = async (d, o = {}) => { window.P = new Play(document.getElementById('g'), { surface: unpack(d), auto: false, seed: 3, ...o }); await P.ready; if (P.fail) throw P.fail; return P.open; }; window.ready = 1;
+</script></body></html>
