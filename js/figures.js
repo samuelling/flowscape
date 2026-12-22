@@ -2,7 +2,7 @@
 // Drawn into a small canvas whose red, green and blue mean "pearl", "main colour" and "accent"; the engine tints and lights them.
 import { Contours } from './contours.js';
 
-const TAU = Math.PI * 2, R = Math.random, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const TAU = Math.PI * 2, R = Math.random, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const KIND = { 8: 'serpent', 9: 'ghosts', 10: 'ivy', 11: 'strider', 12: 'shoal', 13: 'struck', 14: 'codered', 18: 'opus', 19: 'pillars', 20: 'overgrowth', 21: 'rosettes', 22: 'cascade', 23: 'drafting', 25: 'ascent' };
 
 export class Figures {
@@ -18,7 +18,7 @@ export class Figures {
     this.hit = this.hits !== undefined && m.hits !== this.hits; this.snap = this.snaps !== undefined && m.snaps !== this.snaps; this.hits = m.hits; this.snaps = m.snaps;
     x.setTransform(k, 0, 0, k, 0, 0); x.lineCap = x.lineJoin = 'round';
     for (const id in KIND) { const w = on[id] || 0; if (!w) { delete this.live[id]; continue; } const L = this.live[id] ||= []; x.globalAlpha = this.w = w; this[KIND[id]](L, dt, m, w); }
-    this.runSparks(dt); for (const v of this.waves) v.a += dt; this.waves = this.waves.filter(v => v.a < v.life);
+    this.scare = null; this.runSparks(dt); for (const v of this.waves) v.a += dt; this.waves = this.waves.filter(v => v.a < v.life);
   }
   col(r, g, b) { return `rgb(${r * 255 | 0},${g * 255 | 0},${b * 255 | 0})`; }
   crowd(a, b, c) { const h = this.o.hush; return h > .85 ? a : h > .45 ? b : c; }  // darker means fewer
@@ -72,7 +72,8 @@ export class Figures {
       if (g.wait > 0) { g.wait -= dt; continue; }
       if (!g.J) { if (g.leave) { g.gone = 1; continue; } g.J = K.journey({ legs: 4, slither: 12 + R() * 14, wave: 110 + R() * 90, r: 9, max: 900, jump: 130, wind: .8 }); if (!g.J) { g.wait = 1; continue; } g.h = 0; g.r = (4.2 + R() * R() * 9) * sc; g.v = 13 + R() * 14; g.hue = R(); g.z = .25 + R() * .85; g.ph = R() * 9; g.life = 9 + R() * 12; g.age = 0; const p = g.J[0]; g.x = p[0]; g.y = p[1]; g.vx = g.vy = 0; }
       g.h += g.v * dt * this.pace() * 1.3; g.age += dt * (g.leave ? 4 : 1); const N = g.J.length, p = g.J[Math.min(N - 1, g.h | 0)], t = this.t; if (g.h >= N) g.age = Math.max(g.age, g.life - 2);
-      const X = p[0] + Math.sin(t * .7 + g.ph) * 4, Y = p[1] + Math.cos(t * .53 + g.ph * 2) * 5, ax = (X - g.x) * 5 - g.vx * 3.4, ay = (Y - g.y) * 5 - g.vy * 3.4; g.vx += ax * dt; g.vy += ay * dt; g.x += g.vx * dt; g.y += g.vy * dt;
+      const Q = this.hand, Z = this.scare, near = Q ? Math.max(0, 1 - Math.hypot(Q.x - g.x, Q.y - g.y) / (K.w * .36)) * Q.k * (Q.held ? .85 : .5) : 0; if (Z) { const hx = g.x - Z.x, hy = g.y - Z.y, d = Math.hypot(hx, hy) || 1, k = Math.max(0, 1 - d / (K.w * .4)) * Z.k * 170; g.vx += hx / d * k; g.vy += hy / d * k; }
+      const X = mix(p[0] + Math.sin(t * .7 + g.ph) * 4, Q ? Q.x + Math.cos(g.ph * 3 + t) * 22 : 0, near), Y = mix(p[1] + Math.cos(t * .53 + g.ph * 2) * 5, Q ? Q.y + Math.sin(g.ph * 3 + t) * 22 : 0, near), ax = (X - g.x) * 5 - g.vx * 3.4, ay = (Y - g.y) * 5 - g.vy * 3.4; g.vx += ax * dt; g.vy += ay * dt; g.x += g.vx * dt; g.y += g.vy * dt;
       const a = ss(0, 3, g.age) * (1 - ss(g.life - 3.5, g.life, g.age)); if (g.age > g.life) { g.J = null; g.wait = this.rest() * .6; continue; }
       if (this.bn < 16) { const i = this.bn++ * 4, A = K.w / K.h, near = p[2]; this.blobs.set([(g.x / K.w - .5) * A, g.y / K.h - .5, g.r * (1 + .5 * m.kick + .25 * m.bass + .08 * Math.sin(t * 1.7 + g.ph)) / K.h, a * w * (.45 + .4 * m.level + .5 * m.kick)], i); this.blobv.set([g.vx / K.h, g.vy / K.h, red ? 1 + g.hue * .99 : g.hue, near > .5 ? this.h0 + (this.h1 - this.h0) * g.z + .12 : -.5 + this.h0], i); }
       if (this.snap && R() < .3) this.spark(g.x, g.y, .3, g.hue, 2, 34);
@@ -134,9 +135,12 @@ export class Figures {
       if (S.t < f.born || f.gone) continue; live++; let ax = 0, ay = 0, cx = 0, cy = 0, ux = 0, uy = 0, c = 0;
       for (const g of L) { if (g === f || S.t < g.born || g.gone) continue; const dx = g.x - f.x, dy = g.y - f.y, d = dx * dx + dy * dy; if (d > 1100) continue; c++; cx += dx; cy += dy; ux += g.vx; uy += g.vy; if (d < 90 * sc) { const q = 1 - d / (90 * sc); ax -= dx * q * 9; ay -= dy * q * 9; } }
       if (c) { ax += cx / c * .9 + (ux / c - f.vx) * 1.6; ay += cy / c * .9 + (uy / c - f.vy) * 1.6; }
-      const tx = lead[0] - f.x, ty = lead[1] - f.y, td = Math.hypot(tx, ty) || 1; ax += tx / td * Math.min(td, 70) * 1.3; ay += ty / td * Math.min(td, 70) * 1.3; if (this.hit) { const k = 46 * (.5 + m.bass); f.vx += (-tx / td + (R() - .5) * 1.6) * k; f.vy += (-ty / td + (R() - .5) * 1.6) * k; }
+      const tx = lead[0] - f.x, ty = lead[1] - f.y, td = Math.hypot(tx, ty) || 1; ax += tx / td * Math.min(td, 70) * 1.3; ay += ty / td * Math.min(td, 70) * 1.3; const Q = this.hand, Z = this.scare; f.fear = (f.fear || 0) * Math.exp(-dt * 1.4);
+      if (Q) { const hx = f.x - Q.x, hy = f.y - Q.y, d = Math.hypot(hx, hy) || 1, far = K.w * (Q.held ? .34 : .17); if (d < far) { const k = (1 - d / far) ** 1.4 * Q.k; if (Q.held) { ax -= (hx / d * 300 + hy / d * 260) * k; ay -= (hy / d * 300 - hx / d * 260) * k; } else { ax += hx / d * k * 1100; ay += hy / d * k * 1100; f.fear = Math.max(f.fear, k); } } }
+      if (Z) { const hx = f.x - Z.x, hy = f.y - Z.y, d = Math.hypot(hx, hy) || 1, k = Math.max(0, 1 - d / (K.w * .42)) * Z.k; f.vx += hx / d * k * 190; f.vy += hy / d * k * 190; f.fear = Math.max(f.fear, k); }
+      if (this.hit) { const k = 46 * (.5 + m.bass); f.vx += (-tx / td + (R() - .5) * 1.6) * k; f.vy += (-ty / td + (R() - .5) * 1.6) * k; }
       const X = cl(f.x + f.vx * .22, 1, K.w - 2), Y = cl(f.y + f.vy * .22, 1, K.h - 2), gx = K.at(K.gx, X, Y), gy = K.at(K.gy, X, Y), g = Math.hypot(gx, gy); if (g > .015 && K.at(K.H, X, Y) > f.z - .15) { const side = f.vx * -gy + f.vy * gx >= 0 ? 1 : -1, k = Math.min(1, g * 12); ax += (-gy / g * side * 150 - gx / g * 90) * k; ay += (gx / g * side * 150 - gy / g * 90) * k; } // turn along the edge
-      f.vx += ax * dt; f.vy += ay * dt; const v = Math.hypot(f.vx, f.vy) || 1, top = (44 + 30 * m.level + 60 * m.kick) * (.8 + .4 * Math.sin(f.ph) ** 2), k = v > top ? top / v : v < 16 ? 16 / v : 1; f.vx *= k; f.vy *= k; f.x += f.vx * dt; f.y += f.vy * dt; f.a += wrap(Math.atan2(f.vy, f.vx) - f.a) * Math.min(1, dt * 9); if (end && td < 9) f.gone = 1;
+      f.vx += ax * dt; f.vy += ay * dt; const v = Math.hypot(f.vx, f.vy) || 1, top = (44 + 30 * m.level + 60 * m.kick) * (.8 + .4 * Math.sin(f.ph) ** 2) * (1 + 2.2 * f.fear), k = v > top ? top / v : v < 16 ? 16 / v : 1; f.vx *= k; f.vy *= k; f.x += f.vx * dt; f.y += f.vy * dt; f.a += wrap(Math.atan2(f.vy, f.vx) - f.a) * Math.min(1, dt * 9); if (end && td < 9) f.gone = 1;
       if (!K.lit(f.x, f.y)) continue; const hid = K.at(K.H, f.x, f.y) > f.z ? .0 : 1; f.o = (f.o || 0) + (hid * ss(0, .8, S.t - f.born) - (f.o || 0)) * Math.min(1, dt * 14); if (f.o < .02) continue;
       const l = f.l, sw = Math.sin(this.t * (7 + v * .09) + f.ph) * .5; x.save(); x.globalAlpha = w * f.o; x.translate(f.x, f.y); x.rotate(f.a); x.fillStyle = this.col(.42 + .4 * m.kick, f.hue ? .12 : .62, f.hue ? 1 : .05); x.beginPath(); x.moveTo(l, 0); x.quadraticCurveTo(l * .2, -l * .52, -l * .8, sw * l * .25); x.quadraticCurveTo(l * .2, l * .52, l, 0); x.fill(); x.globalAlpha *= .75; x.beginPath(); x.moveTo(-l * .65, sw * l * .2); x.lineTo(-l * 1.5, sw * l - l * .42); x.quadraticCurveTo(-l * 1.15, sw * l * .7, -l * 1.5, sw * l + l * .42); x.fill(); x.fillStyle = '#000'; x.globalAlpha = w * f.o; x.beginPath(); x.arc(l * .55, -l * .1, l * .12, 0, TAU); x.fill(); x.restore();
     } if (!live && S.t > 8) { S.J = null; S.wait = this.rest(); }

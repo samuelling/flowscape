@@ -101,14 +101,33 @@ window.gfLight = l => {
 };
 window.gfKey = k => game ? game.key?.({ key: k, target: {}, preventDefault() {} }) : key(k);
 // the mouse, when it is on the wall: where it points there is where it points in the game
-window.gfPoint = (what, x, y, how) => { if (!game?.onWall || !E) return; if (what === 'lost' || what === 'back') return game.unlit(what === 'lost'); const q = E.where(x, y); game.onWall(what, q?.[0], q?.[1], how); };
+window.gfPoint = (what, x, y, how) => {
+  if (!E) return; if (game) { if (!game.onWall || what === 'out') return; if (what === 'lost' || what === 'back') return game.unlit(what === 'lost'); const q = E.where(x, y); return game.onWall(what, q?.[0], q?.[1], how); }
+  if (how?.right) return; if (what === 'out') return stir(what); const q = E.spot(x, y); stir(what, q?.[0], q?.[1]);
+};
 // When the pointer leaves this screen on the side the projector is on, wake the light window. On a Mac the first click on a sleeping window does nothing but wake it, and it shows no pointer of its own until then
-let away = false, crossing = 0; const rouse = () => { try { if (away && game?.wall && game.onWall) win?.focus(); } catch { /* the window has gone */ } };
+let away = false, crossing = 0; const rouse = () => { try { if (away && (game ? game.wall && game.onWall : stirs() && !S.pretend)) win?.focus(); } catch { /* the window has gone */ } };
 document.documentElement.addEventListener('mouseenter', () => { away = false; clearTimeout(crossing); });
 document.documentElement.addEventListener('mouseleave', e => {
-  clearTimeout(crossing); if (!game || !win || win.closed || e.buttons) return; const d = { l: e.clientX, r: innerWidth - e.clientX, t: e.clientY, b: innerHeight - e.clientY }, side = Object.keys(d).reduce((a, b) => d[b] < d[a] ? b : a), w = win;
+  stir('out'); clearTimeout(crossing); if (!win || win.closed || e.buttons) return; const d = { l: e.clientX, r: innerWidth - e.clientX, t: e.clientY, b: innerHeight - e.clientY }, side = Object.keys(d).reduce((a, b) => d[b] < d[a] ? b : a), w = win;
   away = { l: w.screenX + w.outerWidth <= screenX + 9, r: w.screenX >= screenX + outerWidth - 9, t: w.screenY + w.outerHeight <= screenY + 9, b: w.screenY >= screenY + outerHeight - 9 }[side]; if (away) crossing = setTimeout(rouse, side === 't' ? 400 : 200);   // a hand that only slipped over the edge is back by then, and upwards the browser's own bar is on the way
 });
+// ---- a hand in the light. In Exhibit the wall can be stirred like water: on the wall itself, in the camera's view of it on this screen, or in a pretend room
+const lightOf = () => E || (['hello', 'place'].includes(S.step) ? room?.e : null), stirs = () => !game && lightOf()?.mode === 'play' && (['hello', 'place'].includes(S.step) || (S.mode === 'exhibit' && ['shape', 'flow', 'music'].includes(S.step)));
+let nth = 0; function stir(what, u, v) { if (!stirs()) return; const b = lightOf().touch(what, u, v); if (b && E) try { ear.score?.accent?.(b > .9 ? 'hint' : 'lily', { i: nth++ % 6, x: (u * 2 - 1) * .7 }); } catch { /* not every score answers */ } }   // what opens has a note in it, in the key of whatever is being made up
+// which point of the scan's picture is under this screen's pointer
+function pictured(e) {
+  const live = body.classList.contains('cam'), r = (live ? cam : $('#stage')).getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; let k = 1, m = 1;
+  if (live) { const q = r.width / r.height * cam.videoHeight / cam.videoWidth; k = Math.max(1, q); m = Math.max(1, 1 / q); } else if (room) { const q = r.width / r.height * room.h / room.w; k = Math.min(1, q); m = Math.min(1, 1 / q); } else return null;
+  const u = x * k + .5, v = y * m + .5; return u > 0 && v > 0 && u < 1 && v < 1 ? [u, v] : null;
+}
+let press = null; const lightAt = t => t?.id === 'stage' || t?.id === 'cam';
+document.addEventListener('pointerdown', e => { press = null; if (e.button || !lightAt(e.target) || !stirs()) return; press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0, down: true }; const q = pictured(e); if (q) { try { e.target.setPointerCapture(e.pointerId); } catch { /* fine */ } stir('down', ...q); } });
+document.addEventListener('pointermove', e => { const on = press?.down; if (on ? e.pointerId !== press.id : e.pointerType === 'touch' || !(lightAt(e.target) || (S.step === 'hello' && !e.target.closest?.('button,a')))) return; if (!stirs()) return; if (on) press.far = Math.max(press.far, Math.hypot(e.clientX - press.x, e.clientY - press.y)); const q = pictured(e); if (q) stir('move', ...q); });
+for (const [n, what] of [['pointerup', 'up'], ['pointercancel', 'cancel']]) document.addEventListener(n, e => { if (!press?.down || e.pointerId !== press.id) return; press.down = false; press.long = e.timeStamp - press.t; const q = pictured(e); stir(q ? what : 'cancel', ...(q || [])); if (e.pointerType === 'touch') stir('out'); });
+const stirred = () => !!press && (press.far > 10 || press.long > 350);   // a stroke or a hold, not a tap
+const STIR = () => `<p class="small">${touch ? 'Drag a finger across the wall to stir the light.' : S.pretend ? 'Move the mouse over the wall to stir the light.' : 'Slide the mouse onto the wall to stir the light.'} Press and hold, then let go, and it blooms.</p>`;
+
 async function openLight() {
   dropRoom(); S.kind = 'real'; if (S.pretend) S.surface = null;
   win = window.open('projector.html', 'gf-light', `popup,width=960,height=540,left=${screenX + 80},top=${screenY + 80}`);
@@ -258,7 +277,7 @@ const VIEW = {
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="next">${{ exhibit: 'Let it flow', play: 'Dance here', stars: 'Open the sky' }[S.mode]}</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
   flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(nameOf).join(' + ') : `${L.length} layers of light`,
-    `<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>`,
+    `<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>${L.length ? STIR() : ''}`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
     `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div>${shelf() === 4 ? cloudShelf() : `<div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`}`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
@@ -377,7 +396,7 @@ document.addEventListener('click', e => {
   else if (d.pal) { set({ palette: d.pal }); render(); }
 });
 const refit = () => setTimeout(() => { if (bare) fitBare(); }, 60);
-document.addEventListener('click', e => { if (e.target.id === 'stage' && ['flow', 'music', 'stars'].includes(S.step)) { body.classList.toggle('bare'); refit(); } });
+document.addEventListener('click', e => { if (e.target.id === 'stage' && ['flow', 'music', 'stars'].includes(S.step) && !stirred()) { body.classList.toggle('bare'); refit(); } });
 document.addEventListener('pointerover', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b) { clearInterval(cycle); preview(b.dataset.mode); } }); document.addEventListener('focusin', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b && b.matches(':focus-visible')) { clearInterval(cycle); preview(b.dataset.mode); } });
 document.addEventListener('submit', e => { if (e.target.id !== 'where') return; e.preventDefault(); const p = find($('#city').value); if (p) { S.msg = ''; setSky({ lat: p.lat, lon: p.lon, place: p.n, exact: false }); } else { S.msg = 'That place is not in the list. Try a bigger city nearby, or coordinates such as 42.37, -71.18.'; render(); } });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'moment' && t.value) S.night = false, setSky({ when: new Date(t.value).getTime(), rate: sky.rate }); if (t.id === 'city' && find(t.value) && t.value.length > 3) $('#where').requestSubmit(); if (t.dataset.sky) { const k = t.dataset.sky; setSky({ [k]: k === 'lines' ? (t.checked ? .45 : 0) : t.checked }); } });
@@ -422,7 +441,7 @@ pad.on = (c, dt) => {
 // ---- workshop: every control, for people who want it
 function workshop() {
   const ck = (k, n) => `<label class="ck"><input type="checkbox" data-k="${k}" data-src="look" ${look[k] ? 'checked' : ''}>${n}</label>`, s = S.surface;
-  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('build', 'Building speed', .2, 3, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('glow', 'Fractal glow', .2, 2, .05)}${slider('react', 'Music pull', 0, 1.5, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
+  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('build', 'Building speed', .2, 3, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('stir', 'Mouse on the wall', 0, 1.5, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('glow', 'Fractal glow', .2, 2, .05)}${slider('react', 'Music pull', 0, 1.5, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
   <h3>Relief</h3>${slider('relief', 'Depth', 0, 2.5, .05)}${ck('flip', 'Swap near and far')}
   <h3>Light</h3>${slider('brightness', 'Brightness', .1, 2, .05)}${slider('gamma', 'Gamma', .5, 1.8, .05)}${slider('comp', 'Cancel color', 0, 1, .05)}${slider('outside', 'Spill outside', 0, 1, .05)}${slider('feather', 'Soft edge', 0, 1, .05)}
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}

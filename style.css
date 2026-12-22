@@ -4,6 +4,7 @@
 html,body{height:100%;margin:0}
 body{background:var(--ink);color:var(--paper);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
 #stage,#cam,#paint{position:fixed;inset:0;width:100%;height:100%;display:block;background:var(--ink)}
+#stage,#cam{touch-action:none}
 #cam{object-fit:contain;display:none;background:var(--ink)}
 #paint{display:none;touch-action:none;cursor:crosshair;object-fit:contain;background:var(--ink)}
 .cam #cam,.paint #paint{display:block}

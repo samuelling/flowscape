@@ -46,9 +46,9 @@ export class Clouds {
   shot(id) { if (this.shots.has(id)) return this.shots.get(id); if (!this.queue.includes(id)) this.queue.push(id); this.pump(); return undefined; }
   pump() { if (this.state !== 'ready' || this.shooting || !this.queue.length) return; this.shooting = this.queue.shift(); setTimeout(() => this.send({ shot: this.shooting }), 30); }
   // His skies answer to a hand: a press calls down lightning, a click puffs in a cloud, a stroke pushes the smoke. Here the wall is the hand.
-  // On a beat, or now and then in silence, it touches a point on an edge, and through his fluid clouds a finger runs along the edges all the time.
+  // On a beat, or now and then in silence, it touches a point on an edge, and through his fluid clouds a finger runs along the edges all the time. While a real hand is there (`guest`), the skies are told of that one instead.
   touch(dt, M, ledges) {
-    const kind = this.find(this.want)?.kind, any = () => ledges[Math.floor(Math.random() * ledges.length)]; if (!ledges?.length) return; this.gap = (this.gap ?? 3) - dt; this.lull = (this.lull ?? 5) - dt;
+    const kind = this.find(this.want)?.kind, any = () => ledges[Math.floor(Math.random() * ledges.length)]; const g = this.guest; if (g) { this.at = [g.x, g.y, g.down || kind === 'fluid' ? 1 : 0]; this.press = null; this.gap = 1.6; this.lull = 6; this.hits = M.hits; return; } if (!ledges?.length) return; this.gap = (this.gap ?? 3) - dt; this.lull = (this.lull ?? 5) - dt;
     const now = M.hits !== this.hits ? Math.random() < .55 : this.lull < 0; this.hits = M.hits; if (now && this.gap < 0) { const q = any(); this.taps.push(q); this.press = { q, t: .32 }; this.gap = 1.6; this.lull = 5 + Math.random() * 6; }   // never often enough to flicker
     if (kind === 'fluid') { const f = this.finger ||= { p: null, d: [0, 0], t: 0 }; f.t -= dt; if (!f.p || f.t < 0) { f.p = any().slice(); const a = Math.random() * 6.283; f.d = [Math.cos(a), Math.sin(a)]; f.t = 2.5 + Math.random() * 3; this.at = null; return; }
       let best = 0, to = null; for (const q of ledges) { const x = q[0] - f.p[0], y = q[1] - f.p[1], l = Math.hypot(x, y); if (l < .006 || l > .045) continue; const c = (x * f.d[0] + y * f.d[1]) / l - l * 6; if (c > best) { best = c; to = [x / l, y / l]; } } if (!to) { f.t = 0; return; }
