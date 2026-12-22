@@ -1,0 +1,3 @@
+// The law of Ambit's mix pad (Ensemble.swift). In the middle all four are equal; pushed all the way to one, only that one plays; along the rim it crossfades between two. The total stays as loud wherever the puck is.
+export const PARTS = ['aether', 'bell', 'motif', 'orbit'], TO = { orbit: [0, -1], motif: [1, 0], bell: [0, 1], aether: [-1, 0] };
+export function lean(x, y) { const r = Math.min(1, Math.hypot(x, y)), even = (1 - r) ** 2, raw = PARTS.map(p => .5 * even + Math.max(0, r > 1e-6 ? (x * TO[p][0] + y * TO[p][1]) / r : 0) * (1 - even)), l = Math.hypot(...raw) || 1; return Object.fromEntries(PARTS.map((p, i) => [p, raw[i] / l < 1e-3 ? 0 : raw[i] / l])); }

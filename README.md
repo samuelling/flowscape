@@ -10,7 +10,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 
 Eight pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=chapel`.
 
-No build step: plain ES modules and WebGL 2. Nothing leaves the browser.
+No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree.
 
 ## Sanguine
 
@@ -41,23 +41,38 @@ Any standard controller works, and a PS5 DualSense gets the most out of it (`js/
 | L2 (hold) | Slower, for fine work | L2 and R2 run the night back and forward in Stars, and beat like drums in Exhibit |
 | □, △ | Rewind a phrase, show a way | |
 | Right stick | Looks around a big level | Widens the sky |
+| Cross, panel hidden | | Leans Ambit's mix toward Orbitakt (up), Leitmotif (right), Bellweathered (down) or Aether (left) |
 | Options | Pause, and change the music | Hides the panel |
 
-In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. Then a finger on the touchpad draws, the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
+In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. Then a finger on the touchpad draws (and moves the mix puck in Stars), the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
 
 ## Stars
 
-41,487 stars in their own colors, the planets, the Moon in its phase, the Milky Way and the meteor showers of the date, all placed for a latitude, longitude and time. Sources and accuracy are in [stars/README.md](stars/README.md).
+41,487 stars in their own colors, the planets, the Moon in its phase, the Milky Way and the meteor showers of the date, all placed for a latitude, longitude and time. So are the satellites: every active one above the horizon, moving as it really moves, brighter while the Sun is on it, with the space stations named. Sources and accuracy are in [stars/README.md](stars/README.md).
+
+### Ambit under the stars
+
+Sam's four ambient instruments ([Orbitakt](https://github.com/samuelling/orbitakt), and Aether, Bellweathered and Leitmotif from [Ambit](https://github.com/samuelling/aether)) play whatever sky is showing (`js/scores/ambit`, drawn by `stars/lights.js`). Their synths are carried over from Swift number for number, and they keep the app's division of labour and its mix pad.
+
+| | In the app it hears | Here it hears | On the sky |
+| --- | --- | --- | --- |
+| **Orbitakt**, rhythm | the satellites over the phone | the satellites over you, with its own rhythm model | a beam goes round, and each satellite it strikes flashes |
+| **Aether**, tempo and chords | nearby Bluetooth devices | the stars, since a web page can't hear Bluetooth: brightness for signal strength, twinkle for wobble | the star that is singing swells |
+| **Bellweathered**, key | the weather, Sun and Moon | the same, for the night on show | seven bells are seven constellations, which light as they ring |
+| **Leitmotif**, melody | the names a phone looks up | the names of satellites climbing overhead; Starlink is only whispered | the name appears by its satellite |
+
+Two choices are made here that the app leaves to you. The weather picks the scale (clear nights are lydian, overcast dorian, rain minor, fog whole-tone) and the Moon's age picks the root, one step round the circle of fifths every two and a half days. Far from today no satellites are known, so stars take the drums and the names.
 
 ## Music
 
-Six engines from Sam's other apps play in all three modes (`js/scores`). In Stars, the music box is pinned with the bright stars overhead, and the radar sweeps them round the horizon.
+Six engines from Sam's other apps play in all three modes (`js/scores`), and Ambit plays in Stars. There the music box is pinned with the bright stars overhead.
 
 ## Credits
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
 - Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
+- Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Music engines: see `js/scores/vendor/README.md`.
 
 ## How it works

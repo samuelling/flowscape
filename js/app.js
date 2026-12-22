@@ -2,10 +2,13 @@ import { Engine, SCENES, ORDER, BUILDS, FIGURES, FRACTALS, WASHES, PALETTES, DEF
 import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion, findHero } from './decode.js';
-import { Ear, SCORES } from './ear.js';
+import { Ear, SCORES, isScore } from './ear.js';
+import { MixPad, CREW } from './mixpad.js';
+import { lean } from './scores/ambit/lean.js';
 import { find, near, guess, say } from './places.js';
 import { MODE_NAMES } from './codered.js';
 import { Pad, walk, spots } from './pad.js';
+import { over } from '../stars/overhead.js';
 
 const $ = s => document.querySelector(s), body = document.body, card = $('#card'), stage = $('#stage'), cam = $('#cam'), paint = $('#paint');
 const phone = matchMedia('(max-width:640px)').matches, touch = matchMedia('(pointer:coarse)').matches;
@@ -23,6 +26,8 @@ if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? 18]: 1 }; del
 const lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
 const scanOpt = { cell: 4, frames: 2, settle: 0, threshold: .12, ...store.get('scan', {}) };
 const ear = new Ear(); ear.onend = () => { S.msg = 'The sound stopped.'; render(); };
+// Ambit's pad outlives the card it is drawn on
+const mix = new MixPad([0, 0], p => ear.score?.puck?.(...p), p => lean(...p)); mix.onrest = () => tellMix();
 let room = null, E = null, win = null, stream = null, cancel = false, videoEl = null;
 
 // ---- the opening screen is the same engine, on an imaginary wall
@@ -48,21 +53,21 @@ async function preview(m) {
 addEventListener('resize', () => { if (room) fit($('#stage'), 1500); if (bare) fitBare(); });
 
 // ---- stars
-const sky = { ...(p => ({ lat: p.lat, lon: p.lon, place: p.n, exact: false }))(guess()), face: 180, faceUp: 0, up: false, tilt: 38, fov: 105, life: false, limit: 6.4, lines: .45, names: false, stone: .5, trails: false, meteors: true, moon: true, milky: 1, camFov: 66, ...store.get('sky', {}), when: null, rate: 1 };
+const sky = { ...(p => ({ lat: p.lat, lon: p.lon, place: p.n, exact: false }))(guess()), face: 180, faceUp: 0, up: false, tilt: 38, fov: 105, life: false, limit: 6.4, lines: .45, names: false, stone: .5, trails: false, meteors: true, moon: true, sats: true, milky: 1, camFov: 66, ...store.get('sky', {}), when: null, rate: 1 };
 let skyKit = null; const skyFor = async e => { skyKit ||= import('../stars/sky.js').catch(x => { skyKit = null; throw x; }); const { Sky, loadSky } = await skyKit; const [d] = await Promise.all([loadSky(), document.fonts.load('400 28px Figtree').catch(() => {}), document.fonts.load('600 28px Figtree').catch(() => {})]); return e.sky ||= new Sky(e, d); };
 const turned = () => sky.up ? sky.faceUp : sky.face, aim = () => ({ ...sky, inset: S.kind === 'real' ? 0 : .13, az: sky.up ? (sky.faceUp + 180) % 360 : sky.face, tilt: sky.up ? 90 : sky.tilt });
-function setSky(o, draw = true) { Object.assign(sky, o); const { when, rate, ...keep } = sky; store.set('sky', keep); E?.sky?.set('when' in o ? { ...aim() } : (({ when, ...r }) => r)(aim())); if (('lat' in o || 'when' in o) && ear.score) ear.score.own?.(); if (draw) render(); }
-async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); e.mode = 'sky'; if (S.pretend && !touch && !phone) Object.assign(e.canvas, { width: 1920, height: 1080 }); tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
+function setSky(o, draw = true) { Object.assign(sky, o); if ('lat' in o && over.w) over.place(sky.lat, sky.lon); if ('sats' in o && E?.sky?.lights) E.sky.lights.show = sky.sats; const { when, rate, ...keep } = sky; store.set('sky', keep); E?.sky?.set('when' in o ? { ...aim() } : (({ when, ...r }) => r)(aim())); if (('lat' in o || 'when' in o) && ear.score) ear.score.own?.(); if (draw) render(); }
+async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e), { Lights } = await import('../stars/lights.js'); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); s.lights ||= new Lights(s, over); s.lights.show = sky.sats; s.lights.cue = () => ear.score?.cue?.() || null; over.open(sky.lat, sky.lon); e.mode = 'sky'; if (S.pretend && !touch && !phone) Object.assign(e.canvas, { width: 1920, height: 1080 }); tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
 // what the music hears
 const skyScore = () => { const k = E?.sky; if (!k) return { stars: [], planets: [] }; k.heavens(); const d = k.dat, R = 180 / Math.PI, m = k.sky, stars = []; for (let i = 0; i < d.n && d.mag[i] < 3.35; i++) { const r = d.ra[i] / R, q = d.de[i] / R, v = [Math.cos(q) * Math.cos(r), Math.cos(q) * Math.sin(r), Math.sin(q)], h = [0, 1, 2].map(j => m[j] * v[0] + m[3 + j] * v[1] + m[6 + j] * v[2]), alt = Math.asin(h[2]) * R; if (alt > 4) stars.push({ ra: d.ra[i], dec: d.de[i], mag: d.mag[i], alt, az: (Math.atan2(h[0], h[1]) * R + 360) % 360, top: 90 - Math.abs(sky.lat - d.de[i]) }); } return { stars, planets: [...k.bodies, k.moon].filter(b => b.alt > 4) }; };
 setInterval(() => { const k = E?.sky; if (k && E.mode === 'sky') { const w = ear.score?.sweep_?.(); k.sweep = w || [0, 0, .1, 0]; } }, 16);
 const hm = (d, o) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', ...o });
 function skyLine() {
   const k = E?.sky; if (!k?.sky || E.mode !== 'sky') return 'Reading the catalogue.'; const i = k.info(), m = i.moon, up = i.planets, L = []; L.push(`${i.date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(i.date.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) })}, ${hm(i.date)}.`);
-  if (i.sun > -.8) L.push(sky.when === null && sky.rate === 1 ? 'It is day outside, and these stars are up there now, hidden by the blue.' : 'Daytime, with the blue taken away.'); else if (i.sun > -12) L.push('Twilight.'); if (m.alt > 0 && sky.moon) L.push(`The ${m.name} is up.`); if (up.length) L.push(`${up.length > 1 ? up.slice(0, -1).join(', ') + ' and ' + up.at(-1) + ' are' : up[0] + ' is'} ${i.sun > -.8 ? 'up too' : 'out'}.`); if (i.shower && sky.meteors && i.sun < -8) L.push(`The ${i.shower} are falling.`); return L.join(' ');
+  if (i.sun > -.8) L.push(sky.when === null && sky.rate === 1 ? 'It is day outside, and these stars are up there now, hidden by the blue.' : 'Daytime, with the blue taken away.'); else if (i.sun > -12) L.push('Twilight.'); if (m.alt > 0 && sky.moon) L.push(`The ${m.name} is up.`); if (up.length) L.push(`${up.length > 1 ? up.slice(0, -1).join(', ') + ' and ' + up.at(-1) + ' are' : up[0] + ' is'} ${i.sun > -.8 ? 'up too' : 'out'}.`); if (i.shower && sky.meteors && i.sun < -8) L.push(`The ${i.shower} are falling.`); for (const c of sky.sats ? over.crew() : []) if (c.el > 10) L.push(`${c.name === 'ISS' ? 'The space station' : c.name} is crossing, ${Math.round(c.el)}° up in the ${bearing(c.az)}.`); return L.join(' ');
 }
 function tellSky() { const e = $('#skysay'); if (e) { const t = skyLine(); if (e.textContent !== t) e.textContent = t; } }
-setInterval(() => { if (S.step === 'stars') tellSky(); }, 500);
+setInterval(() => { if (S.step === 'stars') tellSky(); tellMix(); }, 500);
 function locate() {
   if (!navigator.geolocation) { S.msg = 'This browser cannot tell where it is. Type a city or coordinates instead.'; return render(); } S.msg = 'Asking for your position.'; render();
   navigator.geolocation.getCurrentPosition(p => { const { latitude: lat, longitude: lon } = p.coords, n = near(lat, lon); S.msg = ''; setSky({ lat, lon, exact: true, place: n || say(lat, lon) }); }, e => { S.msg = e.code === 1 ? 'Your position is blocked. Allow it from the icon in the address bar, or type a city.' : 'No position came back. Type a city or coordinates instead.'; render(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 600000 });
@@ -187,7 +192,7 @@ const PATH = { real: ['place', 'light', 'eye', 'scan', 'shape'], demo: ['place',
 const steps = () => [...(PATH[S.kind] || ['place']), ...(S.kind ? S.mode === 'exhibit' ? ['flow', 'music'] : S.mode === 'stars' ? ['stars', 'music'] : ['play'] : [])];
 const open = id => id === 'place' || (id === 'shape' || id === 'flow' ? !!S.surface && !!E : id === 'play' ? !!S.surface : id === 'stars' || id === 'music' ? !!E && (!!S.surface || S.kind === 'bare' || S.noscan) : id === 'scan' ? !!E : !S.pretend);
 function go(step) {
-  S.step = step; S.msg = step === 'flow' ? S.msg : ''; body.classList.remove('bare'); if (step !== 'flow' && step !== 'music' && step !== 'stars') ear.stop();
+  S.step = step; S.msg = step === 'flow' ? S.msg : ''; body.classList.remove('bare'); if ((step !== 'flow' && step !== 'music' && step !== 'stars') || (ear.kind === 'ambit' && S.mode !== 'stars')) ear.stop();
   if (step === 'hello') { closeLight(); stream?.getTracks().forEach(t => t.stop()); stream = null; dropRoom(); E = null; S.surface = null; S.kind = ''; S.noscan = false; background(); }
   if (step === 'place') { if (S.kind === 'demo' || S.kind === 'bare' || S.kind === 'last' || (!E && !room)) { dropRoom(); E = null; S.surface = null; S.kind = ''; S.pretend = false; background(); } else if (!E) preview(S.mode); }
   if (step === 'eye') { E?.pattern({ kind: 'aim' }); if (!stream) openCam(); }
@@ -246,16 +251,27 @@ const VIEW = {
     `<h3>When</h3><div class="scenes four"><button data-when="now" aria-pressed="${sky.when === null && sky.rate === 1}">Now</button><button data-when="tonight" aria-pressed="${!!S.night && sky.when !== null}">Tonight</button><input type="datetime-local" id="moment" value="${d}" aria-label="Date and time" class="wide"></div><div class="scenes four">${[[1, 'Real time'], [60, 'Minute a second'], [600, 'Ten minutes'], [3600, 'Hour']].map(([r, n]) => `<button data-rate="${r}" aria-pressed="${sky.rate === r}">${n}</button>`).join('')}</div>`,
     `<h3>Where the light lands</h3><div class="dialrow"><div id="dial" role="slider" tabindex="0" aria-label="${sky.up ? 'Direction the top of the picture points' : 'Direction the wall is in'}" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${Math.round(turned())}" aria-valuetext="${bearing(turned())}"><div>${['N', 'E', 'S', 'W'].map(c => `<i><b>${c}</b></i>`).join('')}</div></div><div><div class="scenes"><button data-up="1" aria-pressed="${sky.up}">Ceiling</button><button data-up="0" aria-pressed="${!sky.up}">Wall</button></div><p class="small" id="facing">${facing()}</p>${touch ? '<button class="link" data-a="compass">Use this phone’s compass</button>' : ''}</div></div>`,
     `<h3>How much sky</h3><div class="scenes three"><button data-fov="life" aria-pressed="${sky.life}">Life size</button><button data-fov="wide" aria-pressed="${!sky.life && sky.fov <= 130}">Wide</button><button data-fov="all" aria-pressed="${!sky.life && sky.fov > 130}">All of it</button></div>`,
-    `<div class="cks">${[['lines', 'Constellations'], ['names', 'Names'], ['trails', 'Star trails'], ['meteors', 'Shooting stars'], ['moon', 'Moon']].map(([k, n]) => `<label class="ck"><input type="checkbox" data-sky="${k}" ${sky[k] ? 'checked' : ''}>${n}</label>`).join('')}</div>`,
+    `<div class="cks">${[['lines', 'Constellations'], ['names', 'Names'], ['trails', 'Star trails'], ['meteors', 'Shooting stars'], ['moon', 'Moon'], ['sats', 'Satellites']].map(([k, n]) => `<label class="ck"><input type="checkbox" data-sky="${k}" ${sky[k] ? 'checked' : ''}>${n}</label>`).join('')}</div>`,
     skySlide('limit', 'Darkness', 3.2, 7.4, .1), flat() ? '' : skySlide('stone', 'Stone', 0, 1, .02), sky.up || sky.life ? '' : skySlide('fov', 'Width', 30, 200, 1), sky.up ? '' : skySlide('tilt', 'Look up', 0, 85, 1),
     `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + earName(ear.kind)}</button><button class="alt" data-a="bare_">Hide this</button></div>`); },
-  music: () => { const st = S.mode === 'stars', k = ear.kind, sc = SCORES.find(q => q.id === k), made = SCORES.map(q => [q.id, q.name]), room_ = [['code', 'Code Red'], ['mic', 'Room microphone'], ['song', 'A song'], ...(!touch && navigator.mediaDevices?.getDisplayMedia ? [['tab', 'A Chrome tab']] : [])], b = ([q, n]) => `<button data-ear="${q}" aria-pressed="${k === q}">${n}</button>`;
-    return h(st ? 'Let the sky play' : 'Give it something to hear', `<p>${S.tuning ? 'Tuning up.' : sc ? (st && k === 'frisky' ? 'Every bright star above you is a pin on the cylinder. A line crosses the sky, and each star rings as it passes: higher in the sky, higher note.' : st && k === 'orbit' ? 'A beam sweeps your horizon like radar. Bright stars are the kick, planets the rimshot, the rest the hats.' : `${sc.wall} From ${sc.from}.`) : { off: st ? 'Two of these play the sky itself: the music box is pinned with your stars, and the radar sweeps them.' : 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.', mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' }[k]}</p>`,
-    `<h3>Made as it plays</h3><div class="scenes three">${made.map(b).join('')}</div><h3>${st ? 'Or' : 'Or listen to'}</h3><div class="scenes">${room_.map(b).join('')}</div>`, k === 'off' ? '' : `<div id="meter" aria-hidden="true"><i></i><i></i><i></i><b></b></div>`,
-    k === 'code' ? `<label class="sl"><span>Threat</span><input type="range" id="threat" min="0" max="1" step=".01" value="${ear.m.code.threat}"><output></output></label><p class="small" id="crs"></p>` : '',
-    `<div class="row">${k === 'off' ? '' : '<button class="alt" data-ear="off">Silence</button>'}${k === 'song' ? `<button class="alt" data-a="pause">${ear.audio.paused ? 'Play' : 'Pause'}</button>` : ''}<button class="alt" data-a="bare_">Hide this</button></div>`); },
+  music: () => { if (S.mode === 'stars') return skyMusic(); const k = ear.kind, sc = SCORES.find(q => q.id === k);
+    return h('Give it something to hear', `<p>${S.tuning ? 'Tuning up.' : sc ? `${sc.wall} From ${sc.from}.` : HEARD[k] || 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.'}</p>`,
+    `<h3>Made as it plays</h3><div class="scenes three">${SCORES.map(q => earBtn(q.id, q.name)).join('')}</div><h3>Or listen to</h3>${rooms()}`, under()); },
 };
-const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code: 'Code Red', off: 'Silence' }, earName = k => EARS[k] || SCORES.find(q => q.id === k)?.name || 'Silence';
+const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code: 'Code Red', off: 'Silence' }, earName = k => k === 'ambit' ? (mix.alone ? CREW[mix.alone].name : 'Ambit') : EARS[k] || SCORES.find(q => q.id === k)?.name || 'Silence';
+const HEARD = { mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' };
+const earBtn = (q, n) => `<button data-ear="${q}" aria-pressed="${ear.kind === q}">${n}</button>`, rooms = () => `<div class="scenes">${[['code', 'Code Red'], ['mic', 'Room microphone'], ['song', 'A song'], ...(!touch && navigator.mediaDevices?.getDisplayMedia ? [['tab', 'A Chrome tab']] : [])].map(q => earBtn(...q)).join('')}</div>`;
+const under = () => { const k = ear.kind; return (k === 'off' ? '' : `<div id="meter" aria-hidden="true"><i></i><i></i><i></i><b></b></div>`) + (k === 'code' ? `<label class="sl"><span>Threat</span><input type="range" id="threat" min="0" max="1" step=".01" value="${ear.m.code.threat}"><output></output></label><p class="small" id="crs"></p>` : '') + `<div class="row">${k === 'off' ? '' : '<button class="alt" data-ear="off">Silence</button>'}${k === 'song' ? `<button class="alt" data-a="pause">${ear.audio.paused ? 'Play' : 'Pause'}</button>` : ''}<button class="alt" data-a="bare_">Hide this</button></div>`; };
+// under the stars, the sky itself can play: Orbitakt from the satellites, and the rest of Sam's Ambit from the stars, the weather and the satellites' names
+function skyMusic() {
+  const k = ear.kind, amb = k === 'ambit', sc = SCORES.find(q => q.id === k), aw = (id, n) => `<button data-amb="${id}" aria-pressed="${amb && (mix.alone === 'orbit') === (id === 'orbit')}">${n}</button>`;
+  return h('Let the sky play', `<p id="mixsay">${S.tuning ? 'Tuning up.' : amb ? mixLine() : k === 'frisky' ? 'Every bright star above you is a pin on the cylinder. A line crosses the sky, and each star rings as it passes: higher in the sky, higher note.' : sc ? `${sc.wall} From ${sc.from}.` : HEARD[k] || 'Orbitakt drums the satellites passing over you. Ambit adds the stars, the weather and the satellites’ names. The music box is pinned with your stars.'}</p>`,
+    `<h3>Played by the sky</h3><div class="scenes three">${aw('orbit', 'Orbitakt')}${aw('all', 'Ambit')}${earBtn('frisky', 'Music box')}</div>`, amb && !S.tuning ? `${mix.html()}<p class="small" id="mixnow">${mixNow()}</p>` : '',
+    `<h3>Made as it plays</h3><div class="scenes four">${SCORES.filter(q => q.id !== 'orbit' && q.id !== 'frisky').map(q => earBtn(q.id, q.name)).join('')}</div><h3>Or</h3>${rooms()}`, amb ? under().replace(/<div id="meter".*?<\/div>/, '') : under());
+}
+const mixLine = () => { const s = ear.score?.say?.(), a = mix.alone; return a === 'orbit' ? (s?.starry ? 'No satellites are known for that night, so the stars drum instead, struck by the beam.' : 'A beam sweeps your sky, and the satellites high overhead drum as it strikes them.') : a === 'motif' ? (s?.starry ? 'No satellites are known for that night, so it sings the names of the stars.' : 'Satellites are named as they climb overhead, and each name has its own tune.') : a === 'bell' ? 'The weather outside sets the drone and the key. Seven constellations are its bells.' : a === 'aether' ? 'The brightest stars sing, each with a phrase of its own that keeps coming round.' : (s?.starry ? 'No satellites are known for that night, so the stars drum as well as sing, and theirs are the names in the tune.' : 'Satellites drum, stars sing, the weather hums and passing names carry the tune.') + ' Drag the puck to lean the mix, or tap one to hear it alone.'; };
+const mixNow = () => { const s = ear.score?.say?.(); if (!s?.bpm) return ''; return `${s.weather[0].toUpperCase() + s.weather.slice(1)}${s.live ? '' : ', simulated'}: ${s.key}, ${s.bpm} beats a minute.${s.starry ? '' : ` ${s.up.toLocaleString()} satellites up${s.real ? '' : ', simulated until CelesTrak answers'}.`}`; };
+function tellMix() { if (S.step !== 'music' || ear.kind !== 'ambit' || S.tuning) return; const put = (id, v) => { const e = $(id); if (e && e.textContent !== v) e.textContent = v; }; put('#mixsay', mixLine()); put('#mixnow', mixNow()); document.querySelectorAll('[data-amb]').forEach(b => b.setAttribute('aria-pressed', (mix.alone === 'orbit') === (b.dataset.amb === 'orbit'))); }
 const bearing = a => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(a / 45) % 8], facing = () => sky.up ? `The top of the picture points ${bearing(sky.faceUp)}. Turn it until the N on the ceiling points north.` : `You look ${bearing(sky.face)} when you face this wall.`;
 const skySlide = (k, n, a, b, st) => `<label class="sl"><span>${n}</span><input type="range" id="sky-${k}" data-skyk="${k}" min="${a}" max="${b}" step="${st}" value="${sky[k]}"><output>${skyOut(k)}</output></label>`, skyOut = k => ({ limit: v => v < 4.4 ? 'City' : v < 5.8 ? 'Town' : v < 6.7 ? 'Country' : 'Desert', stone: v => v < .08 ? 'Clear' : v > .85 ? 'Gaps' : Math.round(v * 100) + '%', fov: v => Math.round(v) + '°', tilt: v => Math.round(v) + '°' })[k](sky[k]);
 const layerRow = i => `<div class="lay"><label class="sl"><span>${SCENES[i].name}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${SCENES[i].name} level"></label><button data-only="${i}" aria-label="Only ${SCENES[i].name}">Only</button></div>`;
@@ -263,8 +279,8 @@ const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACT
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
-  const sc = SCORES.some(q => q.id === kind); if (sc) { S.tuning = true; render(); }
-  try { await ear.listen(kind, file, S.mode === 'stars' && ['frisky', 'orbit'].includes(kind) ? { sky: skyScore } : {}); } catch (e) { console.warn(e); S.msg = e.name === 'NotAllowedError' ? (kind === 'tab' ? 'Nothing was shared.' : 'The sound is blocked. Allow it from the icon in the address bar, then try again.') : e.message === 'noaudio' ? 'That share had no sound. Pick a Chrome tab and turn on “Also share tab audio”.' : 'That did not play. Try another source.'; }
+  const sc = isScore(kind); if (sc) { S.tuning = true; render(); }
+  try { await ear.listen(kind, file, kind === 'ambit' ? { dome: () => E?.sky, over, puck: mix.at } : S.mode === 'stars' && kind === 'frisky' ? { sky: skyScore } : {}); } catch (e) { console.warn(e); S.msg = e.name === 'NotAllowedError' ? (kind === 'tab' ? 'Nothing was shared.' : 'The sound is blocked. Allow it from the icon in the address bar, then try again.') : e.message === 'noaudio' ? 'That share had no sound. Pick a Chrome tab and turn on “Also share tab audio”.' : 'That did not play. Try another source.'; }
   S.tuning = false; render();
 }
 $('#song').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) hear('song', f); };
@@ -282,7 +298,7 @@ function render() {
   if (home) return; const y = card.scrollTop, act = mark(document.activeElement), list = steps(); if (!list.includes(st)) list.push(st);
   card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
   const sel = $('#camsel'); if (sel) { [...sel.options].forEach((o, i) => { o.textContent = S.cams[i].label || `Camera ${i + 1}`; }); sel.onchange = () => openCam(S.cams[sel.value].deviceId); }
-  if (st === 'stars') dial(); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
+  if (st === 'stars') dial(); if (st === 'music') mix.mount($('#ambit')); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
 }
 // turn the dial by dragging round it, or with the arrow keys
 function dial() {
@@ -306,6 +322,7 @@ document.addEventListener('click', e => {
   else if (d.shelf) { S.shelf = +d.shelf; render(); }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
   else if (d.ear) hear(d.ear);
+  else if (d.amb) { const to = d.amb === 'orbit' ? CREW.orbit.to : [0, 0]; if (ear.kind === 'ambit') mix.glide(to); else { mix.at = to; hear('ambit'); } }
   else if (d.pal) { set({ palette: d.pal }); render(); }
 });
 const refit = () => setTimeout(() => { if (bare) fitBare(); }, 60);
@@ -319,7 +336,7 @@ document.addEventListener('input', e => {
   const o = t.parentElement.querySelector('output'); if (o) o.textContent = +(+v).toFixed(3);
 });
 function key(k) {
-  if (game) return; if (S.step === 'stars' || (S.step === 'music' && S.mode === 'stars')) { if (k === 'Escape') body.classList.remove('bare'), refit(); if (k === 'h') body.classList.toggle('bare'), refit(); if (k === 'f' && S.kind === 'bare') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (k === 'l') setSky({ lines: sky.lines ? 0 : .45 }); if (k === 'n') setSky({ names: !sky.names }); return; }
+  if (game) return; if (S.step === 'stars' || (S.step === 'music' && S.mode === 'stars')) { if (k === 'Escape') body.classList.remove('bare'), refit(); if (k === 'h') body.classList.toggle('bare'), refit(); if (k === 'f' && S.kind === 'bare') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (k === 'l') setSky({ lines: sky.lines ? 0 : .45 }); if (k === 'n') setSky({ names: !sky.names }); if (k === 's') setSky({ sats: !sky.sats }); return; }
   if (S.step !== 'flow' && S.step !== 'music') return;
   if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); const now = E?.order.at(-1), L = { ...look.layers }, v = L[now] || 1; let n = O.indexOf(now); do n = (n + (k === 'ArrowRight' ? 1 : O.length - 1) + O.length) % O.length; while (L[O[n]] > 0 && O[n] !== now); delete L[now]; L[O[n]] = v; set({ layers: L }); render(); }
   if (k === ' ') { const P = Object.keys(PALETTES); set({ palette: P[(P.indexOf(look.palette) + 1) % P.length] }); render(); }
@@ -336,7 +353,8 @@ pad.on = (c, dt) => {
   if (game) return game.pad?.(c, dt); if (!$('#dark').hidden) { if (c.hit('circle')) cancel = true; return; }
   const st = S.step, home = st === 'hello', live = ['flow', 'music', 'stars'].includes(st), work = !$('#work').hidden, hid = body.classList.contains('bare'), sk = S.mode === 'stars' && live ? E?.sky : null; c.lamp = LAMP[home ? seen || S.mode : S.mode] || LAMP.exhibit;
   const show = on => { body.classList.toggle('bare', !on); refit(); }, w = c.step(dt, !live);
-  if (w) { if (hid) show(true); const e = walk(home ? [$('#menu')] : work ? [$('#work')] : [card, $('#modes'), $('#shop')], w); const m = home && e?.dataset?.mode; if (m) { clearInterval(cycle); preview(m); } }
+  const amb = sk && ear.kind === 'ambit'; if (amb && c.drag) mix.move([mix.at[0] + c.drag.x * 2.6, mix.at[1] + c.drag.y * 1.5]);
+  if (w && hid && amb) mix.nudge(w); else if (w) { if (hid) show(true); const e = walk(home ? [$('#menu')] : work ? [$('#work')] : [card, $('#modes'), $('#shop')], w); const m = home && e?.dataset?.mode; if (m) { clearInterval(cycle); preview(m); } }
   if (c.hit('cross')) { const e = document.activeElement; if (hid || !e || e === body) { if (hid && st !== 'stars') key(' '); else if (sk && hid) key('l'); else walk(home ? [$('#menu')] : [card], 'down'); } else if (!e.matches('input:not([type=checkbox])')) { e.click(); c.rumble(0, .2, 30); } }
   if (c.hit('circle')) { if (hid) show(true); else if (work) $('#workx').click(); else if (st === 'place') go('hello'); else if (st === 'music') go(S.mode === 'stars' ? 'stars' : 'flow'); else if (!home) { const L = steps(), i = L.indexOf(st); go(S.kind === 'real' && i > 0 ? L[i - 1] : 'place'); } }
   if (!home && (c.hit('l1') || c.hit('r1'))) { const M = Object.keys(MODES); pick(M[(M.indexOf(S.mode) + (c.hit('r1') ? 1 : 2)) % 3]); } if (live && (c.hit('options') || c.hit('pad'))) show(hid);
@@ -366,7 +384,7 @@ $('#workx').onclick = () => { $('#work').hidden = true; if (S.step !== 'hello') 
 $('#home').onclick = () => go('hello');
 addEventListener('pagehide', closeLight);
 
-window.__gf = { S, look, sky, ear, pad, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
+window.__gf = { S, look, sky, ear, pad, mix, over, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
 document.body.insertAdjacentHTML('beforeend', '<datalist id="cities"></datalist>'); import('./places.js').then(m => { $('#cities').innerHTML = m.CITIES.map(c => `<option value="${c.n}">`).join(''); });
 // flowscape/#stars, #play or #exhibit go straight there; #play=mantel also picks the room
 const jump = () => { const [m, q] = location.hash.slice(1).split('='); if (!MODES[m]) return false; S.mode = m; if (q && SPACES.some(x => x.id === q && x.not !== m)) { demo(q); return true; } go('place'); return true; };
