@@ -1,4 +1,4 @@
-import { Engine, SCENES, ORDER, BUILDS, FIGURES, FRACTALS, WASHES, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, BUILDS, FIGURES, FRACTALS, WASHES, CLOUDS, PALETTES, DEFAULTS } from './engine.js';
 import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion, findHero } from './decode.js';
@@ -8,6 +8,7 @@ import { lean } from './scores/ambit/lean.js';
 import { find, near, guess, say } from './places.js';
 import { MODE_NAMES } from './codered.js';
 import { Pad, walk, spots } from './pad.js';
+import { Clouds, HOME as CLOUDHOME } from './clouds.js';
 import { over } from '../stars/overhead.js';
 
 const $ = s => document.querySelector(s), body = document.body, card = $('#card'), stage = $('#stage'), cam = $('#cam'), paint = $('#paint');
@@ -88,7 +89,7 @@ function demo(id) {
   closeLight(); S.kind = 'demo'; S.pretend = true; S.set = id; S.haloed = false; S.undo = []; E = makeRoom(id); wire(E); const k = room.known(); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
   const sp = SPACES.find(x => x.id === id), asp = room.w / room.h; sky.camFov = 2 * Math.atan(asp / Math.min(sp.fov, asp * sp.tall)) * 180 / Math.PI; if (S.mode === 'stars') sky.up = !!sp.up; go(MODES[S.mode].step);
 }
-function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
+function wire(e) { e.ear = ear; e.clouds = clouds; e.onwander = () => cloudy(1, true); e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
 
 // ---- the real projector window
 window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } if (S.step === 'stars') openSky(); };
@@ -246,12 +247,12 @@ const VIEW = {
     `<p>${S.tool === 'tap' ? 'Tap an object to light only that. Tap more to add them.' : S.tool === 'halo' ? 'The bright part gets the halo in Vespers. Tap something else to move it there.' : S.tool === 'add' ? 'Paint where light should go.' : 'Rub out where light should not go.'}</p>`,
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="next">${{ exhibit: 'Let it flow', play: 'Dance here', stars: 'Open the sky' }[S.mode]}</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
-  flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(i => SCENES[i].name).join(' + ') : `${L.length} layers of light`,
-    `<p>${!L.length ? 'Tap a scene to light it.' : one ? SCENES[L[0]].note + '. Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>`,
+  flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(nameOf).join(' + ') : `${L.length} layers of light`,
+    `<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
-    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
+    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div>${shelf() === 4 ? cloudShelf() : `<div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`}`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
-    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
+    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4, CLOUDS], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
   stars: () => { const d = new Date((E?.sky?.clock ?? Date.now()) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16); return h(`The sky over ${sky.place}`, `<p id="skysay" aria-live="off">${skyLine()}</p>`,
     `<div class="pair"><button class="${sky.exact ? 'alt' : 'go'}" data-a="locate">Use my location</button><form id="where"><input id="city" list="cities" autocomplete="off" aria-label="City or coordinates" placeholder="City, or 42.37, -71.18"></form></div>`,
     `<h3>When</h3><div class="scenes four"><button data-when="now" aria-pressed="${sky.when === null && sky.rate === 1}">Now</button><button data-when="tonight" aria-pressed="${!!S.night && sky.when !== null}">Tonight</button><input type="datetime-local" id="moment" value="${d}" aria-label="Date and time" class="wide"></div><div class="scenes four">${[[1, 'Real time'], [60, 'Minute a second'], [600, 'Ten minutes'], [3600, 'Hour']].map(([r, n]) => `<button data-rate="${r}" aria-pressed="${sky.rate === r}">${n}</button>`).join('')}</div>`,
@@ -280,8 +281,27 @@ const mixNow = () => { const s = ear.score?.say?.(); if (!s?.bpm) return ''; ret
 function tellMix() { if (S.step !== 'music' || ear.kind !== 'ambit' || S.tuning) return; const put = (id, v) => { const e = $(id); if (e && e.textContent !== v) e.textContent = v; }; put('#mixsay', mixLine()); put('#mixnow', mixNow()); document.querySelectorAll('[data-amb]').forEach(b => b.setAttribute('aria-pressed', (mix.alone === 'orbit') === (b.dataset.amb === 'orbit'))); }
 const bearing = a => ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(a / 45) % 8], facing = () => sky.up ? `The top of the picture points ${bearing(sky.faceUp)}. Turn it until the N on the ceiling points north.` : `You look ${bearing(sky.face)} when you face this wall.`;
 const skySlide = (k, n, a, b, st) => `<label class="sl"><span>${n}</span><input type="range" id="sky-${k}" data-skyk="${k}" min="${a}" max="${b}" step="${st}" value="${sky[k]}"><output>${skyOut(k)}</output></label>`, skyOut = k => ({ limit: v => v < 4.4 ? 'City' : v < 5.8 ? 'Town' : v < 6.7 ? 'Country' : 'Desert', stone: v => v < .08 ? 'Clear' : v > .85 ? 'Gaps' : Math.round(v * 100) + '%', fov: v => Math.round(v) + '°', tilt: v => Math.round(v) + '°' })[k](sky[k]);
-const layerRow = i => `<div class="lay"><label class="sl"><span>${SCENES[i].name}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${SCENES[i].name} level"></label><button data-only="${i}" aria-label="Only ${SCENES[i].name}">Only</button></div>`;
-const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES]], shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
+const layerRow = i => `<div class="lay"><label class="sl"><span>${nameOf(i)}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${nameOf(i)} level"></label><button data-only="${i}" aria-label="Only ${nameOf(i)}">Only</button></div>`;
+// ---- Matt's clouds: a shelf of their own, filled from his page the first time it is opened
+const clouds = new Clouds(), sky1 = () => clouds.find(look.cloud.id), nameOf = i => i === CLOUDS ? sky1()?.name || 'Mega-Clouds' : SCENES[i].name, noteOf = i => i === CLOUDS && sky1()?.desc || SCENES[i].note + '.';
+const fetchClouds = () => clouds.state === 'off' || clouds.state === 'failed' ? clouds.open().then(() => { if (!sky1()) set({ cloud: { ...look.cloud, id: clouds.scenes[0].id, p: {} } }); if (S.step === 'flow') render(); }, e => { console.warn('Mega-Clouds:', e.message); if (S.step === 'flow') render(); }) : null;
+clouds.onshot = id => { const c = card.querySelector(`[data-cloud="${CSS.escape(id)}"] canvas`), b = clouds.shots.get(id); if (c && b) c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); };
+clouds.onfail = id => { S.msg = `${clouds.find(id)?.name || 'That cloud'} wouldn’t start here. Try another.`; if (S.step === 'flow') render(); };
+const setCloud = id => { set({ cloud: { ...look.cloud, id, p: {} }, ...(look.layers[CLOUDS] > 0 ? {} : { layers: { ...look.layers, [CLOUDS]: 1 } }) }); };
+// next one along, or any other from the same shelf
+function cloudy(by, any) { const L = clouds.scenes.filter(q => !any || q.kind === sky1()?.kind), i = L.findIndex(q => q.id === look.cloud.id); if (L.length < 2) return; setCloud(L[any ? (i + 1 + Math.floor(Math.random() * (L.length - 1))) % L.length : (i + by + L.length) % L.length].id); S.kindOf = sky1()?.kind; if (S.step === 'flow') render(); }
+const cloudSlide = (k, n) => { const v = k === 'wrap' ? look.cloud.wrap : look.cloud.p[k] ?? sky1()?.p[k] ?? .5; return `<label class="sl"><span>${n}</span><input type="range" id="cloud-${k}" data-ck="${k}" min="0" max="1" step=".01" value="${v}"><output>${Math.round(v * 100)}</output></label>`; };
+function cloudShelf() {
+  if (clouds.state === 'off') setTimeout(fetchClouds);
+  if (clouds.state === 'failed') return `<p>Matt’s clouds didn’t load. They come from his own page, so check the connection.</p><div class="row"><button class="alt" data-a="clouds">Try again</button></div>`;
+  if (clouds.state !== 'ready') return '<p class="small" role="status">Fetching Matt’s clouds.</p>';
+  const on = look.layers[CLOUDS] > 0, kinds = [...new Map(clouds.scenes.map(q => [q.kind, q.group]))], kind = kinds.some(([k]) => k === S.kindOf) ? S.kindOf : S.kindOf = sky1()?.kind || kinds[0][0], more = sky1()?.more || [];
+  return `<div class="kinds" role="group" aria-label="Kind of cloud">${kinds.map(([k, n]) => `<button data-kindof="${k}" aria-pressed="${k === kind}">${n}</button>`).join('')}</div>
+    <div class="scenes three shots">${clouds.scenes.filter(q => q.kind === kind).map(q => `<button data-cloud="${q.id}" aria-pressed="${on && look.cloud.id === q.id}"><canvas width="208" height="117"></canvas><span>${q.name}</span></button>`).join('')}</div>
+    ${on ? cloudSlide('wrap', 'Follow the wall') + cloudSlide('coverage', 'Cloud cover') + cloudSlide('scale', 'Size') + cloudSlide('light', 'Time of day') + (more.length ? `<details class="mc" ${S.moreCloud ? 'open' : ''}><summary>More for this one</summary>${cloudSlide('wind', 'Wind')}${more.map(x => cloudSlide(x.id, x.label)).join('')}</details>` : cloudSlide('wind', 'Wind')) : ''}
+    <p class="small">${clouds.scenes.length} skies from <a href="${CLOUDHOME}" target="_blank" rel="noopener">Mega-Clouds</a> by Matt Crump, live from his page.${on ? ' <button class="link" data-a="anycloud">Surprise me</button>' : ''}</p>`;
+}
+const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES], ['Clouds', [CLOUDS]]], shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
@@ -301,9 +321,10 @@ const mark = e => { if (!e || !card.contains(e)) return null; if (e.id) return '
 function render() {
   const st = S.step, home = st === 'hello'; body.dataset.step = st; body.dataset.mode = S.mode; body.dataset.kind = S.kind; body.classList.toggle('cam', !S.pretend && S.kind === 'real' && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', home || st === 'place');
   $('#menu').hidden = !home; card.hidden = home; $('#modes').hidden = home; document.querySelectorAll('#modes button').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === S.mode)); $('#shop').hidden = home || S.mode === 'play' || st === 'place';
-  if (home) return; const y = card.scrollTop, act = mark(document.activeElement), list = steps(); if (!list.includes(st)) list.push(st);
+  if (home) return; if ((st === 'flow' || st === 'music') && look.layers[CLOUDS] > 0) fetchClouds(); const y = card.scrollTop, act = mark(document.activeElement), list = steps(); if (!list.includes(st)) list.push(st);
   card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
   const sel = $('#camsel'); if (sel) { [...sel.options].forEach((o, i) => { o.textContent = S.cams[i].label || `Camera ${i + 1}`; }); sel.onchange = () => openCam(S.cams[sel.value].deviceId); }
+  if (st === 'flow' && shelf() === 4) { for (const b of card.querySelectorAll('[data-cloud]')) { const p = clouds.shot(b.dataset.cloud); if (p) clouds.onshot(b.dataset.cloud); } const k = card.querySelector('.kinds [aria-pressed=true]'); if (k) k.parentNode.scrollLeft = k.offsetLeft - k.parentNode.clientWidth / 2 + k.offsetWidth / 2; const q = card.querySelector('details'); if (q) q.ontoggle = () => { S.moreCloud = q.open; }; }
   if (st === 'stars') dial(); if (st === 'music') mix.mount($('#ambit')); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
 }
 // turn the dial by dragging round it, or with the arrow keys
@@ -315,6 +336,7 @@ function dial() {
   d.onkeydown = e => { const q = { ArrowLeft: 5, ArrowUp: 5, ArrowRight: -5, ArrowDown: -5 }[e.key]; if (q) { e.preventDefault(); e.stopPropagation(); put(sky[key] + q * k); } };
 }
 const ACT = {
+  clouds: () => { fetchClouds(); render(); }, anycloud: () => { const L = clouds.scenes.filter(q => q.id !== look.cloud.id); setCloud(L[Math.floor(Math.random() * L.length)].id); S.kindOf = sky1()?.kind; render(); },
   guide: () => { const u = 'setup/#' + ({ light: 'light', eye: 'camera', scan: 'scan' }[S.step] || 'gear'); if (touch) location.href = u; else window.open(u, 'fs-guide', `popup,width=440,height=${Math.min(860, screen.availHeight - 40)},left=${screenX + outerWidth - 460},top=${screenY + 40}`); },
   mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: () => doScan(true), quick: () => doScan(false), flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
@@ -327,6 +349,8 @@ document.addEventListener('click', e => {
   else if (d.rate) { const r = +d.rate, k = E?.sky; setSky(r === 1 && sky.rate !== 1 && k ? { rate: 1, when: k.clock } : { rate: r }); } else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) setSky(d.fov === 'life' ? { life: true } : { life: false, fov: d.fov === 'all' ? 190 : 105, ...(d.fov === 'all' && !sky.up ? { tilt: 62 } : {}) }); else if (d.tool) { S.tool = d.tool; render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
   else if (d.shelf) { S.shelf = +d.shelf; render(); }
+  else if (d.kindof) { S.kindOf = d.kindof; render(); }
+  else if (d.cloud) { const y = b.getBoundingClientRect().top; if (look.layers[CLOUDS] > 0 && look.cloud.id === d.cloud) { const L = { ...look.layers }; delete L[CLOUDS]; set({ layers: L }); } else setCloud(d.cloud); render(); card.scrollTop += (card.querySelector(`[data-cloud="${CSS.escape(d.cloud)}"]`)?.getBoundingClientRect().top ?? y) - y; }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
   else if (d.ear) hear(d.ear);
   else if (d.amb) { const to = d.amb === 'orbit' ? CREW.orbit.to : [0, 0]; if (ear.kind === 'ambit') mix.glide(to); else { mix.at = to; hear('ambit'); } }
@@ -338,14 +362,15 @@ document.addEventListener('pointerover', e => { const b = e.target.closest?.('#m
 document.addEventListener('submit', e => { if (e.target.id !== 'where') return; e.preventDefault(); const p = find($('#city').value); if (p) { S.msg = ''; setSky({ lat: p.lat, lon: p.lon, place: p.n, exact: false }); } else { S.msg = 'That place is not in the list. Try a bigger city nearby, or coordinates such as 42.37, -71.18.'; render(); } });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'moment' && t.value) S.night = false, setSky({ when: new Date(t.value).getTime(), rate: sky.rate }); if (t.id === 'city' && find(t.value) && t.value.length > 3) $('#where').requestSubmit(); if (t.dataset.sky) { const k = t.dataset.sky; setSky({ [k]: k === 'lines' ? (t.checked ? .45 : 0) : t.checked }); } });
 document.addEventListener('input', e => {
-  const t = e.target; if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
+  const t = e.target; if (t.dataset.ck) { const k = t.dataset.ck, v = +t.value; set({ cloud: k === 'wrap' ? { ...look.cloud, wrap: v } : { ...look.cloud, p: { ...look.cloud.p, [k]: v } } }); t.nextElementSibling.textContent = Math.round(v * 100); return; } if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
   if (t.dataset.src === 'scan') { scanOpt[k] = v; store.set('scan', scanOpt); } else set({ [k]: v });
   const o = t.parentElement.querySelector('output'); if (o) o.textContent = +(+v).toFixed(3);
 });
 function key(k) {
   if (game) return; if (S.step === 'stars' || (S.step === 'music' && S.mode === 'stars')) { if (k === 'Escape') body.classList.remove('bare'), refit(); if (k === 'h') body.classList.toggle('bare'), refit(); if (k === 'f' && S.kind === 'bare') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (k === 'l') setSky({ lines: sky.lines ? 0 : .45 }); if (k === 'n') setSky({ names: !sky.names }); if (k === 's') setSky({ sats: !sky.sats }); return; }
   if (S.step !== 'flow' && S.step !== 'music') return;
-  if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); const now = E?.order.at(-1), L = { ...look.layers }, v = L[now] || 1; let n = O.indexOf(now); do n = (n + (k === 'ArrowRight' ? 1 : O.length - 1) + O.length) % O.length; while (L[O[n]] > 0 && O[n] !== now); delete L[now]; L[O[n]] = v; set({ layers: L }); render(); }
+  if ((k === 'ArrowRight' || k === 'ArrowLeft') && E?.order.at(-1) === CLOUDS && shelf() === 4) return cloudy(k === 'ArrowRight' ? 1 : -1);
+  if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && i !== CLOUDS && (i !== 6 || videoEl)); const now = E?.order.at(-1), L = { ...look.layers }, v = L[now] || 1; let n = O.indexOf(now); do n = (n + (k === 'ArrowRight' ? 1 : O.length - 1) + O.length) % O.length; while (L[O[n]] > 0 && O[n] !== now); delete L[now]; L[O[n]] = v; set({ layers: L }); render(); }
   if (k === ' ') { const P = Object.keys(PALETTES); set({ palette: P[(P.indexOf(look.palette) + 1) % P.length] }); render(); }
 }
 addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagName)) key(e.key); });
@@ -391,7 +416,7 @@ $('#workx').onclick = () => { $('#work').hidden = true; if (S.step !== 'hello') 
 $('#home').onclick = () => go('hello');
 addEventListener('pagehide', closeLight);
 
-window.__gf = { S, look, sky, ear, pad, mix, over, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
+window.__gf = { S, look, sky, ear, pad, mix, over, clouds, set, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
 document.body.insertAdjacentHTML('beforeend', '<datalist id="cities"></datalist>'); import('./places.js').then(m => { $('#cities').innerHTML = m.CITIES.map(c => `<option value="${c.n}">`).join(''); });
 // flowscape/#stars, #play or #exhibit go straight there; #play=mantel also picks the room
 const jump = () => { const [m, q] = location.hash.slice(1).split('='); if (!MODES[m]) return false; S.mode = m; if (q && SPACES.some(x => x.id === q && x.not !== m)) { demo(q); return true; } go('place'); return true; };
