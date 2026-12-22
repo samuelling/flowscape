@@ -1,0 +1,26 @@
+// The guitar from Acoustic (github.com/samuelling/acoustic): six modelled strings, a wooden body and a hand that has to reach the notes. The Mutt writes for it.
+import make from './vendor/acoustic/acoustic.js'; import { Conductor, write } from './conductor.js';
+const BASE = new URL('./vendor/acoustic/', import.meta.url).href, NIGHT = { minor: 3, harmonic: 4 }, DAY = { major: 3, dorian: 2, mixo: 2, minor: 1 };
+const PIECES = [{ s: ['waltz'], o: { modes: NIGHT, tempo: 126 }, m: 1 }, { s: ['tango'], o: { modes: NIGHT, tempo: 108 }, m: 1 }, { s: ['bulerias'], o: { tempo: 116 }, m: 0 }, { s: ['baroque', 'minimalism'], o: { modes: NIGHT, tempo: 100 }, m: 1 }], SLOW = [{ s: ['newage'], o: { modes: DAY, tempo: 78 }, m: 1 }, { s: ['bossa'], o: { tempo: 118 }, m: 1 }, { s: ['baroque'], o: { modes: DAY, tempo: 74 }, m: 1 }, { s: ['waltz', 'newage'], o: { modes: DAY, tempo: 96 }, m: 1 }];
+let kit = null;
+export async function guitar(ctx, out, { seed = 1, slow = false } = {}) { kit ||= make(null, { base: BASE }); const K = await kit; await K.init(ctx); return new Guitar(ctx, out, K, seed, slow); }
+class Guitar {
+  constructor(ctx, out, K, seed, slow) {
+    Object.assign(this, { ctx, seed, songs: {}, P: slow ? SLOW : PIECES }); this.out = ctx.createGain(); this.out.gain.value = 1; this.out.connect(out); const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 4; lim.ratio.value = 14; lim.attack.value = .003; lim.release.value = .16; const g = ctx.createGain(); g.gain.value = .36; g.connect(lim).connect(this.out);
+    this.G = K.create(ctx, g, { body: 2, mode: 1, voicing: 0, room: 5, mic: 3, reverb: .8, level: .9, humanize: .5, bright: .5 }, null); this.off = []; this.c = new Conductor(ctx, (e, t, d, lv, soft) => this.event(e, t, d, lv, soft)); this.c.stop = () => this.G.allOff(ctx.currentTime);
+  }
+  song(k) { const p = this.P[k % this.P.length]; this.m = p.m; return this.songs[k] ||= write(p.s, this.seed * 31 + k * 7 + 5, p.o); }
+  hands(m) { if (this.mode !== m) { this.mode = m; const t = this.ctx.currentTime; this.G.set('mode', m, t); this.G.set('voicing', m === 0 ? 1 : 0, t); } }
+  pluck(m, v, t, d) { while (m < 40) m += 12; while (m > 81) m -= 12; this.G.noteOn(m, Math.round(Math.max(.05, Math.min(1, v)) * 127), t); this.G.noteOff(m, t + Math.max(.12, d)); }
+  // one guitar is one pair of hands: the tune and the bass come first, the inner voices fill what is left
+  event(e, t, d, lv, soft) { const v = e.v * lv, T = Math.round(t * 50); if (e.role === 'lead') { if (soft && d < .5) return; this.lastLead = t; return this.pluck(e.n < 57 ? e.n + 12 : e.n, v * .95, t, d * 1.4); } if (e.role === 'bass') return this.pluck(e.n + (e.n < 40 ? 12 : 0), v * .8, t, d * 1.2); if (e.role === 'comp') { if (this.m === 1) { if (this.slotT === T && ++this.slotN > 3) return; if (this.slotT !== T) { this.slotT = T; this.slotN = 1; } } return this.pluck(e.n, v * .62, t, d * 1.3); } if (e.role === 'pad' && soft && !this.c.song.ev.some(q => q.role === 'comp')) this.pluck(e.n, v * .5, t + (e.n % 5) * .09, d); }
+  scene(name, k = 0) {
+    const c = this.c; if (name === 'title') { c.load(this.song(0)); this.hands(this.m); c.mood('hush', { rate: .84 }); c.hold(); c.start(.2); } if (name === 'plan') { const s = this.song(k); this.hands(this.m); if (c.song !== s) { c.load(s); c.start(.5); } c.mute = false; c.mood('hush', { rate: .86, glide: .8 }); c.hold(); if (!c.running) c.start(.05); } if (name === 'dance') { c.mute = false; c.mood('full', { rate: 1.05, glide: .2 }); for (const r in c.lv) c.lv[r] = c.mix[r] || 0; c.strike(); } if (name === 'rest') { c.mood('hush', { rate: .86, glide: 1 }); c.hold(); }
+    if (name === 'bloom') { c.mute = false; c.mood('last', { rate: .8 }); c.close(4); c.done = () => c.pause(); } if (name === 'end') { const s = this.song(0); this.hands(this.m); c.load(s); c.mute = false; c.mood('free'); c.start(.6); } if (name === 'free') { c.mood('free'); c.done = () => { this.seed++; this.songs = {}; const s = this.song(this.seed % 4); this.hands(this.m); c.load(s, 0); }; const s = this.song(this.seed % 4); this.hands(this.m); c.load(s, 0); c.start(.1); } if (name === 'off') { c.pause(); this.G.allOff(this.ctx.currentTime); this.out.gain.setTargetAtTime(0, this.ctx.currentTime, .3); }
+  }
+  tone(i, from) { return this.c.tone(i, from); }
+  strum(v, t = this.ctx.currentTime, up = 0) { const c = this.c, L = [Math.max(40, c.root() + (c.root() < 40 ? 12 : 0))]; for (let i = 0; i < 5; i++) L.push(c.tone(i + up, 50)); [...new Set(L)].slice(0, 6).forEach((m, i) => this.pluck(m, v, t + i * .012, .5)); }
+  accent(kind, { i = 0, last } = {}) { const t = this.ctx.currentTime, c = this.c; if (kind === 'cut') { this.strum(1, t, i); if (last) c.mute = true; } if (kind === 'mark') this.pluck(c.tone(i + 2, 64), .4, t, 1); if (kind === 'lily') this.pluck(c.tone(i, 69), .35, t, 1.4); if (kind === 'hint' || kind === 'mercy') for (let q = 0; q < 5; q++) this.pluck(c.tone(q, 60), .35, t + q * .1, 1.4); if (kind === 'seen') { c.mute = true; this.G.allOff(t); const r = c.root() % 12; [40 + r % 12, 41 + r % 12, 52 + r % 12, 58 + r % 12].forEach((m, q) => this.pluck(m, 1, t + .03 + q * .014, 1.6)); } }
+  skate() {} line() {} level() {}
+  close() { this.scene('off'); this.c.dispose(); setTimeout(() => { this.G.dispose(); this.out.disconnect(); }, 1600); }
+}
