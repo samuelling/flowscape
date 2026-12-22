@@ -12,7 +12,7 @@ export class Pad {
     if ([...navigator.getGamepads()].some(Boolean)) this.meet([...navigator.getGamepads()].find(Boolean));
   }
   meet(g) {
-    this.sony = /054c|dualsense|dualshock|playstation|wireless controller/i.test(g.id) || !/xbox|045e|xinput|nintendo|057e/i.test(g.id); this.edge = /0df2/i.test(g.id); if (this.live) return; this.live = true; this.last = performance.now(); document.body.classList.add('padded'); this.onmeet?.(this);
+    this.sony = /054c|dualsense|dualshock|playstation|wireless controller/i.test(g.id) || !/xbox|045e|xinput|nintendo|057e/i.test(g.id); this.edge = /0df2/i.test(g.id); if (this.live) return; this.live = true; this.g = g; this.last = performance.now(); document.body.classList.add('padded'); this.onmeet?.(this);
     if (this.sony) navigator.hid?.getDevices?.().then(d => { const q = d.find(x => x.vendorId === SONY && MODELS.includes(x.productId)); if (q && !this.hid) this.wire(q); }).catch(() => {});
     const f = t => { if (!this.live) return; requestAnimationFrame(f); this.poll(Math.min(.05, (t - this.last) / 1000), t); this.last = t; }; requestAnimationFrame(f);
   }
@@ -38,6 +38,8 @@ export class Pad {
   rumble(strong, weak = strong, ms = 90) {
     if (!this.live || document.hidden) return; const t = performance.now(), b = this.buzz; if (t < b.until && strong + weak < (b.s + b.w) * .9) return; Object.assign(b, { s: strong, w: weak, until: t + ms }); if (this.hid) return; const v = this.g?.vibrationActuator; try { if (v?.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: clamp(strong), weakMagnitude: clamp(weak) })?.catch?.(() => {}); else this.g?.hapticActuators?.[0]?.pulse?.(clamp((strong + weak) / 2), ms); } catch { /* not every one can */ }
   }
+  // whether a finger on its touchpad can be felt at all
+  get feels() { return this.live && (!!this.hid || !!this.g?.touches); }
   get more() { return this.live && this.sony && !this.hid && 'hid' in navigator; }
   // must be called from a click: the browser asks which controller
   async extras() { const d = await navigator.hid.requestDevice({ filters: MODELS.map(productId => ({ vendorId: SONY, productId })) }); if (!d.length) return false; await this.wire(d.find(x => x.collections.some(c => c.usagePage === 1 && c.usage === 5)) || d[0]); return !!this.hid; }
@@ -45,7 +47,7 @@ export class Pad {
     try {
       if (!d.opened) await d.open(); this.far = d.collections.some(c => (c.outputReports || []).some(r => r.reportId === 0x31)); if (this.far) await d.receiveFeatureReport(0x05).catch(() => {});   // asking for this wakes the full reports over Bluetooth
       this.hid = d; this.seq = 0; this.sent = ''; this.woke = false; d.oninputreport = e => { const o = e.reportId === 0x31 ? 1 : 0, v = e.data; if ((e.reportId !== 0x31 && e.reportId !== 0x01) || v.byteLength < o + 40) return; const c = v.getUint8(o + 32); if (c & 0x80) { this.finger = null; return; } const b = v.getUint8(o + 34); this.slide(c & 0x7f, (v.getUint8(o + 33) | (b & 15) << 8) / 1920, (b >> 4 | v.getUint8(o + 35) << 4) / 1080); };
-      navigator.hid.addEventListener('disconnect', e => { if (e.device === d) this.hid = null; });
+      navigator.hid.addEventListener('disconnect', e => { if (e.device === d) { this.hid = null; this.onwire?.(); } }); this.onwire?.();
     } catch (e) { console.warn('controller', e); this.hid = null; }
   }
   // the light, the motors and both triggers go out together, and only when something changed

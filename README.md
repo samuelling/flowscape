@@ -50,11 +50,12 @@ Any standard controller works, and a PS5 DualSense gets the most out of it (`js/
 | L1 (hold) | Rubs the line out from the tip | L1 and R1 switch mode |
 | L2 (hold) | Slower, for fine work | L2 and R2 run the night back and forward in Stars, and beat like drums in Exhibit |
 | □, △ | Rewind a phrase, show a way | |
-| Right stick | Looks around a big level | Widens the sky |
+| Right stick | Looks around a big level | Widens the sky; in Exhibit it is the hand that stirs the light, and pressing it in and letting go makes it bloom |
+| Touchpad | Draws the line | In Exhibit it is the wall in small: a thumb stirs the light, a press gathers it, and letting go or a quick tap makes it bloom. In Stars it moves Ambit's mix, and a press hides the panel |
 | Cross, panel hidden | | Leans Ambit's mix toward Orbitakt (up), Leitmotif (right), Bellweathered (down) or Aether (left) |
 | Options | Pause, and change the music | Hides the panel |
 
-In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. Then a finger on the touchpad draws (and moves the mix puck in Stars), the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
+In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. In Exhibit the same offer is on the Scenes card. Then a finger on the touchpad draws (and stirs the light in Exhibit, where every ledge it crosses can be felt, and moves the mix puck in Stars), the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
 
 ## Stars
 

@@ -57,11 +57,11 @@ vec4 hand(vec2 u,vec2 p,vec3 n,vec2 D,vec4 hd){ float under=1.; vec4 s=texture(u
 
 const R = Math.random;
 export class Hand {
-  constructor(e) { this.e = e; this.x = this.y = this.tx = this.ty = 0; this.k = 0; this.rest = 9; this.quiet = 99; this.held = 0; this.grip = 0; this.rings = []; this.wells = []; this.hue = R(); this.trip = 0; this.flash = 0; this.z = 1; this.lamp = [0, 0, 0, 0]; }
-  // what a pointer did there, 0..1 across and down the scan's picture
+  constructor(e) { this.e = e; this.x = this.y = this.tx = this.ty = 0; this.k = 0; this.rest = 9; this.quiet = 99; this.held = 0; this.grip = 0; this.rings = []; this.wells = []; this.hue = R(); this.trip = 0; this.flash = 0; this.z = 1; this.bump = 0; this.clear = true; this.lamp = [0, 0, 0, 0]; }
+  // what a pointer did there, 0..1 across and down the scan's picture. at: it is somewhere new, and drew nothing on the way
   feel(what, u, v) {
     if (what === 'cancel') this.held = 0; if (what === 'out') this.rest = Math.max(this.rest, 1.2); if (what === 'cancel' || what === 'out') return 0; if (!Number.isFinite(u) || !Number.isFinite(v)) { if (what === 'up') this.held = 0; return 0; }
-    const x = (u - .5) * this.e.asp, y = v - .5, far = Math.hypot(x - this.tx, y - this.ty); this.tx = x; this.ty = y; if (what === 'down' ? far > .02 : this.k < .03 || (far > .22 && this.rest > .12)) { this.x = x; this.y = y; }   // it came down somewhere else
+    const x = (u - .5) * this.e.asp, y = v - .5, far = Math.hypot(x - this.tx, y - this.ty); this.tx = x; this.ty = y; if (what === 'at' || (what === 'down' ? far > .02 : this.k < .03 || (far > .22 && this.rest > .12))) { this.x = x; this.y = y; }   // it came down somewhere else
     this.rest = 0; this.quiet = 0; if (what === 'down') this.held = 1e-3; if (what !== 'up' || !this.held) return 0; const amp = .42 + .58 * Math.min(1, this.held / 1.3); this.held = 0; this.bloom(x, y, amp); return amp;
   }
   // let go, and what it had gathered goes outward
@@ -77,6 +77,8 @@ export class Hand {
     const f = 1 - Math.exp(-dt * 40), ox = this.x, oy = this.y; this.x += (this.tx - ox) * f; this.y += (this.ty - oy) * f; const go = Math.hypot(this.x - ox, this.y - oy), sp = go / dt / z1, cap = Math.min(1, 2.6 / Math.max(sp, 1e-3)), vx = (this.x - ox) / dt * cap, vy = (this.y - oy) / dt * cap;
     this.k += ((here ? 1 : 0) - this.k) * (1 - Math.exp(-dt * (here ? 10 : 2.1))); if (this.held) this.held += dt; this.grip += ((this.held > .12 ? Math.min(1, .35 + this.held * .6) : 0) - this.grip) * (1 - Math.exp(-dt * 5)); this.hue += go * .30 + dt * .012;
     for (const r of this.rings) r.a += dt; this.rings = this.rings.filter(r => r.a < 3.6); for (const w of this.wells) w.t -= dt; const wells = this.wells.map(w => [w.x, w.y, w.s * Math.min(1, w.t / .05 + .4), w.r]); this.wells = this.wells.filter(w => w.t > 0); this.flash *= Math.exp(-dt * 5);
+    // a ledge under it, for a controller to feel
+    if (go > .0012) { let m = 0; for (let i = 1; i <= 8; i++) { const X = Math.max(0, Math.min(S.mw - 1, ((ox + (this.x - ox) * i / 8) / e.asp + .5) * S.mw | 0)), Y = Math.max(0, Math.min(S.mh - 1, (oy + (this.y - oy) * i / 8 + .5) * S.mh | 0)); m = Math.max(m, S.surf[(Y * S.mw + X) * 4 + 1]); } if (m > .5 && this.clear) { this.bump = m; this.clear = false; } else if (m < .28) this.clear = true; }
     // sparks run off along the ledges it brushes
     const F = e.figs, mw = S.mw, q = mw / 480; if (F) { const X = (this.x / e.asp + .5) * mw, Y = (this.y + .5) * S.mh; this.trip += go; if (this.trip > .055 * z1 && this.k > .2) { this.trip = 0; F.spark(X, Y, Math.min(.85, .24 + sp * .28), R() < .3 ? 1 : 0, 1 + (R() < .5), 15 * q * z1); } F.hand = this.k > .06 ? { x: X, y: Y, k: this.k, held: !!this.held && this.held > .25, sp } : null; }
     if (!this.v0) { const h = 144, w = Math.round(h * e.asp), W = Math.min(640, e.simW), T = (w, h) => G.target({ w, h, ifmt: 'RGBA16F' }); this.v0 = T(w, h); this.v1 = T(w, h); this.m0 = T(W, Math.round(W / e.asp)); this.m1 = T(W, Math.round(W / e.asp)); }

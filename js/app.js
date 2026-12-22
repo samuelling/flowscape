@@ -114,7 +114,7 @@ document.documentElement.addEventListener('mouseleave', e => {
 });
 // ---- a hand in the light. In Exhibit the wall can be stirred like water: on the wall itself, in the camera's view of it on this screen, or in a pretend room
 const lightOf = () => E || (['hello', 'place'].includes(S.step) ? room?.e : null), stirs = () => !game && lightOf()?.mode === 'play' && (['hello', 'place'].includes(S.step) || (S.mode === 'exhibit' && ['shape', 'flow', 'music'].includes(S.step)));
-let nth = 0; function stir(what, u, v) { if (!stirs()) return; const b = lightOf().touch(what, u, v); if (b && E) try { ear.score?.accent?.(b > .9 ? 'hint' : 'lily', { i: nth++ % 6, x: (u * 2 - 1) * .7 }); } catch { /* not every score answers */ } }   // what opens has a note in it, in the key of whatever is being made up
+let nth = 0; function stir(what, u, v) { if (!stirs()) { if (what === 'up' || what === 'cancel' || what === 'out') lightOf()?.hand?.feel('cancel'); return 0; } const b = lightOf().touch(what, u, v); if (b && E) try { ear.score?.accent?.(b > .9 ? 'hint' : 'lily', { i: nth++ % 6, x: (u * 2 - 1) * .7 }); } catch { /* not every score answers */ } return b; }   // what opens has a note in it, in the key of whatever is being made up
 // which point of the scan's picture is under this screen's pointer
 function pictured(e) {
   const live = body.classList.contains('cam'), r = (live ? cam : $('#stage')).getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; let k = 1, m = 1;
@@ -126,7 +126,7 @@ document.addEventListener('pointerdown', e => { press = null; if (e.button || !l
 document.addEventListener('pointermove', e => { const on = press?.down; if (on ? e.pointerId !== press.id : e.pointerType === 'touch' || !(lightAt(e.target) || (S.step === 'hello' && !e.target.closest?.('button,a')))) return; if (!stirs()) return; if (on) press.far = Math.max(press.far, Math.hypot(e.clientX - press.x, e.clientY - press.y)); const q = pictured(e); if (q) stir('move', ...q); });
 for (const [n, what] of [['pointerup', 'up'], ['pointercancel', 'cancel']]) document.addEventListener(n, e => { if (!press?.down || e.pointerId !== press.id) return; press.down = false; press.long = e.timeStamp - press.t; const q = pictured(e); stir(q ? what : 'cancel', ...(q || [])); if (e.pointerType === 'touch') stir('out'); });
 const stirred = () => !!press && (press.far > 10 || press.long > 350);   // a stroke or a hold, not a tap
-const STIR = () => `<p class="small">${touch ? 'Drag a finger across the wall to stir the light.' : S.pretend ? 'Move the mouse over the wall to stir the light.' : 'Slide the mouse onto the wall to stir the light.'} Press and hold, then let go, and it blooms.</p>`;
+const STIR = () => `<p class="small">${pad.live ? `Stir the light with ${touch ? 'a finger' : 'the mouse'}, or ${pad.feels ? 'a thumb on the controller’s touchpad' : 'the controller’s right stick'}.` : touch ? 'Drag a finger across the wall to stir the light.' : S.pretend ? 'Move the mouse over the wall to stir the light.' : 'Slide the mouse onto the wall to stir the light.'} Press and hold, then let go, and it blooms.${pad.more && !pad.feels ? ' <button class="link" data-a="extras">Use the controller’s touchpad</button>' : ''}</p>`;
 
 async function openLight() {
   dropRoom(); S.kind = 'real'; if (S.pretend) S.surface = null;
@@ -376,7 +376,7 @@ function dial() {
 const ACT = {
   clouds: () => { fetchClouds(); render(); }, anycloud: () => { const L = clouds.scenes.filter(q => q.id !== look.cloud.id); setCloud(L[Math.floor(Math.random() * L.length)].id); S.kindOf = sky1()?.kind; render(); },
   guide: () => { const u = 'setup/#' + ({ light: 'light', eye: 'camera', scan: 'scan' }[S.step] || 'gear'); if (touch) location.href = u; else window.open(u, 'fs-guide', `popup,width=440,height=${Math.min(860, screen.availHeight - 40)},left=${screenX + outerWidth - 460},top=${screenY + 40}`); },
-  rise: () => ear.score?.rise?.(),
+  rise: () => ear.score?.rise?.(), extras: () => pad.extras().catch(() => {}),
   mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: () => doScan(true), quick: () => doScan(false), flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
   everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); },
@@ -418,8 +418,21 @@ addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagN
 // ---- a controller works the whole page. The cross moves, ✕ presses, ○ goes back, the shoulders change mode; sticks and triggers play whatever is on the wall
 const pad = new Pad(), hand = { r: 0, l: 0 }; let toastT = 0, still_ = true;
 function toast(t) { const e = $('#toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 6500); }
-pad.onmeet = c => toast(`Controller connected. ${c.sign('cross')} chooses, ${c.sign('circle')} goes back, ${c.sign('l1')} ${c.sign('r1')} change mode.`); pad.onleave = () => toast('Controller disconnected.');
+const again_ = () => { if (S.step === 'flow') render(); };   // the card says what the controller can do
+pad.onmeet = c => { toast(`Controller connected. ${c.sign('cross')} chooses, ${c.sign('circle')} goes back, ${c.sign('l1')} ${c.sign('r1')} change mode.${stirs() ? ` ${pad.feels ? c.sign('pad') : c.sign('look')} stirs the light.` : ''}`); again_(); }; pad.onleave = () => { toast('Controller disconnected.'); again_(); }; pad.onwire = again_;
 { const own = ear.step.bind(ear); ear.step = dt => { const m = own(dt); if (hand.r > .05) { m.bass = Math.max(m.bass, hand.r); m.level = Math.max(m.level, .3 + .7 * hand.r); } if (hand.l > .05) { m.high = Math.max(m.high, hand.l); m.mid = Math.max(m.mid, hand.l * .8); } return m; }; }
+// In Exhibit a thumb is the hand in the light. The touchpad is the wall in small: where the thumb lies is where the hand is. Without it, the right stick carries the hand about. Pressed in, either of them holds; let go, and it blooms
+const thumb = { id: null, x: .5, y: .5, t: 0, far: 0, down: false, hum: 0 }, clip = q => Math.max(0, Math.min(1, q));
+const tintOf = h => { const P = PALETTES[look.palette], t = ((h % 1) + 1) % 1 * 5, i = Math.floor(t), f = t - i, k = f * f * (3 - 2 * f), c = q => [1, 3, 5].map(j => parseInt(P[q % 5].slice(j, j + 2), 16)), a = c(i), b = c(i + 1), v = a.map((x, j) => x + (b[j] - x) * k), m = Math.max(60, ...v); return v.map(x => x * 255 / m); };
+function wand(c, dt) {
+  const e = lightOf(), { lo, hi } = e.way, T = thumb, f = c.finger, W = Math.max(.1, hi[0] - lo[0]), Q = Math.max(.1, hi[1] - lo[1]), at = () => [(lo[0] + W * T.x) / e.asp + .5, lo[1] + Q * T.y + .5], thump = b => { if (b) c.rumble(.25 + .6 * b, .5, 80 + 170 * b); };
+  if (f) { const x = clip((f.x - .05) / .90), y = clip((f.y - .07) / .86), fresh = f.id !== T.id; if (fresh) Object.assign(T, { id: f.id, t: 0, far: 0, hard: false }); else T.far += Math.hypot(x - T.x, y - T.y); T.t += dt; T.x = x; T.y = y; stir(fresh ? 'at' : 'move', ...at()); }
+  else if (T.id !== null) { T.id = null; if (!T.down) { if (T.t < .24 && T.far < .06 && !T.hard) { stir('down', ...at()); thump(stir('up', ...at())); } stir('out'); } }   // a quick tap opens a small one
+  else if (c.r.m) { const v = c.r.m ** 1.7 * 1.55 * dt; T.x = clip(T.x + c.r.x * v / W); T.y = clip(T.y - c.r.y * v / Q); stir((e.hand?.k ?? 0) < .05 ? 'at' : 'move', ...at()); }
+  const hard = c.now.pad || c.now.r3; if (hard && !T.down) { T.down = T.hard = true; stir('down', ...at()); c.rumble(0, .3, 26); } else if (!hard && T.down) { T.down = false; thump(stir('up', ...at())); if (!f) stir('out'); }
+  const H = e.hand; if (!H) return; if (H.k > .06) c.lamp = tintOf(H.hue).map(v => v * Math.min(1, .25 + .75 * H.k + H.flash)); if (T.id === null && !c.r.m && !T.down) { H.bump = 0; return; }   // only what this hand does is felt in it
+  if (H.bump) { c.rumble(0, .14 + .38 * H.bump, 22); H.bump = 0; } if (T.down && H.grip > .08 && (T.hum -= dt) < 0) { T.hum = .07; c.rumble(.05 * H.grip, .05 + .26 * H.grip, 80); }
+}
 const LAMP = { exhibit: [30, 200, 110], play: [190, 20, 50], stars: [80, 110, 190] };
 pad.on = (c, dt) => {
   if (game) return game.pad?.(c, dt); if (!$('#dark').hidden) { if (c.hit('circle')) cancel = true; return; }
@@ -429,7 +442,8 @@ pad.on = (c, dt) => {
   if (w && hid && amb) mix.nudge(w); else if (w) { if (hid) show(true); const e = walk(home ? [$('#menu')] : work ? [$('#work')] : [card, $('#modes'), $('#shop')], w); const m = home && e?.dataset?.mode; if (m) { clearInterval(cycle); preview(m); } }
   if (c.hit('cross')) { const e = document.activeElement; if (hid || !e || e === body) { if (hid && st !== 'stars') key(' '); else if (sk && hid) key('l'); else walk(home ? [$('#menu')] : [card], 'down'); } else if (!e.matches('input:not([type=checkbox])')) { e.click(); c.rumble(0, .2, 30); } }
   if (c.hit('circle')) { if (hid) show(true); else if (work) $('#workx').click(); else if (st === 'place') go('hello'); else if (st === 'music') go(S.mode === 'stars' ? 'stars' : 'flow'); else if (!home) { const L = steps(), i = L.indexOf(st); go(S.kind === 'real' && i > 0 ? L[i - 1] : 'place'); } }
-  if (!home && (c.hit('l1') || c.hit('r1'))) { const M = Object.keys(MODES); pick(M[(M.indexOf(S.mode) + (c.hit('r1') ? 1 : 2)) % 3]); } if (live && c.hit('triangle') && ear.score?.rise?.()) c.rumble(.3, .1, 160); if (live && (c.hit('options') || c.hit('pad'))) show(hid);
+  if (!home && (c.hit('l1') || c.hit('r1'))) { const M = Object.keys(MODES); pick(M[(M.indexOf(S.mode) + (c.hit('r1') ? 1 : 2)) % 3]); } if (live && c.hit('triangle') && ear.score?.rise?.()) c.rumble(.3, .1, 160); if (live && (c.hit('options') || (S.mode === 'stars' && c.hit('pad')))) show(hid);
+  if (stirs()) wand(c, dt); else if (thumb.down || thumb.id !== null) { thumb.down = false; thumb.id = null; stir('cancel'); }
   if (sk) { // turn with the left stick, widen with the right, and run the night forward and back with the triggers
     const { l, r } = c, v = c.r2 ** 2 - c.l2 ** 2, move = l.m || r.m; if (move) { const k = sky.up ? 'faceUp' : 'face'; sky[k] = (sky[k] + (sky.up ? -1 : 1) * l.x * l.m ** 1.5 * dt * 70 + 360) % 360; if (!sky.up) sky.tilt = Math.max(0, Math.min(85, sky.tilt + l.y * l.m ** 1.5 * dt * 45)); if (Math.abs(r.y) > .5) { sky.fov = Math.max(30, Math.min(200, sky.fov * Math.exp(-r.y * r.m * dt * .9))); sky.life = false; } const { when, rate, ...a } = aim(); sk.set(a); }
     if (Math.abs(v) > .02) { sk.o.when = sk.clock; sk.o.rate = sky.rate = v * 7200; } else if (hand.time) { sk.o.rate = sky.rate = 1; sky.when = sk.o.when = sk.clock; S.night = false; } if ((!move && !still_) || (Math.abs(v) <= .02 && hand.time)) { const { when, rate, ...keep } = sky; store.set('sky', keep); ear.score?.own?.(); render(); } hand.time = Math.abs(v) > .02; still_ = !move; hand.r = hand.l = 0;
