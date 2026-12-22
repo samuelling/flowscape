@@ -49,7 +49,7 @@ addEventListener('resize', () => { if (room) fit($('#stage'), 1500); if (bare) f
 // ---- stars
 const sky = { ...(p => ({ lat: p.lat, lon: p.lon, place: p.n, exact: false }))(guess()), face: 180, faceUp: 0, up: false, tilt: 38, fov: 105, life: false, limit: 6.4, lines: .45, names: false, stone: .5, trails: false, meteors: true, moon: true, milky: 1, camFov: 66, ...store.get('sky', {}), when: null, rate: 1 };
 let skyKit = null; const skyFor = async e => { skyKit ||= import('../stars/sky.js').catch(x => { skyKit = null; throw x; }); const { Sky, loadSky } = await skyKit; const [d] = await Promise.all([loadSky(), document.fonts.load('400 28px Figtree').catch(() => {}), document.fonts.load('600 28px Figtree').catch(() => {})]); return e.sky ||= new Sky(e, d); };
-const turned = () => sky.up ? sky.faceUp : sky.face, aim = () => ({ ...sky, az: sky.up ? (sky.faceUp + 180) % 360 : sky.face, tilt: sky.up ? 90 : sky.tilt });
+const turned = () => sky.up ? sky.faceUp : sky.face, aim = () => ({ ...sky, inset: S.kind === 'real' ? 0 : .13, az: sky.up ? (sky.faceUp + 180) % 360 : sky.face, tilt: sky.up ? 90 : sky.tilt });
 function setSky(o, draw = true) { Object.assign(sky, o); const { when, rate, ...keep } = sky; store.set('sky', keep); E?.sky?.set('when' in o ? { ...aim() } : (({ when, ...r }) => r)(aim())); if (('lat' in o || 'when' in o) && ear.score) ear.score.own?.(); if (draw) render(); }
 async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); e.mode = 'sky'; tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
 // what the music hears
@@ -72,8 +72,9 @@ async function compass() {
   const ev = 'ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation'; let n = 0, t = setTimeout(() => { removeEventListener(ev, f); if (!n) { S.msg = 'No compass answered. Turn the dial by hand.'; render(); } }, 3000); const f = e => { const h = e.webkitCompassHeading ?? (e.absolute || ev.endsWith('absolute') ? (360 - e.alpha) % 360 : null); if (h === null || Number.isNaN(h)) return; if (++n > 5) { clearTimeout(t); removeEventListener(ev, f); setSky({ [sky.up ? 'faceUp' : 'face']: Math.round(h) }); } }; addEventListener(ev, f);
 }
 // no scan: the sky fills this whole screen, for a plain ceiling or just to look at
-function fitBare() { const c = $('#stage'); fit(c, 2200); bare.asp = c.width / c.height; bare.way = { cols: [], lo: [-bare.asp / 2, -.5], hi: [bare.asp / 2, .5] }; }
-function openBare() { closeLight(); dropRoom(); S.pretend = false; S.surface = null; S.kind = 'bare'; const c = fresh(); fit(c, 2200); E = bare = new Engine(c, { simW: 240, state: { ...look } }); fitBare(); E.start(60); wire(E); if (!store.get('sky', null)) sky.up = true; go('stars'); }
+const whole = e => { const z = e.size(); e.asp = z.width / z.height; e.way = { cols: [], lo: [-e.asp / 2, -.5], hi: [e.asp / 2, .5] }; };   // an unscanned picture is as wide as the light itself
+function fitBare() { fit($('#stage'), 2200); whole(bare); }
+function openBare() { closeLight(); dropRoom(); S.pretend = false; S.surface = null; S.kind = 'bare'; const c = fresh(); fit(c, 2200); E = bare = new Engine(c, { simW: 240, state: { ...look } }); fitBare(); E.start(60); wire(E); if (!store.get('sky', null)) sky.up = true; sky.camFov = 45; go('stars'); }
 const flat = () => S.kind === 'bare' || !!E?.ident;
 
 // a demo room, with the exact answer a perfect scan would give
@@ -86,7 +87,7 @@ function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store
 // ---- the real projector window
 window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } if (S.step === 'stars') openSky(); };
 window.gfLight = l => {
-  const was = S.light; S.light = l; if (!l) { E = S.pretend ? E : null; win = null; }
+  const was = S.light; S.light = l; if (!l) { E = S.pretend ? E : null; win = null; } else if (S.noscan && !S.surface && E) whole(E);
   if (l && S.surface && was && (was.w !== l.w || was.h !== l.h) && !S.pretend) S.msg = 'The projector window changed size, so the old scan may be off. Scan again if the light looks shifted.';
   if (['light', 'flow', 'music', 'scan'].includes(S.step)) render();
 };
@@ -130,7 +131,7 @@ async function doScan() {
     if (cancel) throw new Error('cancelled');
     const eye = S.pretend ? room.eye : new CameraEye(cam);
     const { surface } = await scan(E, eye, { ...scanOpt, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
-    S.surface = surface; S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
+    S.surface = surface; S.noscan = false; if (!S.pretend) sky.camFov = 66; S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
@@ -195,7 +196,7 @@ function go(step) {
   render(); history.replaceState(null, '', step === 'hello' ? location.pathname : '#' + S.mode);
 }
 // choose from the menu, or switch while a surface is already lit
-function pick(m) { S.mode = m; store.set('mode', m); const to = MODES[m].step; if (S.step === 'hello' || S.step === 'place') return go('place'); if (S.kind === 'bare' && m !== 'stars') return go('place'); if (open(to) && !(m === 'play' && S.noscan && !S.surface)) go(to); else render(); }
+function pick(m) { S.mode = m; store.set('mode', m); const to = MODES[m].step; if (S.step === 'hello' || S.step === 'place') return go('place'); if (S.kind === 'bare' && m !== 'stars') return go('place'); if (open(to)) return go(to); if (S.kind === 'real' && S.noscan && !S.surface) return go(m === 'stars' ? 'light' : 'eye'); render(); }
 
 // ---- the game takes over the screen, and lights the wall if there is a real one
 let game = null;
@@ -287,7 +288,7 @@ function dial() {
   d.onkeydown = e => { const q = { ArrowLeft: 5, ArrowUp: 5, ArrowRight: -5, ArrowDown: -5 }[e.key]; if (q) { e.preventDefault(); e.stopPropagation(); put(sky[key] + q * k); } };
 }
 const ACT = {
-  mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: doScan, flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
+  mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: doScan, flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
   everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); },
 };

@@ -1,4 +1,4 @@
-"""Builds the sound banks from real recordings. Needs blobless clones of the libraries in LIB (see SOUNDS.md).
+"""Builds the sound banks from real recordings. Needs blobless clones of the libraries in LIB: VSCO-2-CE, VCSL and filmcow-recorded-sounds, all on GitHub.
 Every take is trimmed to its onset; every note has its true pitch measured, so labels never matter. Run: python3 sound.py LIB OUTDIR"""
 import subprocess, sys, json, os, re, numpy as np
 from concurrent.futures import ThreadPoolExecutor

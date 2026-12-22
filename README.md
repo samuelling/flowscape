@@ -1,20 +1,58 @@
 # FlowScape
 
-Scan a real surface with a camera and a projector, then let things made of light crawl its contours, in time with music. Live at https://linglab.org/flowscape/
+Projection mapping for any surface. Scan a wall, a mantelpiece, a church front or a ceiling with a camera and a projector, then pick what to put on it. Live at https://linglab.org/flowscape/
 
-No build step and no dependencies: plain ES modules and WebGL 2. Nothing leaves the browser.
+| Mode | What it does | Straight there |
+| --- | --- | --- |
+| **Exhibit** | Living light that grows along the contours and moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
+| **Play** | Sanguine, a game whose levels are written from the shape of the scan | [#play](https://linglab.org/flowscape/#play) |
+| **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
+
+Eight pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=chapel`.
+
+No build step: plain ES modules and WebGL 2. Nothing leaves the browser.
+
+## Sanguine
+
+Draw one line; she dances it. Whatever the line crosses, she cuts, and where the blood lands a red lily opens. When one saint falls the rest turn to look at it, so where the line ends matters as much as what it crosses: end in shadow, behind the stone, or among red lilies.
+
+| File | Job |
+| --- | --- |
+| `game/terrain.js` | Reads a scan as places to stand, hide and bleed on |
+| `game/rules.js` | The rules, and a solver that plays by them |
+| `game/pen.js` | The line itself, used by the player and by the level writer |
+| `game/compose.js` | Writes four movements for this surface |
+| `game/play.js` | Turns, dancing, cameras, and the light for the wall |
+
+A level is only offered after the writer has solved it and then drawn its own answer with the player's pen, once cleanly and twice with an unsteady hand. If a turn goes wrong later, the same check runs again: when nothing works any more, one white lily opens where it was needed.
+
+The dancer and the saints are sculpted from formulas and rigged in Blender (`game/make`).
+
+## Stars
+
+41,487 stars in their own colors, the planets, the Moon in its phase, the Milky Way and the meteor showers of the date, all placed for a latitude, longitude and time. Sources and accuracy are in [stars/README.md](stars/README.md).
+
+## Music
+
+Six engines from Sam's other apps play in all three modes (`js/scores`). In Stars, the music box is pinned with the bright stars overhead, and the radar sweeps them round the horizon.
+
+## Credits
+
+- Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
+- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE.
+- [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
+- Music engines: see `js/scores/vendor/README.md`.
 
 ## How it works
 
 1. **Light.** `projector.html` opens as a second window, goes full screen on the projector, and owns the drawing engine (`js/engine.js`).
-2. **Scan.** `js/scan.js` measures the camera lag, then shows Gray-code stripes, each followed by its inverse. Comparing the pair makes every camera pixel its own control, so auto-exposure and surface colour mostly cancel.
+2. **Scan.** `js/scan.js` measures the camera lag, then shows Gray-code stripes, each followed by its inverse. Comparing the pair makes every camera pixel its own control, so auto-exposure and surface color mostly cancel.
 3. **Decode.** `js/decode.js` turns the stripes into a projector position for every camera pixel, drops stripe sizes the camera couldn't resolve, and inverts the map so pictures look right from where the camera stood.
 4. **Relief.** A flat surface maps camera to projector by a homography. The best homography is fitted and whatever it can't explain is parallax, so depth comes without calibration. It is relative depth, not millimetres.
 5. **Halo.** `findHero` picks the most central compact piece that stands proud of its surroundings. The Halo tool overrides it.
 6. **Flow.** Scenes run in camera space, using relief, edges and the mask.
-
 7. **Contours.** `js/contours.js` traces the relief into lines: ledges and outlines ("curves"), and the middles of columns, rails and rims ("limbs"), found by standing on one edge and looking across the raised side for the other. `journey()` strings them into a path that crawls along curves and winds round limbs, hidden on the far side.
-8. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main colour and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
+8. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main color and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
 9. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
 
 10. **Fractals.** Afterglow redraws its own last frame slightly moved, like the old music visualizers, but the relief steers the movement and bends the rings. Filigree is a Julia set whose plane is pushed around by the surface normals. Infinite stone runs a solid Apollonian fractal and shows where the scanned surface cuts through it.
@@ -25,8 +63,8 @@ No build step and no dependencies: plain ES modules and WebGL 2. Nothing leaves 
 
 Scenes are listed in `SCENES`; shaders are in the same file. Vespers is a 96-second cycle: stars and halo, dark, wisps descend, hover, swoop, gone.
 
-`js/sim.js` is a pretend chapel (and shelf) with a pretend projector and camera, running the same scan code.
+`js/sim.js` is a pretend projector and camera for the rooms in `js/spaces.js`, running the same scan code.
 
 ## Testing
 
-Serve the folder and open `test/harness.html` (`?set=1` for the shelf). `await runScan()` in the console reports error in projector pixels against the exact answer. `fig(scene, seconds)` renders a figure scene on a made-up beat. `test/contours.html` shows the traced lines.
+Serve the folder and open `test/harness.html` (`?set=1` for the shelf). `await runScan()` in the console reports error in projector pixels against the exact answer. `fig(scene, seconds)` renders a figure scene on a made-up beat. `test/contours.html` shows the traced lines, `test/sky.html` the sky on its own, `test/sound.html` the music engines, and `test/play.html` the game without the app around it.
