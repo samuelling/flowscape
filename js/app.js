@@ -5,6 +5,7 @@ import { growRegion, findHero } from './decode.js';
 import { Ear, SCORES } from './ear.js';
 import { find, near, guess, say } from './places.js';
 import { MODE_NAMES } from './codered.js';
+import { Pad, walk, spots } from './pad.js';
 
 const $ = s => document.querySelector(s), body = document.body, card = $('#card'), stage = $('#stage'), cam = $('#cam'), paint = $('#paint');
 const phone = matchMedia('(max-width:640px)').matches, touch = matchMedia('(pointer:coarse)').matches;
@@ -32,7 +33,7 @@ let bare = null;
 function makeRoom(set = 'chapel') {
   dropRoom(); const c = fresh(); fit(c, phone ? 1000 : 1500); const p = document.createElement('canvas'); p.width = 1280; p.height = 720;
   const asp = Math.max(.8, Math.min(2, c.clientWidth / c.clientHeight)), w = (asp > 1.2 ? 960 : 720) * (touch || phone ? 1 : 4 / 3), h = Math.round(w / asp);
-  const e = new Engine(p, { simW: phone ? 360 : 480, state: { ...look } }); room = new Room(c, e, { w, h, set }); e.after = () => room?.show(); return e;
+  const e = new Engine(p, { simW: phone ? 360 : 480, state: { ...look } }); room = new Room(c, e, { w, h, set }); e.after = () => room?.show(e.mode === 'sky' ? .009 : undefined); return e;
 }
 // the opening screen is the pretend chapel, already lit, and shows whichever mode is pointed at
 let seen = '', cycle = 0, bg = 0;
@@ -51,7 +52,7 @@ const sky = { ...(p => ({ lat: p.lat, lon: p.lon, place: p.n, exact: false }))(g
 let skyKit = null; const skyFor = async e => { skyKit ||= import('../stars/sky.js').catch(x => { skyKit = null; throw x; }); const { Sky, loadSky } = await skyKit; const [d] = await Promise.all([loadSky(), document.fonts.load('400 28px Figtree').catch(() => {}), document.fonts.load('600 28px Figtree').catch(() => {})]); return e.sky ||= new Sky(e, d); };
 const turned = () => sky.up ? sky.faceUp : sky.face, aim = () => ({ ...sky, inset: S.kind === 'real' ? 0 : .13, az: sky.up ? (sky.faceUp + 180) % 360 : sky.face, tilt: sky.up ? 90 : sky.tilt });
 function setSky(o, draw = true) { Object.assign(sky, o); const { when, rate, ...keep } = sky; store.set('sky', keep); E?.sky?.set('when' in o ? { ...aim() } : (({ when, ...r }) => r)(aim())); if (('lat' in o || 'when' in o) && ear.score) ear.score.own?.(); if (draw) render(); }
-async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); e.mode = 'sky'; tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
+async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); e.mode = 'sky'; if (S.pretend && !touch && !phone) Object.assign(e.canvas, { width: 1920, height: 1080 }); tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
 // what the music hears
 const skyScore = () => { const k = E?.sky; if (!k) return { stars: [], planets: [] }; k.heavens(); const d = k.dat, R = 180 / Math.PI, m = k.sky, stars = []; for (let i = 0; i < d.n && d.mag[i] < 3.35; i++) { const r = d.ra[i] / R, q = d.de[i] / R, v = [Math.cos(q) * Math.cos(r), Math.cos(q) * Math.sin(r), Math.sin(q)], h = [0, 1, 2].map(j => m[j] * v[0] + m[3 + j] * v[1] + m[6 + j] * v[2]), alt = Math.asin(h[2]) * R; if (alt > 4) stars.push({ ra: d.ra[i], dec: d.de[i], mag: d.mag[i], alt, az: (Math.atan2(h[0], h[1]) * R + 360) % 360, top: 90 - Math.abs(sky.lat - d.de[i]) }); } return { stars, planets: [...k.bodies, k.moon].filter(b => b.alt > 4) }; };
 setInterval(() => { const k = E?.sky; if (k && E.mode === 'sky') { const w = ear.score?.sweep_?.(); k.sweep = w || [0, 0, .1, 0]; } }, 16);
@@ -192,6 +193,7 @@ function go(step) {
   if (step === 'eye') { E?.pattern({ kind: 'aim' }); if (!stream) openCam(); }
   if (step === 'scan') { E?.pattern({ kind: 'aim' }); if (!S.pretend && !stream) return openCam(); }
   if (step === 'play') return dance();
+  if (S.pretend && E && step !== 'stars' && step !== 'music' && E.canvas.width > 1280) Object.assign(E.canvas, { width: 1280, height: 720 });
   if (step === 'shape' || step === 'flow') E?.play(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
   render(); history.replaceState(null, '', step === 'hello' ? location.pathname : '#' + S.mode);
 }
@@ -203,11 +205,11 @@ let game = null;
 async function dance(id) {
   const surface = S.surface; if (!surface || game) return; ear.stop(); game = { close() {} }; body.classList.add('playing'); const host = document.createElement('div'); host.id = 'game'; document.body.append(host); if (room) room.e.stop();
   const { Sound } = await import('../game/sound.js'), wallE = !S.pretend && E && S.kind === 'real' ? E : null, sp = SPACES.find(q => q.id === S.set); let snd = null, wall = null;
-  const leave = (to = 'place') => { game?.close?.(); game = null; host.remove(); body.classList.remove('playing'); if (wallE) { wallE.setVideo(videoEl); Object.assign(wallE.s, look); wallE.snap(); } S.step = to; if (to === 'place') go('place'); };
+  const leave = (to = 'place') => { game?.close?.(); game = null; pad.R2 = pad.L2 = null; host.remove(); body.classList.remove('playing'); if (wallE) { wallE.setVideo(videoEl); Object.assign(wallE.s, look); wallE.snap(); } S.step = to; if (to === 'place') go('place'); };
   if (!document.querySelector('link[data-game]')) await new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'game/game.css'; l.dataset.game = 1; l.onload = l.onerror = ok; document.head.append(l); }); let Play; try { ({ Play } = await import('../game/play.js')); } catch (x) { console.warn(x); S.msg = 'The game did not load. Check the connection and try again.'; leave('place'); S.msg = 'The game did not load. Check the connection and try again.'; return render(); }
   const start = seed => {
     snd = new Sound({ score: store.get('score', 'chamber'), seed, volume: store.get('volume', .9) }); snd.unlock(); if (wallE) { wall = asVideo(Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })); wallE.setVideo(wall); Object.assign(wallE.s, look, { layers: { 6: 1 } }); wallE.snap(); wallE.play(); }
-    game = new Play(host, { surface, place: S.kind === 'demo' ? sp?.name : 'Your wall', seed, sound: snd, wall, quality: touch || phone ? .7 : 1, exit: () => leave('place'), again: w => { if (w === 'place') return leave('place'); game.close(); host.innerHTML = ''; start(1 + Math.floor(Math.random() * 9999)); } }); game.onmusic = q => store.set('score', q); window.P = game;
+    game = new Play(host, { surface, place: S.kind === 'demo' ? sp?.name : 'Your wall', seed, sound: snd, wall, pad, quality: touch || phone ? .7 : 1, exit: () => leave('place'), again: w => { if (w === 'place') return leave('place'); game.close(); host.innerHTML = ''; start(1 + Math.floor(Math.random() * 9999)); } }); game.onmusic = q => store.set('score', q); window.P = game;
   };
   start(id || 1 + Math.floor(Math.random() * 9999)); awake();
 }
@@ -272,11 +274,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && tou
   const c = m.code, t = $('#crs'); if (c && t) { const T = `D ${MODE_NAMES[c.mode]}, ${c.dark > .6 ? 'dark' : c.dark > .4 ? 'dusky' : 'open'} harmony. Feeds are simulated, except the Doomsday Clock. ${!(look.layers[14] > 0) ? '' : c.cams?.list().length ? 'Cameras: ' + c.cams.list().slice(0, 3).map(q => q.name).join(', ') + '.' : c.camErr ? 'The cameras would not load.' : 'Finding live cameras.'}`; if (t.textContent !== T) t.textContent = T; const o = $('#threat').nextElementSibling, v = Math.round(c.threat * 100) + '%'; if (o.textContent !== v) o.textContent = v; } })();
 const slider = (k, n, a, b, s, src = 'look') => { const v = (src === 'look' ? look : scanOpt)[k]; return `<label class="sl"><span>${n}</span><input type="range" id="${src}-${k}" data-k="${k}" data-src="${src}" min="${a}" max="${b}" step="${s}" value="${v}"><output>${+(+v).toFixed(3)}</output></label>`; };
 
+// the button that had the focus gets it back after the card is redrawn, for keyboards and controllers
+const mark = e => { if (!e || !card.contains(e)) return null; if (e.id) return '#' + CSS.escape(e.id); const d = Object.entries(e.dataset); return d.length ? e.tagName.toLowerCase() + d.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('') : null; };
 function render() {
   const st = S.step, home = st === 'hello'; body.dataset.step = st; body.dataset.mode = S.mode; body.dataset.kind = S.kind; body.classList.toggle('cam', !S.pretend && S.kind === 'real' && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', home || st === 'place');
   $('#menu').hidden = !home; card.hidden = home; $('#modes').hidden = home; document.querySelectorAll('#modes button').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === S.mode)); $('#shop').hidden = home || S.mode === 'play' || st === 'place';
-  if (home) return; const y = card.scrollTop, act = document.activeElement?.id, list = steps(); if (!list.includes(st)) list.push(st);
-  card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act && act !== 'card') document.getElementById(act)?.focus?.({ preventScroll: true });
+  if (home) return; const y = card.scrollTop, act = mark(document.activeElement), list = steps(); if (!list.includes(st)) list.push(st);
+  card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
   const sel = $('#camsel'); if (sel) { [...sel.options].forEach((o, i) => { o.textContent = S.cams[i].label || `Camera ${i + 1}`; }); sel.onchange = () => openCam(S.cams[sel.value].deviceId); }
   if (st === 'stars') dial(); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
 }
@@ -322,6 +326,28 @@ function key(k) {
 }
 addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagName)) key(e.key); });
 
+// ---- a controller works the whole page. The cross moves, ✕ presses, ○ goes back, the shoulders change mode; sticks and triggers play whatever is on the wall
+const pad = new Pad(), hand = { r: 0, l: 0 }; let toastT = 0, still_ = true;
+function toast(t) { const e = $('#toast'); e.innerHTML = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 6500); }
+pad.onmeet = c => toast(`Controller connected. ${c.sign('cross')} chooses, ${c.sign('circle')} goes back, ${c.sign('l1')} ${c.sign('r1')} change mode.`); pad.onleave = () => toast('Controller disconnected.');
+{ const own = ear.step.bind(ear); ear.step = dt => { const m = own(dt); if (hand.r > .05) { m.bass = Math.max(m.bass, hand.r); m.level = Math.max(m.level, .3 + .7 * hand.r); } if (hand.l > .05) { m.high = Math.max(m.high, hand.l); m.mid = Math.max(m.mid, hand.l * .8); } return m; }; }
+const LAMP = { exhibit: [30, 200, 110], play: [190, 20, 50], stars: [80, 110, 190] };
+pad.on = (c, dt) => {
+  if (game) return game.pad?.(c, dt); if (!$('#dark').hidden) { if (c.hit('circle')) cancel = true; return; }
+  const st = S.step, home = st === 'hello', live = ['flow', 'music', 'stars'].includes(st), work = !$('#work').hidden, hid = body.classList.contains('bare'), sk = S.mode === 'stars' && live ? E?.sky : null; c.lamp = LAMP[home ? seen || S.mode : S.mode] || LAMP.exhibit;
+  const show = on => { body.classList.toggle('bare', !on); refit(); }, w = c.step(dt, !live);
+  if (w) { if (hid) show(true); const e = walk(home ? [$('#menu')] : work ? [$('#work')] : [card, $('#modes'), $('#shop')], w); const m = home && e?.dataset?.mode; if (m) { clearInterval(cycle); preview(m); } }
+  if (c.hit('cross')) { const e = document.activeElement; if (hid || !e || e === body) { if (hid && st !== 'stars') key(' '); else if (sk && hid) key('l'); else walk(home ? [$('#menu')] : [card], 'down'); } else if (!e.matches('input:not([type=checkbox])')) { e.click(); c.rumble(0, .2, 30); } }
+  if (c.hit('circle')) { if (hid) show(true); else if (work) $('#workx').click(); else if (st === 'place') go('hello'); else if (st === 'music') go(S.mode === 'stars' ? 'stars' : 'flow'); else if (!home) { const L = steps(), i = L.indexOf(st); go(S.kind === 'real' && i > 0 ? L[i - 1] : 'place'); } }
+  if (!home && (c.hit('l1') || c.hit('r1'))) { const M = Object.keys(MODES); pick(M[(M.indexOf(S.mode) + (c.hit('r1') ? 1 : 2)) % 3]); } if (live && (c.hit('options') || c.hit('pad'))) show(hid);
+  if (sk) { // turn with the left stick, widen with the right, and run the night forward and back with the triggers
+    const { l, r } = c, v = c.r2 ** 2 - c.l2 ** 2, move = l.m || r.m; if (move) { const k = sky.up ? 'faceUp' : 'face'; sky[k] = (sky[k] + (sky.up ? -1 : 1) * l.x * l.m ** 1.5 * dt * 70 + 360) % 360; if (!sky.up) sky.tilt = Math.max(0, Math.min(85, sky.tilt + l.y * l.m ** 1.5 * dt * 45)); if (Math.abs(r.y) > .5) { sky.fov = Math.max(30, Math.min(200, sky.fov * Math.exp(-r.y * r.m * dt * .9))); sky.life = false; } const { when, rate, ...a } = aim(); sk.set(a); }
+    if (Math.abs(v) > .02) { sk.o.when = sk.clock; sk.o.rate = sky.rate = v * 7200; } else if (hand.time) { sk.o.rate = sky.rate = 1; sky.when = sk.o.when = sk.clock; S.night = false; } if ((!move && !still_) || (Math.abs(v) <= .02 && hand.time)) { const { when, rate, ...keep } = sky; store.set('sky', keep); ear.score?.own?.(); render(); } hand.time = Math.abs(v) > .02; still_ = !move; hand.r = hand.l = 0;
+  } else { // pull a trigger and the light feels it like a drum
+    const beat = (k, v) => { if (v > .85 && !hand['h' + k]) { hand['h' + k] = true; if (k === 'r') { ear.m.hits++; ear.m.kick = 1; c.rumble(.5, .2, 70); } else { ear.m.snaps++; c.rumble(0, .3, 40); } } else if (v < .5) hand['h' + k] = false; hand[k] = v; }; beat('r', live ? c.r2 : 0); beat('l', live ? c.l2 : 0); if (live && c.l.m > .7 && !hand.turn) { hand.turn = true; if (Math.abs(c.l.x) > .7) key(c.l.x > 0 ? 'ArrowRight' : 'ArrowLeft'); } else if (c.l.m < .3) hand.turn = false;
+  }
+};
+
 // ---- workshop: every control, for people who want it
 function workshop() {
   const ck = (k, n) => `<label class="ck"><input type="checkbox" data-k="${k}" data-src="look" ${look[k] ? 'checked' : ''}>${n}</label>`, s = S.surface;
@@ -340,7 +366,7 @@ $('#workx').onclick = () => { $('#work').hidden = true; if (S.step !== 'hello') 
 $('#home').onclick = () => go('hello');
 addEventListener('pagehide', closeLight);
 
-window.__gf = { S, look, sky, ear, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
+window.__gf = { S, look, sky, ear, pad, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
 document.body.insertAdjacentHTML('beforeend', '<datalist id="cities"></datalist>'); import('./places.js').then(m => { $('#cities').innerHTML = m.CITIES.map(c => `<option value="${c.n}">`).join(''); });
 // flowscape/#stars, #play or #exhibit go straight there; #play=mantel also picks the room
 const jump = () => { const [m, q] = location.hash.slice(1).split('='); if (!MODES[m]) return false; S.mode = m; if (q && SPACES.some(x => x.id === q && x.not !== m)) { demo(q); return true; } go('place'); return true; };

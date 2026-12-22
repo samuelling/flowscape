@@ -26,7 +26,24 @@ Draw one line; she dances it. Whatever the line crosses, she cuts, and where the
 
 A level is only offered after the writer has solved it and then drawn its own answer with the player's pen, once cleanly and twice with an unsteady hand. If a turn goes wrong later, the same check runs again: when nothing works any more, one white lily opens where it was needed.
 
-The dancer and the saints are sculpted from formulas and rigged in Blender (`game/make`).
+The dancer and the saints are sculpted from formulas and rigged in Blender (`game/make`). She is drawn as thin porcelain that comes apart into vapor (`game/wisp.js`): she begins each movement white, red soaks in from her hem and fingertips with every cut, and it drains into the lilies at the end.
+
+## Controller
+
+Any standard controller works, and a PS5 DualSense gets the most out of it (`js/pad.js`). Press a button on it once so the browser can see it.
+
+| | In Sanguine | Everywhere else |
+| --- | --- | --- |
+| Left stick | Draws the line | Moves through menus; turns the sky in Stars; changes scene in Exhibit |
+| ✕ or R2 | She dances the line | ✕ chooses |
+| ○ | Takes the line back | Goes back a step |
+| L1 (hold) | Rubs the line out from the tip | L1 and R1 switch mode |
+| L2 (hold) | Slower, for fine work | L2 and R2 run the night back and forward in Stars, and beat like drums in Exhibit |
+| □, △ | Rewind a phrase, show a way | |
+| Right stick | Looks around a big level | Widens the sky |
+| Options | Pause, and change the music | Hides the panel |
+
+In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. Then a finger on the touchpad draws, the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
 
 ## Stars
 

@@ -24,7 +24,7 @@ export const take = (w, p, touch = false) => {
 export const pull = (w, L, ptr) => {
   const P = L.pts, half = w.T.W / 2; L.ptr = ptr; let tip = P.at(-1); const k = Math.exp(-tip.len / 1.1), off = L.touch ? { x: L.grab.x * k, y: L.grab.y * k - (1 - k) * .85 } : { x: L.grab.x * k, y: L.grab.y * k }, tx = ptr.x - off.x, ty = ptr.y - off.y;
   // dragging back along the line rubs it out, as far as the last cut: a cut is a knot. A landing holds: a sharp turn off a ledge is not a change of mind
-  const knot = L.cuts.length ? L.cuts.at(-1).n + 1 : 0, floor = Math.max(0, tip.len - 1.6); let back = -1, bd = hyp(tx - tip.x, ty - tip.y), tol = L.touch ? .20 : .13;
+  const knot = L.stick ? P.length : L.cuts.length ? L.cuts.at(-1).n + 1 : 0, floor = Math.max(0, tip.len - 1.6); let back = -1, bd = hyp(tx - tip.x, ty - tip.y), tol = L.touch ? .20 : .13;
   for (let i = P.length - 2; i >= knot && P[i].len > floor - .01; i--) { if (P[i + 1].on && !P[i].on) tol *= .55; const d = hyp(tx - P[i].x, ty - P[i].y); if (d < bd - .06 && d < tol && tip.len - P[i].len > .30) { bd = d; back = i; } }
   if (back >= 0) { P.length = back + 1; L.stop = null; tip = P.at(-1); for (const b of L.by) if (b && b.out > back) b.out = Infinity; }
   const W = half - .3, step = .07;
@@ -40,6 +40,8 @@ export const pull = (w, L, ptr) => {
   }
   if (tip.len > (L.heard || 0)) { w.s?.('draw', tip.len - (L.heard || 0), tip.x / half); L.heard = tip.len; } else if (tip.len < (L.heard || 0) - .5) L.heard = tip.len;
 };
+// wind the line back in by a length, cuts and all
+export const unwind = (w, L, len) => { const P = L.pts, to = P.at(-1).len - len; while (P.length > 1 && P.at(-1).len > to) P.pop(); L.cuts = L.cuts.filter(c => c.n < P.length); L.stop = null; L.heard = P.at(-1).len; for (const b of L.by) if (b && b.out >= P.length) b.out = Infinity; L.ptr = { x: P.at(-1).x, y: P.at(-1).y }; };
 // what the newest bit of line does to whoever is near it
 const cross = (w, L, n) => {
   const P = L.pts, b = P[n], a = P[n - 1], bx = b.x, by = body(b), ax = a.x, ay = body(a), F = faces(w, L.cuts); b.near = false;

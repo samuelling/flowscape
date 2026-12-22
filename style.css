@@ -100,3 +100,6 @@ input[type=text],input:not([type]),input[type=datetime-local]{font:15px Figtree,
 body.bare,body.bare #stage{background:#000}
 @media (max-width:640px){body.bare[data-kind=bare] #stage{height:100%;transform:none}}
 .sets .lit::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sea);margin-left:4px;vertical-align:middle}
+#toast{position:fixed;z-index:60;left:50%;top:max(74px,calc(env(safe-area-inset-top) + 64px));transform:translate(-50%,-14px);margin:0;padding:12px 20px;border-radius:22px;background:var(--ink,#0c0922);color:var(--paper,#dbeaff);font:600 15px/1.4 Figtree,system-ui;opacity:0;pointer-events:none;transition:.35s;max-width:calc(100vw - 32px);text-align:center;text-wrap:balance}#toast.on{opacity:1;transform:translate(-50%,0)}
+.key{display:inline-block;vertical-align:-.3em;width:1.45em;height:1.45em;font:inherit}b.key{width:auto;vertical-align:baseline;height:auto}svg.key{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+body.padded :is(button,input,select,summary,a,[role=slider]):focus{outline:3px solid #fff;outline-offset:3px}body.padded #menu button:focus{outline:none}
