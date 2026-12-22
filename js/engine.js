@@ -71,6 +71,7 @@ uniform vec2 uRes; uniform int uKind,uAxis,uBit,uInv; uniform float uCell,uT,uSl
 void main(){ vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y); float v=0.;
   if(uKind==0) v=0.; else if(uKind==1) v=1.; else if(uKind==2) v=mod(floor(p.x/4.)+floor(p.y/4.),2.); else if(uKind==3) v=.72;
   else if(uKind==4){ int c=int(floor((uAxis==0?p.x:p.y)/uCell)); int g=c^(c>>1); v=float((g>>uBit)&1); if(uInv==1) v=1.-v; }
+  else if(uKind==7) v=.5+.25*cos(6.2831853*p.x/uCell)+.25*cos(6.2831853*p.y/uCell);   // a quilt, to see whether anything is still moving
   else if(uKind==6){ o=vec4(uInk*pow(.5+.5*cos(6.2831853*((uAxis==0?p.x:p.y)/uCell-uSlide)),uPow),1); return; }   // a wave of light, slid along by a part of its length
   else { // aim: a soft frame and rings, to help point the camera
     vec2 q=abs(p/uRes-.5)*2.; float e=max(q.x,q.y); vec2 c=(p-.5*uRes)/uRes.y; float r=length(c);
@@ -279,7 +280,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,d=uSt*1.5,D=uSt*5.; vec4 S=texture(uSurf
   float k=1.; if(uIn<1.){ float e=fbm(vec3(u*vec2(uAsp,1.)*2.2,uT*.02))*.75+.25*S.g; k=smoothstep(e-.12,e+.12,uIn*1.24-.12); }
   c*=uK*k; if(uKv>.001) c+=lin(texture(uVid,fit(u,uVidAsp)).rgb)*uKv; o=vec4(c,1); }`;
 
-const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6 };
+const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6, weave: 7 };
 
 export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {

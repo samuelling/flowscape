@@ -9,52 +9,35 @@ export function levelsFor(size, cell) { return Math.max(1, Math.ceil(Math.log2(s
 export class StripeDecoder {
   constructor(w, h) {
     this.w = w; this.h = h; const n = w * h;
-    this.code = [new Uint16Array(n), new Uint16Array(n)];
-    this.levels = [[], []];             // subsampled contrast at each level
-    this.coarse = new Float32Array(n);  // contrast over the coarse levels
-    this.nCoarse = 0;
+    this.plane = [[], []];              // pattern minus inverse, in 64ths, for each level
     this.sum = new Float32Array(n); this.nSum = 0;
   }
-  add(axis, pos, inv) {
-    const code = this.code[axis], n = code.length, k = this.levels[axis].length;
-    const useCoarse = k >= 1 && k <= 3, keep = new Float32Array(Math.ceil(n / 7));
-    for (let i = 0; i < n; i++) {
-      const d = pos[i] - inv[i], m = d < 0 ? -d : d;
-      code[i] = (code[i] << 1) | (d > 0 ? 1 : 0);
-      this.sum[i] += (pos[i] + inv[i]) * 0.5;
-      if (useCoarse) this.coarse[i] += m;
-      if (i % 7 === 0) keep[i / 7] = m;
-    }
-    if (useCoarse) this.nCoarse++;
+  // k: the level, when one is shot again and takes the old one's place
+  add(axis, pos, inv, k = this.plane[axis].length) {
+    const n = this.w * this.h, D = this.plane[axis][k] ||= new Int16Array(n);
+    for (let i = 0; i < n; i++) { D[i] = Math.round((pos[i] - inv[i]) * 64); this.sum[i] += (pos[i] + inv[i]) * 0.5; }
     this.nSum++;
-    this.levels[axis].push(keep);
   }
   // projW/H in projector pixels, cell = finest stripe width in projector pixels
   finish({ projW, projH, cell, threshold = 0.12 }) {
     const { w, h } = this, n = w * h;
-    const amp = new Float32Array(n);
-    for (let i = 0; i < n; i++) amp[i] = this.coarse[i] / Math.max(1, this.nCoarse);
+    const amp = new Float32Array(n), code = [0, 1].map(() => new Uint16Array(n)), least = new Float32Array(n).fill(1e9); let nCoarse = 0;   // contrast over the coarse levels; the least of all the wide ones
+    for (let a = 0; a < 2; a++) this.plane[a].forEach((D, k) => { const c = code[a], some = k >= 1 && k <= 3, wide = cell << (this.plane[a].length - 1 - k) >= 32; if (some) nCoarse++; for (let i = 0; i < n; i++) { const d = D[i]; c[i] = (c[i] << 1) | (d > 0 ? 1 : 0); const m = (d < 0 ? -d : d) / 64; if (some) amp[i] += m; if (wide && m < least[i]) least[i] = m; } });
+    for (let i = 0; i < n; i++) amp[i] /= Math.max(1, nCoarse);
     const p98 = percentile(amp, 0.98);
     const thr = Math.max(4, threshold * p98);
     const valid = new Uint8Array(n);
     for (let i = 0; i < n; i++) valid[i] = amp[i] > thr ? 1 : 0;
     const size = [projW, projH], pos = [new Float32Array(n), new Float32Array(n)], effCell = [cell, cell];
     for (let a = 0; a < 2; a++) {
-      const L = this.levels[a].length;
+      const L = this.plane[a].length;
       // how much modulation survives at each level, among pixels that saw the coarse stripes
-      const mtf = this.levels[a].map(d => {
-        let s = 0, c = 0;
-        for (let j = 0, i = 0; j < d.length; j++, i += 7) if (valid[i]) { s += d[j] / amp[i]; c++; }
-        return c ? s / c : 0;
-      });
+      const mtf = this.plane[a].map(D => { let s = 0, c = 0; for (let i = 0; i < n; i += 7) if (valid[i]) { s += Math.abs(D[i]) / 64 / amp[i]; c++; } return c ? s / c : 0; });
       let use = L;
       while (use > 3 && mtf[use - 1] < 0.18) use--;
       const drop = L - use, step = cell * (1 << drop);
       effCell[a] = step;
-      for (let i = 0; i < n; i++) if (valid[i]) {
-        const x = (grayToBin(this.code[a][i] >> drop) + 0.5) * step;
-        if (x > size[a] + step) valid[i] = 0; else pos[a][i] = x;
-      }
+      for (let i = 0; i < n; i++) { const x = (grayToBin(code[a][i] >> drop) + 0.5) * step; if (valid[i] && x > size[a] + step) valid[i] = 0; pos[a][i] = x; }
     }
     despeckle(pos, valid, w, h, Math.max(...effCell) * 6);
     // cells are quantised; averaging within a smooth patch recovers sub-cell position
@@ -64,7 +47,7 @@ export class StripeDecoder {
     const smooth = [0, 1].map(a => patchMean(pos[a], valid, w, h, r, effCell[a] * (r + 1.5)));
     const light = new Float32Array(n);
     for (let i = 0; i < n; i++) light[i] = this.sum[i] / this.nSum;
-    return { w, h, projW, projH, px: smooth[0], py: smooth[1], valid, amp, light, coverage: cov, effCell, peak: p98 };
+    return { w, h, projW, projH, px: smooth[0], py: smooth[1], valid, amp, least, light, coverage: cov, effCell, peak: p98 };
   }
 }
 
@@ -98,8 +81,7 @@ function despeckle(pos, valid, w, h, far) {
 function patchMean(src, valid, w, h, r, tol) {
   const out = new Float32Array(src.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; if (!valid[i]) continue;
-    const c = src[i]; let s = 0, n = 0;
+    const i = y * w + x, c = src[i]; if (!valid[i]) { out[i] = c; continue; } let s = 0, n = 0;
     // symmetric pairs only, so a slope is not biased near an edge
     for (let dy = 0; dy <= r; dy++) for (let dx = dy ? -r : 1; dx <= r; dx++) {
       const x1 = x + dx, y1 = y + dy, x2 = x - dx, y2 = y - dy;
@@ -252,10 +234,10 @@ function calm(H, w, h) { const o = H.slice(); for (let y = 1; y < h - 1; y++) fo
 export function buildSurface(dec, photo, mw = 480, { rel = relief(dec), fine = false, tint = null } = {}) {
   const { w, h, valid, light } = dec, mh = Math.round(mw * h / w), n = mw * mh, gk = fine ? mw / 480 : 1;
   const inv = fine ? {} : invertMap(dec), shade = tint && new Float32Array(n * 3);
-  const hgt = new Float32Array(n), wt = new Float32Array(n), lum = new Float32Array(n), cnt = new Float32Array(n), rim = new Uint8Array(n), X0 = dec.projW * .025, Y0 = dec.projH * .025, rgb = new Float32Array(n * 3);
+  const hgt = new Float32Array(n), wt = new Float32Array(n), lum = new Float32Array(n), cnt = new Float32Array(n), rim = new Uint8Array(n), X0 = dec.projW * .025, Y0 = dec.projH * .025, rgb = new Float32Array(n * 3), end = new Float32Array(n).fill(1);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, j = Math.min(mh - 1, (y * mh / h) | 0) * mw + Math.min(mw - 1, (x * mw / w) | 0);
-    cnt[j]++; lum[j] += light[i]; if (valid[i]) { if (dec.px[i] < X0 || dec.py[i] < Y0 || dec.px[i] > dec.projW - X0 || dec.py[i] > dec.projH - Y0) rim[j] = 1; hgt[j] += rel.height[i]; wt[j]++; }
+    cnt[j]++; lum[j] += light[i]; if (valid[i]) { end[j] = Math.min(end[j], dec.px[i] / dec.projW, 1 - dec.px[i] / dec.projW, dec.py[i] / dec.projH, 1 - dec.py[i] / dec.projH); if (dec.px[i] < X0 || dec.py[i] < Y0 || dec.px[i] > dec.projW - X0 || dec.py[i] > dec.projH - Y0) rim[j] = 1; hgt[j] += rel.height[i]; wt[j]++; }
     for (let c = 0; c < 3; c++) rgb[j * 3 + c] += photo ? photo[i * 4 + c] : light[i]; if (shade && valid[i]) for (let c = 0; c < 3; c++) shade[j * 3 + c] += tint[i * 4 + c];
   }
   const a = new Float32Array(n);
@@ -270,6 +252,9 @@ export function buildSurface(dec, photo, mw = 480, { rel = relief(dec), fine = f
     const j = y * mw + x; if (!reach[j]) continue;
     edge[j] = (Math.hypot(L[j + 1] - L[j - 1], L[j + mw] - L[j - mw]) / (L[j] + 12) + 1.2 * Math.hypot(H[j + 1] - H[j - 1], H[j + mw] - H[j - mw])) * gk;
   }
+  // where the beam ends the light stops, but nothing on the wall does: no contour there, and none taking shape just inside it
+  let soft = end; for (let k = 0; k < 3; k++) { const o = soft.slice(); for (let y = 1; y < mh - 1; y++) for (let x = 1; x < mw - 1; x++) { const j = y * mw + x; o[j] = Math.min(soft[j], soft[j - 1], soft[j + 1], soft[j - mw], soft[j + mw]); } soft = o; }
+  for (let j = 0; j < n; j++) { const t = Math.max(0, Math.min(1, (soft[j] - .005) / .012)); edge[j] *= t * t * (3 - 2 * t); }
   const e95 = percentile(edge, .96), l95 = percentile(lum, .97) || 1;
   const surf = new Float32Array(n * 4), pic = new Uint8Array(n * 4), mask = new Uint8Array(n);
   for (let j = 0; j < n; j++) {

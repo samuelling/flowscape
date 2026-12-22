@@ -146,7 +146,7 @@ async function doScan(deep) {
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
-    S.msg = e.message === 'cancelled' ? (away ? 'The scan stopped because this tab went behind another. Keep it in front, then scan again.' : '') : e.message === 'moved' ? 'Something moved during the scan. Steady the camera and the projector, then scan again.' : e.message === 'dark' ? 'The camera could not see the stripes. Darken the room, check that the camera sees the lit area, or bring the projector closer.' : 'The scan stopped: ' + e.message;
+    S.msg = e.message === 'cancelled' ? (away ? 'The scan stopped because this tab went behind another. Keep it in front, then scan again.' : '') : e.message === 'moved' ? 'Something moved during the scan. Steady the camera and the projector, then scan again.' : e.message === 'dark' ? 'The camera could not see the stripes. Darken the room, check that the camera sees the lit area, or bring the projector closer.' : e.message === 'late' ? 'The camera’s picture kept arriving late. If it comes over Wi-Fi, connect it with a cable, then scan again.' : 'The scan stopped: ' + e.message;
     render();
   }
   function done() { document.removeEventListener('visibilitychange', hid); d.hidden = true; body.classList.remove('scanning'); }
@@ -240,7 +240,7 @@ const VIEW = {
     `<p class="small" style="margin-top:12px">An iPhone near this Mac can appear in the list as a camera, and is easier to place than a laptop.</p>`,
     `<div class="row"><button class="go" data-a="scan" ${stream ? '' : 'disabled'}>Next: scan</button>${stream ? '' : '<button class="alt" data-a="cam">Try the camera again</button>'}</div>${how()}`),
   scan: () => h(S.pretend ? 'Read the stone' : 'Read the shape', `<p>${S.pretend ? 'This is how a real scan goes: a pretend projector throws stripes, and a pretend camera works out where each pixel landed.' : 'The projector shows stripes while the camera works out where every pixel lands. This screen goes black and a chime tells you it is done.'}</p>`,
-    `<p class="small">A deep scan adds waves of light that place every point to a fraction of a pixel, then red, green and blue to learn the wall’s own colors. ${S.pretend ? 'It takes a little longer.' : 'It takes about half a minute, twice as long as a quick one.'} Both flash: look away, or skip this, if flashing patterns bother you.</p>`,
+    `<p class="small">A deep scan adds waves of light that place every point to a fraction of a pixel, then red, green and blue to learn the wall’s own colors. ${S.pretend ? 'It takes a little longer.' : 'It takes about 40 seconds, twice as long as a quick one.'} Both flash: look away, or skip this, if flashing patterns bother you.</p>`,
     `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Deep scan</button><button class="alt" data-a="quick" ${E ? '' : 'disabled'}>Quick scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>${S.pretend ? '' : how()}`,
     !E ? '<p class="small" style="margin-top:12px">Open the light window first.</p>' : ''),
   shape: () => { const s = S.surface, deep = s.reliefPx > (s.deep ? 1.5 : 2.2 * s.cell); return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}${s.deep ? ', every point to a fraction of a pixel' : ''}</div>`,
@@ -407,7 +407,7 @@ function workshop() {
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}
   <h3>Next scan</h3>${slider('cell', 'Finest stripe', 2, 16, 2, 'scan')}${slider('frames', 'Frames each', 1, 8, 1, 'scan')}${slider('settle', 'Lag, ms', 0, 700, 10, 'scan')}${slider('threshold', 'Reject below', .02, .5, .01, 'scan')}
   <p class="small">Lag 0 measures it for you. A wider stripe helps a blurry camera; more frames help a dark room.</p>
-  ${s ? `<h3>Last scan</h3><p class="small">${s.projW} × ${s.projH} projector pixels, stripes read down to ${s.cell} px, ${s.deep ? `waves to about ${s.exact.toFixed(2)} px, held still to ${(s.drift || 0).toFixed(1)} px, ` : ''}${s.lag ? s.lag + ' ms wait, ' : ''}stripe contrast ${Math.round(s.peak)} of 255, parallax ${Math.round(s.reliefPx)} px.</p>` : ''}
+  ${s ? `<h3>Last scan</h3><p class="small">${s.projW} × ${s.projH} projector pixels, waves to about ${(s.exact ?? s.cell).toFixed(2)} px, ${s.deep ? `held still to ${(s.drift || 0).toFixed(1)} px, ` : ''}${s.lag ? s.lag + ' ms wait, ' : ''}${s.care?.again ? s.care.again + ' pictures taken again, ' : ''}${s.mended > .0005 ? (s.mended * 100).toFixed(1) + '% put right, ' : ''}stripe contrast ${Math.round(s.peak)} of 255, parallax ${Math.round(s.reliefPx)} px.</p>` : ''}
   <div class="row"><button class="alt" id="reset">Reset the look</button></div>`;
   $('#reset').onclick = () => { const { layers, ...r } = DEFAULTS; set(r); render(); workshop(); };
 }

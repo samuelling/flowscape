@@ -8,22 +8,59 @@ export class WaveDecoder {
   add(axis, k, img) { const X = this.ax[axis], { C, S, M, Q } = X, a = 2 * Math.PI * k / this.steps, c = Math.cos(a), s = Math.sin(a); if (!k) X.D = Float32Array.from(img); else if (k === this.steps / 2) for (let i = 0; i < img.length; i++) X.D[i] -= img[i]; for (let i = 0; i < img.length; i++) { const v = img[i]; C[i] += v * c; S[i] += v * s; M[i] += v; Q[i] += v * v; } }
   // How far the wall has slid since, in projector pixels: the first wave and its opposite are shown once more at the end and held against the ones from the start. A change in brightness cancels.
   drift(axis, a, b, valid, period) { const { C, S, D } = this.ax[axis], L = []; let p = 0, q = 0; for (let i = 0; i < a.length; i += 7) if (valid[i]) { p += Math.abs(D[i]); q += Math.abs(a[i] - b[i]); } const g = p / (q || 1); for (let i = 0; i < a.length; i += 7) { const A = 4 / this.steps * Math.hypot(C[i], S[i]); if (valid[i] && A > 4) L.push(Math.abs((a[i] - b[i]) * g - D[i]) / A); } return L.length < 50 ? 0 : percentile(L, .5) * 1.414 * period / (2 * Math.PI); }
-  // px, py: where the stripes put each pixel. period: of the wave on each axis, in projector pixels
-  finish(dec, period) {
-    const { w, h } = this, n = w * h, N = this.steps, err = new Float32Array(n), pos = [new Float32Array(n), new Float32Array(n)], rough = [dec.px, dec.py], valid = dec.valid.slice(), off = [[], []];
+  // px, py: where the stripes put each pixel. period: of the fine wave on each axis, in projector pixels. mids: wider waves on each axis, the narrower first.
+  // The fine wave says exactly where on a wave a point sits, but not which wave. A wider one, shown in the same breath, says that, and a wider one still says which of those. The stripes only have to be right to the nearest widest wave,
+  // so a picture that shifted a little since, a lens still finding its focus or a corner too soft for fine stripes no longer throws patches of the wall out of place.
+  finish(dec, period, mids = [[], []], threshold = .12) {
+    const { w, h } = this, n = w * h, N = this.steps, err = new Float32Array(n), pos = [new Float32Array(n), new Float32Array(n)], rough = [dec.px, dec.py], valid = dec.valid.slice(), off = [[], []], fine = new Uint8Array(n), doubt = new Uint8Array(n), odd = new Uint8Array(n), near = (r, q, P) => q + P * Math.round((r - q) / P), turn = (S, C) => (Math.atan2(S, C) / (2 * Math.PI) + 1) % 1;
+    const W = mids[1][0] || (period[1] >= 48 ? this.ax[1] : null), by = mids[1][0] ? 2 : 4 / N; let full = null; if (W) { full = new Float32Array(n); for (let i = 0; i < n; i++) full[i] = by * Math.hypot(W.C[i], W.S[i]); const t = Math.max(4, threshold * percentile(full, .98)); for (let i = 0; i < n; i++) valid[i] = full[i] > t ? 1 : 0; }
     for (let i = 0; i < n; i++) {
-      if (!valid[i]) continue; let worst = 0;
+      if (!valid[i]) continue; let worst = 0, sharp = 1; if (full && dec.least && dec.least[i] < .35 * full[i]) odd[i] = 1;   // some stripe never lit this spot, though the waves do: it has moved
       for (let a = 0; a < 2; a++) {
-        const { C, S, M, Q } = this.ax[a], P = period[a], A = 2 / N * Math.hypot(C[i], S[i]), v = Math.max(.3, (Q[i] - M[i] * M[i] / N - N / 2 * A * A) / (N - 3)), e = P / (2 * Math.PI) * Math.sqrt(2 / N * v) / Math.max(A, 1e-3);
-        if (A < 1.2 || e > P / 9) { pos[a][i] = rough[a][i]; worst = Math.max(worst, dec.effCell[a] / 3); continue; }
-        const x = (Math.atan2(S[i], C[i]) / (2 * Math.PI) + 1) % 1 * P; pos[a][i] = x + P * Math.round((rough[a][i] - x) / P); worst = Math.max(worst, e); if (i % 7 === 0) off[a].push(Math.abs(pos[a][i] - rough[a][i]) / dec.effCell[a]);
+        const { C, S, M, Q } = this.ax[a], P = period[a], [m, z] = mids[a], r = rough[a][i], A = 2 / N * Math.hypot(C[i], S[i]), v = Math.max(.3, (Q[i] - M[i] * M[i] / N - N / 2 * A * A) / (N - 3)), e = P / (2 * Math.PI) * Math.sqrt(2 / N * v) / Math.max(A, 1e-3); let at = r, u = dec.effCell[a] / 3, wide = 0;
+        if (m) { const s = m.P / (2 * Math.PI) * m.noise / Math.max(1e-3, Math.hypot(m.C[i], m.S[i])); if (s < P / 6) { const q = turn(m.S[i], m.C[i]) * m.P; let x = near(r, q, m.P); const off = Math.abs(r - x) > dec.effCell[a] + 3 * s + 1; if (z && z.P / (2 * Math.PI) * z.noise / Math.max(1e-3, Math.hypot(z.C[i], z.S[i])) < m.P / 6) { const y = near(near(r, turn(z.S[i], z.C[i]) * z.P, z.P), q, m.P); if (y !== x) { odd[i] = 1; if (off) x = y; } } if (off) odd[i] = 1; at = x; u = s; wide = 1; } }
+        // too soft for the fine wave: past the lens's limit it can even come back upside down, half a wave out
+        if (A < 1.2 || e > P / 9 || (wide && A < .2 * full[i])) { pos[a][i] = at; worst = Math.max(worst, u); sharp = 0; continue; }
+        const z0 = turn(S[i], C[i]) * P; let x = near(at, z0, P); if (wide && Math.abs(x - at) > .19 * P) { const y = near(r, z0, P); if (y !== x && Math.abs(y - r) < .16 * P) x = y; else if (Math.abs(x - at) > .3 * P) { if (u < .06 * P) { pos[a][i] = at; worst = Math.max(worst, u); sharp = 0; continue; } doubt[i] = 1; } } if (!m && Math.abs(x - r) > dec.effCell[a] + 3 * e + 1) odd[i] = 1; pos[a][i] = x; worst = Math.max(worst, e); if (i % 7 === 0) off[a].push(Math.abs(x - r) / dec.effCell[a]);
       }
-      err[i] = worst;
+      err[i] = worst; fine[i] = sharp;
     }
-    const sp = 1 / Math.max(.05, spacing(pos, valid, w, h)); clean(pos, valid, w, h, 1 / sp); steady(pos, err, valid, w, h, 1 / sp);
-    const E = []; for (let i = 0; i < n; i += 5) if (valid[i]) E.push(err[i]); E.sort((a, b) => a - b); const fine = E.length ? E[E.length >> 1] : 1; let c = 0; for (let i = 0; i < n; i++) c += valid[i];
-    return { ...dec, px: pos[0], py: pos[1], valid, err, coverage: c / n, step: 1 / sp, exact: fine, slip: Math.max(...off.map(o => percentile(o, .5))), effCell: [Math.max(.6, 4 * fine), Math.max(.6, 4 * fine)], deep: true };
+    const sp = 1 / Math.max(.05, spacing(pos, valid, w, h)), light = new Float32Array(n), [p, q] = this.ax; for (let i = 0; i < n; i++) light[i] = (p.M[i] + q.M[i]) / (2 * N);
+    const fixed = mend(pos, fine, doubt, odd, period, W && mids[1][0] ? 4 : 1, valid, light, w, h, 1 / sp); clean(pos, valid, w, h, 1 / sp); steady(pos, err, valid, w, h, 1 / sp);
+    const E = []; for (let i = 0; i < n; i += 5) if (valid[i]) E.push(err[i]); E.sort((a, b) => a - b); const exact = E.length ? E[E.length >> 1] : 1; let c = 0; for (let i = 0; i < n; i++) c += valid[i];
+    return { ...dec, px: pos[0], py: pos[1], valid, err, light, main: fixed.main, mended: fixed.share, coverage: c / n, step: 1 / sp, exact, slip: Math.max(...off.map(o => percentile(o, .5))), effCell: [Math.max(.6, 4 * exact), Math.max(.6, 4 * exact)], deep: true };
   }
+}
+// Four slides of a wider wave, a quarter of its length apart. noise: how much either half of the answer jitters from one pixel to the next
+export function wideWave(v, P, valid, w) { const n = v[0].length, C = new Float32Array(n), S = new Float32Array(n), J = []; for (let i = 0; i < n; i++) { C[i] = (v[0][i] - v[2][i]) / 2; S[i] = (v[1][i] - v[3][i]) / 2; } for (let i = 1; i < n - 1; i += 11) if (valid[i] && valid[i - 1] && valid[i + 1]) J.push(Math.abs(C[i] - (C[i - 1] + C[i + 1]) / 2), Math.abs(S[i] - (S[i - 1] + S[i + 1]) / 2)); return { P, C, S, noise: Math.max(.12, J.length ? percentile(J, .5) / .826 : 1) }; }
+
+// Two neighbours are one surface when the step between them is ordinary, or no more than the slope already there. [to the right, downward]
+function joins(px, py, valid, w, h, step) {
+  const far = 3.6 * step + 1, gap = (i, j) => Math.max(Math.abs(px[i] - px[j]), Math.abs(py[i] - py[j]));
+  return [1, w].map(d => { const L = new Uint8Array(w * h); for (let y = 0; y < h - (d > 1 ? 1 : 0); y++) for (let x = 0; x < w - (d > 1 ? 0 : 1); x++) { const i = y * w + x, j = i + d; if (!valid[i] || !valid[j]) continue; const g = gap(i, j); if (g < far) { L[i] = 1; continue; } if (g > 12 * step + 2) continue; const a = d > 1 ? (y ? i - d : -1) : (x ? i - d : -1), b = d > 1 ? (y < h - 2 ? j + d : -1) : (x < w - 2 ? j + d : -1), m = Math.max(a >= 0 && valid[a] ? gap(a, i) : 0, b >= 0 && valid[b] ? gap(j, b) : 0); if (g < 1.9 * m) L[i] = 1; } return L; });
+}
+// Everything that hangs together gets one number. size: how many pixels each has
+function patches([R, V], valid, w, h) {
+  const n = w * h, id = new Int32Array(n), size = new Int32Array(n), root = i => { while (id[i] !== i) { id[i] = id[id[i]]; i = id[i]; } return i; }, tie = (i, j) => { const a = root(i), b = root(j); if (a !== b) id[a > b ? a : b] = a > b ? b : a; };
+  for (let i = 0; i < n; i++) id[i] = i; for (let i = 0; i < n; i++) { if (R[i]) tie(i, i + 1); if (V[i]) tie(i, i + w); } for (let i = 0; i < n; i++) if (valid[i]) size[id[i] = root(i)]++; return { id, size };
+}
+// Torn bits put back. One is a patch that sits a whole number of waves away from the wall around it, or nowhere sensible, with nothing to see along its edge; a real thing at another depth shows an edge. What can't be told is left to grow back in from the wall around it.
+// odd: where the stripes can't be trusted. few: how many fine waves the widest trusted one spans.
+function mend(pos, fine, doubt, odd, period, few, valid, light, w, h, sp) {
+  const n = w * h, [X, Y] = pos, [Px, Py] = period, lit = valid.slice(); let all = 0, moved = 0; for (let i = 0; i < n; i++) { all += valid[i]; if (doubt[i]) valid[i] = 0; } let id, size; if (!all) return { share: 0, main: null };
+  const tol = 1.6 * sp + .8, seen = (i, d) => { const a = i - d, b = i + 2 * d, p = light[a >= 0 ? a : i], q = light[b < n ? b : i + d]; return Math.abs(p - q) / (p + q + 6); };
+  for (let round = 0; round < 3; round++) {
+    ({ id, size } = patches(joins(X, Y, valid, w, h, sp), valid, w, h)); const by = new Map(), cap = .2 * all, queer = new Int32Array(n); for (let i = 0; i < n; i++) if (valid[i] && odd[i]) queer[id[i]]++;
+    for (const d of [1, w]) for (let i = 0; i < n - d; i++) { const j = i + d; if (!valid[i] || !valid[j] || id[i] === id[j] || (d === 1 && j % w === 0)) continue; const s = size[id[i]] < size[id[j]] || (size[id[i]] === size[id[j]] && id[i] < id[j]), b = s ? i : j, a = s ? j : i; if (size[id[b]] > cap) continue; let P = by.get(id[b]); if (!P) by.set(id[b], P = { n: 0, to: new Map() }); P.n++; let T = P.to.get(id[a]); if (!T) P.to.set(id[a], T = { n: 0, edge: 0, k: new Map(), far: new Map() }); T.n++; T.edge += seen(i, d); const dx = X[b] - X[a], dy = Y[b] - Y[a], kx = Math.round(dx / Px), ky = Math.round(dy / Py); if (Math.abs(dx - kx * Px) < tol && Math.abs(dy - ky * Py) < tol) { const q = kx * 4096 + ky; T.k.set(q, (T.k.get(q) || 0) + 1); } if (queer[id[b]] > .4 * size[id[b]]) { const q = Math.round(dx / Px / few) * 4096 + Math.round(dy / Py / few); T.far.set(q, (T.far.get(q) || 0) + 1); } }
+    const shift = new Map(); for (const [b, P] of by) { let A = null; for (const [a, T] of P.to) if (!A || T.n > A.n) { A = T; A.a = a; } if (A.n < .5 * P.n) continue; const plain = A.edge / A.n, vote = M => { let q = 0, v = 0; for (const [k, c] of M) if (c > v) { v = c; q = k; } const ky = ((q + 2048) % 4096 + 4096) % 4096 - 2048; return [(q - ky) / 4096, ky, v / A.n]; }, [kx, ky, v] = vote(A.k), [lx, ly, u] = vote(A.far);
+      if ((kx || ky) && v >= .7 && (plain < .06 || (!(kx % (2 * few)) && !(ky % (2 * few)) && Math.max(Math.abs(kx) * Px, Math.abs(ky) * Py) >= 256))) shift.set(b, [kx * Px, ky * Py]); else if ((lx || ly) && u >= .5) shift.set(b, [lx * few * Px, ly * few * Py]); else if (plain < .03 && size[b] < .004 * all) shift.set(b, null); }
+    if (!shift.size) break; for (let i = 0; i < n; i++) if (valid[i]) { const s = shift.get(id[i]); if (s === undefined) continue; if (s) { X[i] -= s[0]; Y[i] -= s[1]; moved++; } else valid[i] = 0; }
+  }
+  // the smallest say too little to be trusted on their own
+  const least = Math.max(10, Math.min(120, (10 / sp) ** 2)); for (let i = 0; i < n; i++) if (valid[i] && size[id[i]] < least) valid[i] = 0;
+  const Q = []; for (let i = 0; i < n; i++) if (valid[i]) { const x = i % w; if ((x && lit[i - 1] && !valid[i - 1]) || (x < w - 1 && lit[i + 1] && !valid[i + 1]) || (i >= w && lit[i - w] && !valid[i - w]) || (i < n - w && lit[i + w] && !valid[i + w])) Q.push(i); }
+  for (let k = 0; k < Q.length; k++) { const j = Q[k], x = j % w; for (const i of [x ? j - 1 : -1, x < w - 1 ? j + 1 : -1, j - w, j + w]) { if (i < 0 || i >= n || valid[i] || !lit[i] || !fine[i]) continue; const a = X[i] + Px * Math.round((X[j] - X[i]) / Px), b = Y[i] + Py * Math.round((Y[j] - Y[i]) / Py); if (Math.abs(a - X[j]) > tol || Math.abs(b - Y[j]) > tol) continue; if (a !== X[i] || b !== Y[i]) moved++; X[i] = a; Y[i] = b; valid[i] = 1; id[i] = id[j]; Q.push(i); } }
+  const main = new Uint8Array(n); for (let i = 0; i < n; i++) if (valid[i] && size[id[i]] > .01 * all) main[i] = 1; return { share: moved / all, main };
 }
 // projector pixels between neighbouring camera pixels, on the whole
 function spacing(pos, valid, w, h) { const S = []; for (let i = 7; i < w * h - w; i += 37) if (valid[i] && valid[i + 1] && valid[i + w] && i % w < w - 1) S.push((Math.hypot(pos[0][i + 1] - pos[0][i], pos[1][i + 1] - pos[1][i]) + Math.hypot(pos[0][i + w] - pos[0][i], pos[1][i + w] - pos[1][i])) / 2); S.sort((a, b) => a - b); return S.length ? S[S.length >> 1] : 1; }
@@ -42,17 +79,28 @@ function steady(pos, err, valid, w, h, sp) {
 
 // Projector pixel -> camera position. Each little square of four camera pixels is laid on the projector's grid whole, so the map breaks cleanly at an edge instead of smearing across it.
 export function invertSharp(dec, gw) {
-  const { w, h, px, py, valid, projW, projH, step } = dec, gh = Math.round(gw * projH / projW), kx = gw / projW, ky = gh / projH, uv = new Float32Array(gw * gh * 2), near = new Float32Array(gw * gh).fill(1e9), on = new Float32Array(gw * gh), far = 3.6 * step + 1, tri = (a, b, c) => {
+  const { w, h, px, py, valid, projW, projH, step } = dec, gh = Math.round(gw * projH / projW), kx = gw / projW, ky = gh / projH, uv = new Float32Array(gw * gh * 2), on = new Float32Array(gw * gh), tri = (a, b, c) => {
     const ax = px[a] * kx - .5, ay = py[a] * ky - .5, bx = px[b] * kx - .5, by = py[b] * ky - .5, cx = px[c] * kx - .5, cy = py[c] * ky - .5, D = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy); if (Math.abs(D) < 1e-7) return; const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 1e-4)), x1 = Math.min(gw - 1, Math.floor(Math.max(ax, bx, cx) + 1e-4)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 1e-4)), y1 = Math.min(gh - 1, Math.floor(Math.max(ay, by, cy) + 1e-4));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const p = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / D, q = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / D, r = 1 - p - q; if (p < -.002 || q < -.002 || r < -.002) continue; const j = y * gw + x; if (on[j] >= 1) continue; on[j] = 1; uv[j * 2] = (p * (a % w) + q * (b % w) + r * (c % w) + .5) / w; uv[j * 2 + 1] = (p * (a / w | 0) + q * (b / w | 0) + r * (c / w | 0) + .5) / h; }
   };
-  // two neighbours are one surface when the step between them is ordinary, or no more than the slope already there
-  const step_ = (i, j) => Math.max(Math.abs(px[i] - px[j]), Math.abs(py[i] - py[j])), link = d => { const L = new Uint8Array(w * h); for (let y = 0; y < h - (d > 1 ? 1 : 0); y++) for (let x = 0; x < w - (d > 1 ? 0 : 1); x++) { const i = y * w + x, j = i + d; if (!valid[i] || !valid[j]) continue; const g = step_(i, j); if (g < far) { L[i] = 1; continue; } if (g > 12 * step + 2) continue; const a = d > 1 ? (y ? i - d : -1) : (x ? i - d : -1), b = d > 1 ? (y < h - 2 ? j + d : -1) : (x < w - 2 ? j + d : -1), m = Math.max(a >= 0 && valid[a] ? step_(a, i) : 0, b >= 0 && valid[b] ? step_(j, b) : 0); if (g < 1.9 * m) L[i] = 1; } return L; }, R = link(1), V = link(w);
-  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) { const a = y * w + x, b = a + 1, c = a + w, d = c + 1, ab = R[a], cd = R[c], ac = V[a], bd = V[b]; if (ab + cd + ac + bd < 2) continue; if (ab && ac) { tri(a, b, c); if (bd && cd) tri(b, d, c); } else if (bd && cd) tri(b, d, c); else { if (ab && bd) tri(a, b, d); if (ac && cd) tri(a, d, c); } if (ab && ac && !(bd && cd)) { if (bd) tri(a, b, d); if (cd) tri(a, d, c); } if (bd && cd && !(ab && ac)) { if (ab) tri(a, b, d); if (ac) tri(a, d, c); } }
+  // the large stretches go down first, so a stray patch never lies on top of them
+  const [R, V] = joins(px, py, valid, w, h, step), M = dec.main; for (const turn of M ? [1, 0] : [0]) for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) { const a = y * w + x, b = a + 1, c = a + w, d = c + 1, ab = R[a], cd = R[c], ac = V[a], bd = V[b]; if (ab + cd + ac + bd < 2 || (M && (M[a] | M[d] | M[b] | M[c]) !== turn)) continue; if (ab && ac) { tri(a, b, c); if (bd && cd) tri(b, d, c); } else if (bd && cd) tri(b, d, c); else { if (ab && bd) tri(a, b, d); if (ac && cd) tri(a, d, c); } if (ab && ac && !(bd && cd)) { if (bd) tri(a, b, d); if (cd) tri(a, d, c); } if (bd && cd && !(ab && ac)) { if (ab) tri(a, b, d); if (ac) tri(a, d, c); } }
+  bridge(uv, on, gw, gh, w, h);
   // slits a few cells wide take the nearest side whole; anything wider was never seen, and stays dark
   let f = on.slice(); for (let k = 0; k < 3; k++) { const g = f.slice(); for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) { const j = y * gw + x; if (f[j]) continue; for (const q of [x ? j - 1 : -1, x < gw - 1 ? j + 1 : -1, y ? j - gw : -1, y < gh - 1 ? j + gw : -1]) if (q >= 0 && f[q]) { g[j] = 1; uv[j * 2] = uv[q * 2]; uv[j * 2 + 1] = uv[q * 2 + 1]; break; } } f = g; }
   const solid = f.slice(); for (let k = 0; k < 2; k++) { const g = solid.slice(); for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) { const j = y * gw + x; if (g[j] && !on[j] && !(g[j - 1] && g[j + 1] && g[j - gw] && g[j + gw])) solid[j] = 0; } } pushPull(uv, f, gw, gh, 2);
   const warp = new Float32Array(gw * gh * 4); for (let j = 0; j < on.length; j++) { warp[j * 4] = uv[j * 2]; warp[j * 4 + 1] = uv[j * 2 + 1]; warp[j * 4 + 2] = solid[j]; warp[j * 4 + 3] = 1; } return { warp, gw, gh };
+}
+
+// A gap inside one smooth stretch of wall, where a pixel was too dark or too muddled to read, is bridged by carrying the wall across it. Where the two sides of a gap lie at different depths it is a shadow, and stays dark.
+function bridge(uv, on, gw, gh, w, h) {
+  const n = gw * gh, seen = new Uint8Array(n), mark = new Int32Array(n).fill(-1), most = .012 * n;
+  for (let s = 0; s < n; s++) {
+    if (on[s] || seen[s]) continue; const Q = [s], ring = []; seen[s] = 1; let rim = 0; for (let k = 0; k < Q.length; k++) { const j = Q[k], x = j % gw, y = (j / gw) | 0; if (!x || !y || x === gw - 1 || y === gh - 1) rim = 1; for (const q of [x ? j - 1 : -1, x < gw - 1 ? j + 1 : -1, y ? j - gw : -1, y < gh - 1 ? j + gw : -1]) { if (q < 0) continue; if (!on[q]) { if (!seen[q]) { seen[q] = 1; Q.push(q); } } else if (mark[q] !== s) { mark[q] = s; ring.push(q); const f = 2 * q - j; if (f >= 0 && f < n && on[f] && mark[f] !== s && Math.abs(f % gw - q % gw) < 2) { mark[f] = s; ring.push(f); } } } }
+    if (Q.length > (rim ? 300 : most) || ring.length < 8) continue; const cx = ring.reduce((a, q) => a + q % gw, 0) / ring.length, cy = ring.reduce((a, q) => a + (q / gw | 0), 0) / ring.length, m = ring.length > 40 && !rim ? 6 : 3, row = q => { const x = (q % gw - cx) / 40, y = ((q / gw | 0) - cy) / 40; return m > 3 ? [1, x, y, x * x, x * y, y * y] : [1, x, y]; };
+    const fit = c => { const A = Array.from({ length: m }, () => new Float64Array(m + 1)); for (const q of ring) { const r = row(q), v = uv[q * 2 + c]; for (let i = 0; i < m; i++) { for (let j = 0; j < m; j++) A[i][j] += r[i] * r[j]; A[i][m] += r[i] * v; } } for (let i = 0; i < m; i++) { A[i][i] += 1e-7 * ring.length; for (let k = 0; k < m; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j <= m; j++) A[k][j] -= f * A[i][j]; } } return A.map((r, i) => r[m] / r[i]); }, U = fit(0), V = fit(1), at = (F, r) => r.reduce((a, v, i) => a + v * F[i], 0);
+    const miss = ring.map(q => { const r = row(q); return Math.hypot((at(U, r) - uv[q * 2]) * w, (at(V, r) - uv[q * 2 + 1]) * h); }).sort((a, b) => a - b), ok = Math.max(1, w / 1100); if (miss[ring.length >> 1] > ok || miss[Math.floor(ring.length * .93)] > 3 * ok) continue; for (const q of Q) { const r = row(q); uv[q * 2] = at(U, r); uv[q * 2 + 1] = at(V, r); on[q] = 1; }
+  }
 }
 
 // Height in front of the main plane. What a homography leaves over always points at one place, the camera's own image in the projector's eye; measured against the distance to it, the leftover is height, the same all over the wall.
