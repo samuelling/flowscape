@@ -34,6 +34,8 @@ Draw one line; she dances it. Whatever the line crosses, she cuts, and where the
 
 A level is only offered after the writer has solved it and then drawn its own answer with the player's pen, once cleanly and twice with an unsteady hand. If a turn goes wrong later, the same check runs again: when nothing works any more, one white lily opens where it was needed.
 
+With a projector running, the mouse plays on the wall itself: slide it off the laptop's screen and onto the projector's, click to begin, then press her and draw. A right click takes the line back, or rewinds the last one danced. H shows a way and P pauses. `projector.html` passes on where the mouse is, `Engine.where` looks up which point of the scan lies under it, and `Play.onWall` draws there. The scan only fits the full screen, so if Escape takes the light window out of it, the game waits until a click has filled the wall again.
+
 The dancer and the saints are sculpted from formulas and rigged in Blender (`game/make`). She is drawn as thin porcelain that comes apart into vapor (`game/wisp.js`): she begins each movement white, red soaks in from her hem and fingertips with every cut, and it drains into the lilies at the end.
 
 ## Controller

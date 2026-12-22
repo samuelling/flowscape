@@ -5,8 +5,10 @@
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 canvas{display:block;width:100vw;height:100vh}
 body.full,body.quiet{cursor:none}
+/* while the game is on the wall, so is the hand that plays it */
+body.play{cursor:var(--hand,crosshair);touch-action:none} body.play.idle{cursor:none}
 #hint{position:fixed;inset:0;display:grid;place-items:center;text-align:center;color:#e9eefc;font:600 clamp(20px,3.4vw,46px)/1.25 Figtree,system-ui,sans-serif;pointer-events:none;padding:10vw;text-shadow:0 2px 18px #000}
-.full #hint,.quiet #hint{display:none}
+.full #hint,.quiet #hint,.play:not(.lost) #hint{display:none}
 </style></head>
 <body><canvas id="c"></canvas><div id="hint">Drag this window onto the projector, then click it to fill the screen</div>
 <script type="module">
@@ -16,10 +18,27 @@ const size = () => { const k = Math.min(devicePixelRatio, 1920 / innerWidth); c.
 size();
 const engine = new Engine(c); engine.pattern({ kind: 'aim' }); engine.start();
 const full = () => !!document.fullscreenElement || (Math.abs(innerWidth - screen.width) < 3 && Math.abs(innerHeight - screen.height) < 3);
-const tell = () => { document.body.classList.toggle('full', full()); host?.gfLight?.({ w: c.width, h: c.height, full: full() }); };
+const tell = () => { const f = full(); document.body.classList.toggle('full', f); host?.gfLight?.({ w: c.width, h: c.height, full: f }); keep(f); };
+
+// ---- the mouse on the wall, while the game is up there (body.play). This window only passes on where it points; the app knows what lies there
+const B = document.body.classList, hint = document.getElementById('hint'), ask = hint.textContent, playing = () => B.contains('play');
+let filled = false, held = null, idle = 0, left = -1e9;
+{ // a ring with a point of light in it, painted here because not every browser takes a drawing as a cursor
+  const k = document.createElement('canvas'), n = 60, x = k.getContext('2d'), ring = (r, w, ink) => { x.beginPath(); x.arc(n / 2, n / 2, r, 0, 7); x.lineWidth = w; x.strokeStyle = ink; x.stroke(); }; k.width = k.height = n;
+  ring(19, 8, 'rgba(0,0,0,.5)'); ring(19, 3.2, '#fff'); x.beginPath(); x.arc(n / 2, n / 2, 3.6, 0, 7); x.fillStyle = '#fff'; x.fill(); document.body.style.setProperty('--hand', `url(${k.toDataURL()}) ${n / 2} ${n / 2}, crosshair`);
+}
+// Escape takes a browser out of full screen, and the scan only fits the full screen. The game waits until a click has filled it again
+function keep(f) { const was = B.contains('lost'); if (f) filled = true; const lost = !f && filled && playing(); if (lost === was) return; B.toggle('lost', lost); hint.textContent = lost ? 'Click to fill the wall again' : ask; left = performance.now(); if (playing()) host?.gfPoint?.(lost ? 'lost' : 'back'); }
+const at = (what, e) => { const b = c.getBoundingClientRect(); host?.gfPoint?.(what, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, { right: e.button === 2, touch: e.pointerType === 'touch' }); };
+const stir = () => { B.remove('idle'); clearTimeout(idle); idle = setTimeout(() => B.add('idle'), 6000); }, live = () => playing() && !B.contains('lost');
+addEventListener('pointerdown', e => { if (!live() || (held !== null && held !== e.pointerId) || (e.button !== 0 && e.button !== 2)) return; e.preventDefault(); if (e.button === 0) { held = e.pointerId; try { c.setPointerCapture(held); } catch { /* fine */ } } at('down', e); });
+addEventListener('pointermove', e => { if (playing()) stir(); if (!live() || (held !== null && held !== e.pointerId)) return; if (held !== null && e.pointerType === 'mouse' && !e.buttons) { held = null; return at('up', e); } const all = held !== null && e.getCoalescedEvents?.() || []; for (const q of all.length ? all : [e]) at('move', q); });
+addEventListener('pointerup', e => { if (held !== e.pointerId) return; held = null; if (playing()) at('up', e); });
+addEventListener('pointercancel', e => { if (held !== e.pointerId) return; held = null; if (playing()) at('cancel', e); });
+addEventListener('contextmenu', e => { if (!playing()) return; e.preventDefault(); if (held !== null) at('cancel', e); });
+addEventListener('click', () => { if (playing() ? !B.contains('lost') : document.fullscreenElement) return; document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || (e.key === 'Escape' && performance.now() - left < 700)) return; if (playing() && (e.key === ' ' || e.key === 'Backspace')) e.preventDefault(); host?.gfKey?.(e.key); });
 addEventListener('resize', () => { size(); tell(); }); document.addEventListener('fullscreenchange', tell);
-addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); });
-addEventListener('keydown', e => host?.gfKey?.(e.key));
 addEventListener('pagehide', () => host?.gfLight?.(null));
 if (host?.gfAttach) { host.gfAttach(engine, window); tell(); } else document.getElementById('hint').textContent = 'Open this window from the FlowScape page';
 </script></body></html>

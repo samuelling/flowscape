@@ -40,6 +40,7 @@ const ARRIVE = [
   [[0, 'maj9'], [2, 'maj', 0], [9, 'm9'], [5, 'maj9']],
 ];
 const GLOW = [[[5, 'maj9'], [0, 'add9', 4], [2, 'm9'], [0, 'maj9']], [[0, 'maj9'], [5, 'add9', 0], [9, 'm9'], [5, 'maj9']], [[9, 'm9'], [5, 'maj9'], [0, 'add9'], [0, 'sus2']]];
+const MODES = [[0, 2, 4, 5, 7, 9, 11], [0, 2, 4, 5, 7, 9, 10], [0, 2, 4, 6, 7, 9, 11], [0, 2, 4, 5, 7, 8, 11], [0, 2, 3, 5, 7, 8, 10], [0, 2, 3, 5, 7, 9, 10]];
 // a tune's rhythm over one long chord, in beats, and which step of the way each note takes
 const CELLS = [[3, 1, 4], [2, 2, 4], [4, 1, 3], [1.5, .5, 2, 4], [3, 1, 2, 2], [5, 1, 2], [2, 1, 1, 4]];
 // ways of threading a ladder of notes
@@ -68,7 +69,8 @@ export class Composer {
   sec(b) { return this.secs.findLast(s => s.at <= b) || this.secs[0]; }
   chordAt(b) { const s = this.sec(b); return s.chords.findLast(c => c.at <= b) || s.chords[0]; }
   spell(s, c) { const [r, kind, bass] = c.c, root = mod(s.key + r); return { root, pcs: KIND[kind].map(x => mod(root + x)), color: KIND[kind].slice(0, 2).map(x => mod(root + x)), bass: mod(s.key + (bass ?? r)), kind }; }
-  scale(s, ch) { const S = new Set([0, 2, 4, 5, 7, 9, 11].map(x => mod((s.name === 'drift' || s.name === 'stir' ? s.key + 3 : s.key) + x))); for (const p of ch.pcs) { if (S.has(p)) continue; for (const q of [mod(p - 1), mod(p + 1)]) if (S.has(q) && !ch.pcs.includes(q)) { S.delete(q); break; } S.add(p); } return S; }
+  // the notes a tune may step on: the plainest scale of the key that holds the whole chord, so a borrowed chord brings its own steps with it
+  scale(s, ch) { const k = s.name === 'drift' || s.name === 'stir' ? s.key + 3 : s.key, fit = MODES.find(M => ch.pcs.every(p => M.includes(mod(p - k)))) || MODES[0]; return new Set([...fit.map(x => mod(k + x)), ...ch.pcs]); }
 
   // ---- voices: of all the ways to lay a chord out, the one that moves least from the last, keeps clear water between low notes and puts the top note where the line wants it
   lay(ch, n, lo, hi, top, prev) {
@@ -136,7 +138,7 @@ export class Composer {
   sing(put, s, c, b, t) {
     const i = Math.round((c.at - s.at) / 8) % 4, n = Math.round((c.at - s.at) / 32), ch = this.spell(s, c), S = this.scale(s, ch), tones = []; for (let m = 67; m <= 88; m++) if (ch.pcs.includes(mod(m))) tones.push(m); const want = [76, 77.5, 82, 77][i] + (n > 1 ? 1.5 : 0), was = this.tune ?? 74, aim = tones.reduce((a, m) => { const f = Math.abs(m - want) * .8 + Math.abs(m - was) * .5 + (mod(m - ch.root) === 0 && i < 3 ? 1.2 : 0); return f < a[1] ? [m, f] : a; }, [tones[0], 1e9])[0]; this.tune = aim; const cell = i === 2 ? this.cellB : this.cellA; if (c.len < 8 || s.end - b <= 8) { put(0, { k: 'lead', m: aim, v: .7, a: .5, g: .12 }); put(this.time(b + 5) - t, { k: 'lead', m: null, r: 1.4 }); return; }
     // step away from the long note and lean back toward it
-    const walk = [aim], dir = i === 1 || i === 2 ? 1 : -1, next = (m, d) => { let x = m + d; while (!S.has(mod(x))) x += d; return x; }; for (let j = 1; j < cell.length; j++) walk.push(j === cell.length - 1 ? (this.u() < .5 ? next(aim, -dir) : tones.reduce((a, m) => Math.abs(m - (aim + dir * 4)) < Math.abs(a - (aim + dir * 4)) ? m : a, tones[0])) : next(walk[j - 1], dir)); let x = 0; walk.forEach((m, j) => { put(this.time(b + x) - t, { k: 'lead', m, v: (j ? .74 : .92) * (n > 1 ? 1 : .86), a: j ? .12 : .34, g: j ? .07 : .10 }); x += cell[j]; }); put(this.time(b + 7.5) - t, { k: 'lead', m: null, r: .9 });
+    const walk = [aim], dir = i === 1 || i === 2 ? 1 : -1, next = (m, d) => { let x = m + d; while (!S.has(mod(x))) x += d; return x; }; for (let j = 1; j < cell.length; j++) walk.push(j === cell.length - 1 ? (this.u() < .5 ? next(aim, -dir) : tones.reduce((a, m) => Math.abs(m - (aim + dir * 4)) < Math.abs(a - (aim + dir * 4)) ? m : a, tones[0])) : next(walk[j - 1], dir)); if (walk.at(-1) === walk.at(-2)) walk[walk.length - 1] = next(walk.at(-2), -dir); let x = 0; walk.forEach((m, j) => { put(this.time(b + x) - t, { k: 'lead', m, v: (j ? .74 : .92) * (n > 1 ? 1 : .86), a: j ? .12 : .34, g: j ? .07 : .10 }); x += cell[j]; }); put(this.time(b + 7.5) - t, { k: 'lead', m: null, r: .9 });
   }
   // where the music is at a time: which part, how far through it, how taut, how open, and how long until it arrives
   arc(t) {

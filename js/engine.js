@@ -373,6 +373,15 @@ export class Engine {
     const w = this.canvas.ownerDocument.defaultView; return new Promise(r => { const f = () => w.requestAnimationFrame(r); w.requestAnimationFrame(f); setTimeout(r, 400); });
   }
   play() { this.mode = 'play'; }
+  // Which point of the flat picture (a video, the game) lies under a point of the projector's own (0..1 across and down). The scan is read the same way round as when it draws. Spots it never saw borrow the nearest it did
+  where(x, y) {
+    const S = this.surface, s = this.s; let u = x, v = y; if (!this.ident) {
+      const { gw, gh, warp: W } = S, X = Math.max(0, Math.min(gw - 1, x * gw - .5)), Y = Math.max(0, Math.min(gh - 1, y * gh - .5)), i = Math.floor(X), j = Math.floor(Y), f = X - i, g = Y - j, C = []; for (const [a, b, k] of [[0, 0, (1 - f) * (1 - g)], [1, 0, f * (1 - g)], [0, 1, (1 - f) * g], [1, 1, f * g]]) { const q = (Math.min(gh - 1, j + b) * gw + Math.min(gw - 1, i + a)) * 4; if (W[q + 2] > .5) C.push([W[q], W[q + 1], k]); }
+      if (!C.length) { let best = null, far = 1e9; const R = Math.round(gw / 24); for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const p = i + a, r = j + b, d = a * a + b * b; if (p < 0 || r < 0 || p >= gw || r >= gh || d >= far || W[(r * gw + p) * 4 + 2] <= .5) continue; far = d; best = (r * gw + p) * 4; } if (best === null) return null; u = W[best]; v = W[best + 1]; }
+      else { const near = C.reduce((a, b) => b[2] > a[2] ? b : a), wide = Math.max(...C.map(a => Math.hypot(a[0] - near[0], a[1] - near[1]))), L = wide > (S.sharp || 6 / gw) ? [near] : C; let n = 0; u = v = 0; for (const [a, b, k] of L) { const w = k + 1e-6; u += a * w; v += b * w; n += w; } u /= n; v /= n; }
+    }
+    u = (u - .5) / s.zoom + .5 - s.nudgeX; v = (v - .5) / s.zoom + .5 - s.nudgeY; const wide = this.vidAsp > this.asp; return [(u - .5) * (wide ? this.asp / this.vidAsp : 1) + .5, (v - .5) * (wide ? 1 : this.vidAsp / this.asp) + .5];
+  }
   drawPattern() {
     const { width: w, height: h } = this.canvas, p = this.pat;
     this.gl.draw(this.P.pat, null, w, h, { uRes: [w, h], uKind: PATS[p.kind], uAxis: p.axis | 0, uBit: p.bit | 0, uInv: p.inv | 0, uCell: p.cell || 4, uT: this.t, uSlide: p.slide || 0, uInk: p.ink || [1, 1, 1], uPow: p.pow || 1 });

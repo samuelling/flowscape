@@ -93,12 +93,22 @@ function wire(e) { e.ear = ear; e.clouds = clouds; e.onwander = () => cloudy(1, 
 
 // ---- the real projector window
 window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } if (S.step === 'stars') openSky(); };
+const RESIZED = 'The projector window changed size, so the old scan may be off. Scan again if the light looks shifted.';
 window.gfLight = l => {
-  const was = S.light; S.light = l; if (!l) { E = S.pretend ? E : null; win = null; } else if (S.noscan && !S.surface && E) whole(E);
-  if (l && S.surface && was && (was.w !== l.w || was.h !== l.h) && !S.pretend) S.msg = 'The projector window changed size, so the old scan may be off. Scan again if the light looks shifted.';
+  const was = S.light, F = S.surface; S.light = l; if (!l) { E = S.pretend ? E : null; win = null; } else if (S.noscan && !S.surface && E) whole(E);
+  if (l && F && was && (was.w !== l.w || was.h !== l.h) && !S.pretend) { if (F.projW !== l.w || F.projH !== l.h) S.msg = RESIZED; else if (S.msg === RESIZED) S.msg = ''; }
   if (['light', 'flow', 'music', 'scan'].includes(S.step)) render();
 };
-window.gfKey = k => key(k);
+window.gfKey = k => game ? game.key?.({ key: k, target: {}, preventDefault() {} }) : key(k);
+// the mouse, when it is on the wall: where it points there is where it points in the game
+window.gfPoint = (what, x, y, how) => { if (!game?.onWall || !E) return; if (what === 'lost' || what === 'back') return game.unlit(what === 'lost'); const q = E.where(x, y); game.onWall(what, q?.[0], q?.[1], how); };
+// When the pointer leaves this screen on the side the projector is on, wake the light window. On a Mac the first click on a sleeping window does nothing but wake it, and it shows no pointer of its own until then
+let away = false, crossing = 0; const rouse = () => { try { if (away && game?.wall && game.onWall) win?.focus(); } catch { /* the window has gone */ } };
+document.documentElement.addEventListener('mouseenter', () => { away = false; clearTimeout(crossing); });
+document.documentElement.addEventListener('mouseleave', e => {
+  clearTimeout(crossing); if (!game || !win || win.closed || e.buttons) return; const d = { l: e.clientX, r: innerWidth - e.clientX, t: e.clientY, b: innerHeight - e.clientY }, side = Object.keys(d).reduce((a, b) => d[b] < d[a] ? b : a), w = win;
+  away = { l: w.screenX + w.outerWidth <= screenX + 9, r: w.screenX >= screenX + outerWidth - 9, t: w.screenY + w.outerHeight <= screenY + 9, b: w.screenY >= screenY + outerHeight - 9 }[side]; if (away) crossing = setTimeout(rouse, side === 't' ? 400 : 200);   // a hand that only slipped over the edge is back by then, and upwards the browser's own bar is on the way
+});
 async function openLight() {
   dropRoom(); S.kind = 'real'; if (S.pretend) S.surface = null;
   win = window.open('projector.html', 'gf-light', `popup,width=960,height=540,left=${screenX + 80},top=${screenY + 80}`);
@@ -215,11 +225,11 @@ let game = null;
 async function dance(id) {
   const surface = S.surface; if (!surface || game) return; ear.stop(); game = { close() {} }; body.classList.add('playing'); const host = document.createElement('div'); host.id = 'game'; document.body.append(host); if (room) room.e.stop();
   const { Sound } = await import('../game/sound.js'), wallE = !S.pretend && E && S.kind === 'real' ? E : null, sp = SPACES.find(q => q.id === S.set); let snd = null, wall = null;
-  const leave = (to = 'place') => { game?.close?.(); game = null; pad.R2 = pad.L2 = null; host.remove(); body.classList.remove('playing'); if (wallE) { wallE.setVideo(videoEl); Object.assign(wallE.s, look); wallE.snap(); } S.step = to; if (to === 'place') go('place'); };
+  const hand = on => { try { win?.document.body.classList.toggle('play', on); } catch { /* the window has gone */ } }, leave = (to = 'place') => { hand(false); game?.close?.(); game = null; pad.R2 = pad.L2 = null; host.remove(); body.classList.remove('playing'); if (wallE) { wallE.setVideo(videoEl); Object.assign(wallE.s, look); wallE.snap(); } S.step = to; if (to === 'place') go('place'); };
   if (!document.querySelector('link[data-game]')) await new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'game/game.css'; l.dataset.game = 1; l.onload = l.onerror = ok; document.head.append(l); }); let Play; try { ({ Play } = await import('../game/play.js')); } catch (x) { console.warn(x); S.msg = 'The game did not load. Check the connection and try again.'; leave('place'); S.msg = 'The game did not load. Check the connection and try again.'; return render(); }
   const start = seed => {
-    snd = new Sound({ score: store.get('score', 'chamber'), seed, volume: store.get('volume', .9) }); snd.unlock(); if (wallE) { wall = asVideo(Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })); wallE.setVideo(wall); Object.assign(wallE.s, look, { layers: { 6: 1 } }); wallE.snap(); wallE.play(); }
-    game = new Play(host, { surface, place: S.kind === 'demo' ? sp?.name : 'Your wall', seed, sound: snd, wall, pad, quality: touch || phone ? .7 : 1, exit: () => leave('place'), again: w => { if (w === 'place') return leave('place'); game.close(); host.innerHTML = ''; start(1 + Math.floor(Math.random() * 9999)); } }); game.onmusic = q => store.set('score', q); window.P = game;
+    snd = new Sound({ score: store.get('score', 'chamber'), seed, volume: store.get('volume', .9) }); snd.unlock(); if (wallE) { wall = asVideo(Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })); wallE.setVideo(wall); Object.assign(wallE.s, look, { layers: { 6: 1 } }); wallE.snap(); wallE.play(); hand(true); }
+    game = new Play(host, { surface, place: S.kind === 'demo' ? sp?.name : 'Your wall', seed, sound: snd, wall, pad, quality: touch || phone ? .7 : 1, exit: () => leave('place'), again: w => { if (w === 'place') return leave('place'); game.close(); host.innerHTML = ''; start(1 + Math.floor(Math.random() * 9999)); } }); game.onmusic = q => store.set('score', q); game.ready.then(rouse); window.P = game;
   };
   start(id || 1 + Math.floor(Math.random() * 9999)); awake();
 }
