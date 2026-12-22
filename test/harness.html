@@ -3,7 +3,7 @@
 import { Engine } from '../js/engine.js'; import { Room } from '../js/sim.js'; import { scan } from '../js/scan.js';
 try {
   const p = document.createElement('canvas'); p.width = 1280; p.height = 720;
-  const e = window.e = new Engine(p), r = window.r = new Room(c, e, { set: +(new URLSearchParams(location.search).get('set') || 0) });
+  const e = window.e = new Engine(p), r = window.r = new Room(c, e, { set: new URLSearchParams(location.search).get('set') || 'chapel' });
   window.runScan = async (cell = 4) => {
     const t0 = performance.now(); r.eye.pace = 0;
     const { surface: s, decoded: d } = await scan(e, r.eye, { cell }), T = r.truth(); let miss = 0, lit = 0; const er = [];
