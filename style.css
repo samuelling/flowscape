@@ -68,3 +68,6 @@ body.scanning header,body.scanning #card{display:none}
 #meter b{width:22px;height:22px;border-radius:50%;background:var(--rose)}
 @media (max-width:640px){#dots{padding:4px 2px;gap:0}#dots button{min-width:26px;padding:0 6px}#dots [aria-current] span{display:none}header{gap:6px}.mark{font-size:20px;padding:0 12px}#shop{padding:0 10px;font-size:14px}#stage{transition:transform .6s}.bare #stage{transform:translateY(20vh)}}
 #card h3{font:600 15px Figtree,system-ui;color:var(--soft);margin:0 0 6px}
+#mix{margin:0 0 14px;background:var(--ink2);border-radius:22px 18px 24px 16px;padding:6px 8px 6px 14px}
+.lay{display:flex;gap:8px;align-items:center}.lay label.sl{flex:1;grid-template-columns:6.6em minmax(0,1fr);min-height:44px}
+.lay button{height:44px;border:0;background:none;color:var(--soft);font:600 14px Figtree,system-ui;padding:0 8px;cursor:pointer}

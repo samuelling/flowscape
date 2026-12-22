@@ -35,7 +35,7 @@ export const PALETTES = {                                // Vespers reads these 
 const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 
 export const DEFAULTS = {
-  scene: 8, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
+  layers: { 8: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
   brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75,
 };
 
@@ -92,9 +92,9 @@ void main(){ vec2 uv=gl_FragCoord.xy*uTx; vec2 c=texture(uPrev,uv).rg, s=vec2(0)
 
 const FINAL = NOISE + PAL + `
 uniform sampler2D uWarp,uSurf,uPhoto,uMask,uDye,uRd,uBub,uVid; uniform vec2 uRes,uGrid,uCen,uNudge,uTx;
-uniform int uA,uB; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform sampler2D uEcho; uniform vec4 uAud; uniform vec2 uEx,uHub;
+uniform float uLay[18],uIn[18],uCr,uFigOn; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform sampler2D uEcho; uniform vec4 uAud; uniform vec2 uEx,uHub;
 uniform sampler2D uFig,uSmoke,uAura,uCams; uniform vec4 uWave[6]; uniform float uWamp[6]; uniform float uSwell,uReveal,uCamOn,uKick;
-uniform float uX,uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; out vec4 o;
+uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; out vec4 o;
 vec4 warpAt(vec2 q){ vec2 g=clamp(q*uGrid-.5,vec2(0),uGrid-1.); ivec2 i=ivec2(g),m=ivec2(uGrid)-1; vec2 f=g-vec2(i);
   return mix(mix(texelFetch(uWarp,i,0),texelFetch(uWarp,min(i+ivec2(1,0),m),0),f.x),mix(texelFetch(uWarp,min(i+ivec2(0,1),m),0),texelFetch(uWarp,min(i+1,m),0),f.x),f.y); }
 float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
@@ -141,14 +141,14 @@ vec3 vespers(vec2 u,vec2 p,vec3 n,float h){ float lum=.45+.55*texture(uSurf,u).a
 vec3 hush(vec3 c,vec2 p,float h,vec2 u){ float f=fbm(vec3(p*1.5,uT*.035+20.)); float k=smoothstep(.40,.66,f+.10*texture(uSurf,u).g); return mix(c,c*k*1.15+uPal[0]*.02,uHush); }
 // figures: only what is drawn, what it leaves behind, and the stone it happens to light
 vec3 lift(vec3 c){ return c/max(max(c.r,max(c.g,c.b)),.05)*.9; }
-vec3 figs(int i,vec2 u,vec2 p,vec3 n,float h){ bool cr=i==14; vec3 A=cr?vec3(1.,.84,.68):lift(uPal[2]),B=cr?vec3(1.,.30,.10):lift(uPal[3]),C=cr?vec3(1.,.035,.03):lift(uPal[4]);
+vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.68),uCr),B=mix(lift(uPal[3]),vec3(1.,.30,.10),uCr),C=mix(lift(uPal[4]),vec3(1.,.035,.03),uCr); float cr=uLay[14]*uIn[14], ring=max(cr,uLay[13]*uIn[13]);
   vec3 f=texture(uFig,u).rgb; f*=f; vec4 s=texture(uSmoke,u); vec2 d=uTx*5.; vec3 g=texture(uAura,u).rgb; float gx=dot(texture(uAura,u+vec2(d.x,0)).rgb-texture(uAura,u-vec2(d.x,0)).rgb,vec3(1)), gy=dot(texture(uAura,u+vec2(0,d.y)).rgb-texture(uAura,u-vec2(0,d.y)).rgb,vec3(1));
   float ed=texture(uSurf,u).g, lum=.4+.6*texture(uSurf,u).a; vec3 smoke=A*s.r*1.2+B*s.g+C*s.b*1.1;
-  if(cr&&uCamOn>.01){ float sm=max(s.r,max(s.g,s.b)); vec3 v=texture(uCams,u+n.xy*.02).rgb; v=v*v; float l=dot(v,vec3(.35,.5,.15)); smoke=mix(smoke,(v*1.5+C*.25*l)*smoothstep(.0,.35,sm)*1.6,uCamOn*.85); }
+  if(uCr*uCamOn>.01){ float sm=max(s.r,max(s.g,s.b)); vec3 v=texture(uCams,u+n.xy*.02).rgb; v=v*v; float l=dot(v,vec3(.35,.5,.15)); smoke=mix(smoke,(v*1.5+C*.25*l)*smoothstep(.0,.35,sm)*1.6,uCamOn*uCr*.85); }
   float side=max(0.,dot(normalize(n*vec3(1.6,1.6,1.)),normalize(vec3(gx,gy,.10)))); vec3 aura=A*g.r+B*g.g+C*g.b;
   vec3 c=A*f.r*1.15+B*f.g*1.1+C*f.b*1.2+smoke+aura*(side*side*.30+ed*ed*1.5)*lum*uReveal;
-  if(i>=13) for(int k=0;k<6;k++){ vec4 w=uWave[k]; if(uWamp[k]<=0.) continue; float D=distance(p,w.xy),x=(D-w.z*.34)/(.035+.03*w.z); float b=exp(-x*x)*exp(-w.z*.75)*uWamp[k]; c+=(w.w>.5?C:mix(A,B,.35))*b*(ed*ed*2.2+.10*max(0.,dot(n,normalize(vec3(p-w.xy,.25)))))*uReveal*1.6; }
-  if(cr&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
+  if(ring>.001) for(int k=0;k<6;k++){ vec4 w=uWave[k]; if(uWamp[k]<=0.) continue; float D=distance(p,w.xy),x=(D-w.z*.34)/(.035+.03*w.z); float b=exp(-x*x)*exp(-w.z*.75)*uWamp[k]*ring; c+=(w.w>.5?C:mix(A,B,.35))*b*(ed*ed*2.2+.10*max(0.,dot(n,normalize(vec3(p-w.xy,.25)))))*uReveal*1.6; }
+  if(cr>.001&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=cr*A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
   return c; }
 // ---- fractals. A pulse travels outward along whatever has an edge.
 vec3 rim(vec2 u,vec2 p){ float e=smoothstep(.45,.95,texture(uSurf,u).g),r=length(p-uHub); return pal(uT*.02+r*.7+.45)*e*(.06+(.5+.6*uAud.x)*pow(.5+.5*sin(r*9.-uT*.9),6.)); }
@@ -166,15 +166,17 @@ vec3 infinite(vec2 u,vec2 p,vec3 n,float h){ vec2 q=turn(.35*sin(uT*.017))*(p-uH
   for(int j=0;j<7;j++){ float f=float(j),r2=max(dot(z,z),1e-3); z=abs(z)/r2-k; sc/=r2; float d=min(abs(z.x),abs(z.y))/max(sc,.25); float wide=.0042*exp(-f*.30);
     float g=wide/(d+px*.6); g*=min(g,1.4); float beat=mix(uAud.x,uAud.z,f/6.); float w=.5+.5*sin(r*6.-uT*.5+f*1.1+h*2.); c+=pal(f*.17+uT*.018+r*.25)*g*(.10+.75*w*w+.55*beat)*exp(-f*.16)*smoothstep(26.,5.,sc*px*22.); }
   return c*uGlow*1.1+rim(u,p)*.6; }
-vec3 raw(int i,vec2 u,vec2 p,vec3 n,float h){ if(i==0) return undertow(u,n); if(i==1) return slick(u,p,n,h); if(i==2) return cortex(u,p,h); if(i==3) return tide(u,p,h); if(i==4) return lichen(u,n,h); if(i==5) return bubbles(u,p); if(i==7) return vespers(u,p,n,h); if(i==15) return afterglow(u,p); if(i==16) return filigree(u,p,n,h); if(i==17) return infinite(u,p,n,h); if(i>=8) return figs(i,u,p,n,h); return video(u); }
+vec3 raw(int i,vec2 u,vec2 p,vec3 n,float h){ if(i==0) return undertow(u,n); if(i==1) return slick(u,p,n,h); if(i==2) return cortex(u,p,h); if(i==3) return tide(u,p,h); if(i==4) return lichen(u,n,h); if(i==5) return bubbles(u,p); if(i==7) return vespers(u,p,n,h); if(i==15) return afterglow(u,p); if(i==16) return filigree(u,p,n,h); if(i==17) return infinite(u,p,n,h); return video(u); }
 vec3 scene(int i,vec2 u,vec2 p,vec3 n,float h){ vec3 c=raw(i,u,p,n,h); return i<5?hush(c,p,h,u):c; }
 void main(){ vec2 q=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes; vec4 w=uIdent>.5?vec4(q,1,1):warpAt(q); vec2 u=(w.xy-.5)/uZoom+.5+uNudge;
   vec2 p=(u-.5)*vec2(uAsp,1.); float h=H(u); vec3 n=normalAt(u);
-  vec3 c=scene(uA,u,p,n,h);
-  if(uX>0.){ float s=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; float k=smoothstep(s-.12,s+.12,uX*1.24-.12); c=mix(c,scene(uB,u,p,n,h),k); if(uA<8&&uB<8) c+=pal(uT*.02)*.25*k*(1.-k)*4.; }
+  // every layer is light, so layers simply add. New ones seep in along the relief.
+  vec3 c=vec3(0); float seep=-1.;
+  for(int i=0;i<18;i++){ if(uLay[i]*uIn[i]<.001||(i>7&&i<15)) continue; float k=1.; if(uIn[i]<1.){ if(seep<0.) seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[i]*1.24-.12); } if(k>.001) c+=scene(i,u,p,n,h)*uLay[i]*k; }
+  if(uFigOn>.001) c+=figs(u,p,n,h)*uFigOn;
   float m=texture(uMask,u).r; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,w.z);
   vec3 alb=pow(texture(uPhoto,u).rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
-  c*=m*uBright; c=c/(1.+max(max(c.r,max(c.g,c.b))-1.,0.)); o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
+  c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
 
 // The old visualizer trick: redraw the last frame slightly moved. Here the relief decides which way it moves.
 const ECHO = NOISE + PAL + `
@@ -227,7 +229,7 @@ export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {
     this.canvas = canvas; this.gl = new GL(canvas); this.s = { ...DEFAULTS, ...state };
     const G = this.gl; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA), echo: G.prog(ECHO) }; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256).fill(128); this.waveT = G.tex({ w: 256, h: 1, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
-    this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.a = this.s.scene; this.b = this.a; this.x = 0; this.hold = 0;
+    this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.lay = new Float32Array(18); this.inn = new Float32Array(18); this.figOn = 0; this.order = []; this.hold = 0; this.snap();
     this.music = { level: .4, bass: .2, mid: .2, high: .2, kick: 0, hits: 0, snaps: 0 }; this.cams = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.camK = 0;
     this.vid = G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); this.vidAsp = 1.6;
     this.setSurface(plainSurface()); this.ident = true;
@@ -286,11 +288,21 @@ export class Engine {
       const a = up(s, s + 1.5) * (1 - up(83 + w.i, 88 + w.i)); if (w.a < .01) { w.px = x; w.py = y; } w.x = x; w.y = y; w.a = a * (w.i ? .85 : 1);
     }
   }
-  set(o) { Object.assign(this.s, o); if ('scene' in o) this.go(o.scene); }
-  go(i) {
-    if (i === this.b) return;
-    if (this.x > .5) this.a = this.b; this.b = i; this.x = .0001; this.hold = 0; this.s.scene = i; if (i === 7) this.cycle = 0;
-    if (i === 5) this.bubbles.reset();
+  set(o) { Object.assign(this.s, o); if ('layers' in o) this.begin(); }
+  // layers: { sceneId: level 0..1 }. Anything not listed fades out.
+  begin() {
+    const L = this.s.layers; this.order = [...this.order.filter(i => L[i] > 0), ...Object.keys(L).map(Number).filter(i => L[i] > 0 && !this.order.includes(i))];
+    for (const i of this.order) if (!this.inn[i]) { this.lay[i] = L[i]; if (i === 7) this.cycle = 0; if (i === 5) this.bubbles?.reset(); }
+  }
+  snap() { this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
+  fade(dt) {
+    const L = this.s.layers;
+    for (let i = 0; i < 18; i++) { const on = L[i] > 0; this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
+  }
+  // drift: the layer that has been up longest gives way to another of its kind
+  wander() {
+    const old = this.order[0]; if (old === undefined) return; const kind = [FIGURES.filter(i => i !== 14), FRACTALS, WASHES.filter(i => i !== 6)].find(k => k.includes(old)) || FIGURES.slice(0, 6), pick = kind.filter(i => !(this.s.layers[i] > 0)); if (!pick.length) return;
+    const n = pick[Math.floor(Math.random() * pick.length)], L = { ...this.s.layers }; L[n] = L[old]; delete L[old]; this.set({ layers: L }); this.onscene?.(L);
   }
   setVideo(el) { this.video = el; }
   // resolves once the pattern has really been handed to the display
@@ -311,13 +323,13 @@ export class Engine {
     for (let i = 0; i < 256; i++) { const x = i / 255 * Math.PI, v = M.wave ? M.wave[i] * r * (.4 + .6 * M.level) : Math.sin(x * 3 + t * .5) * Math.sin(t * .19) * .24 + Math.sin(x * 7 - t * .33) * .14 * Math.sin(t * .13 + 1) + Math.sin(x * 13 + t * .21) * .09; const to = 128 + 127 * Math.max(-1, Math.min(1, v)); B[i] += (to - B[i]) * .5; }
     const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, B);
   }
-  uses(i) { return this.b === i || (this.x > 0 && this.a === i); }
+  uses(i) { return this.inn[i] > 0; }
   tick(dt) {
     dt = Math.min(dt, .05);
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
-    if (this.x > 0) { this.x += dt / 7; if (this.x >= 1) { this.a = this.b; this.x = 0; } }
-    if (s.drift) { this.hold += dt; if (this.hold > s.driftEvery) { let n; do { const set = this.b >= 15 ? FRACTALS : this.b >= 8 ? FIGURES.slice(0, 6) : WASHES.slice(0, 7); n = set[Math.floor(Math.random() * set.length)]; } while (n === this.b); this.go(n); this.onscene?.(n); } }
+    this.fade(dt);
+    if (s.drift && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
     const pal = new Float32Array(PALETTES[s.palette].flatMap(hex)), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal };
     if (this.uses(0)) {
       const n = this.dyeWarm < 1 ? 60 : 1; this.dyeWarm = 1;
@@ -338,9 +350,10 @@ export class Engine {
       if (!this.e0) for (const k of ['e0', 'e1']) this[k] = G.target({ w: this.ew, h: this.eh, ifmt: 'RGBA16F' });
       G.draw(this.P.echo, this.e1, this.ew, this.eh, { ...sm, uTx: [1 / this.ew, 1 / this.eh], uSd: [1 / S.mw, 1 / S.mh], uPrev: this.e0, uWaveT: this.waveT, uHub: this.hub, uAud: this.aud, uDt: st, uScale: s.scale }); [this.e0, this.e1] = [this.e1, this.e0];
     }
-    const isFig = i => i >= 8 && i <= 14;
-    if (isFig(this.b) || (this.x > 0 && isFig(this.a))) {
-      const F = this.figs ||= new Figures(this.bubW + 128, S), on = {}; if (this.x > 0) { if (isFig(this.a)) on[this.a] = 1 - this.x; if (isFig(this.b)) on[this.b] = this.x; } else on[this.b] = 1;
+    const on = {}; let fsum = 0; for (const i of FIGURES) { const w = this.lay[i] * this.inn[i]; if (w > .001) { on[i] = w; fsum += w; } }
+    this.figOn = Math.max(0, Math.min(1, this.figOn + (fsum ? dt * 2 : -dt / 2.5))); if (fsum) this.crMix = (on[14] || 0) / fsum;   // what is left behind lingers a moment
+    if (this.figOn > 0) {
+      const F = this.figs ||= new Figures(this.bubW + 128, S);
       F.step(st, M, s, on); if (this.fig.w === 1) G.free(this.fig), this.fig = G.tex({ w: F.c.width, h: F.c.height }); G.image(this.fig, F.c);
       const gh = on[9] || on[14], keep = (gh ? 1.1 : .5) * Math.max(.1, s.trail);
       G.draw(this.P.smoke, this.s1, this.sw, this.sh, { uPrev: this.s0, uFig: this.fig, uSurf: this.surf, uTx: tx, uT: this.t, uDt: st, uAsp: this.asp, uKeep: keep, uFigK: .34 * Math.min(1, s.trail), uBlob: F.blobs, uBlobV: F.blobv }); [this.s0, this.s1] = [this.s1, this.s0];
@@ -352,7 +365,7 @@ export class Engine {
     const { width: w, height: h } = this.canvas;
     G.draw(this.P.fin, null, w, h, {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSurf: this.surf, uPhoto: this.photo, uMask: this.mask,
-      uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.vid, uA: this.x > 0 ? this.a : this.b, uB: this.b, uX: this.x, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
+      uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.vid, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
       uBright: s.brightness, uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
       uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
     });
