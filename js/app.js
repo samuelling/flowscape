@@ -1,4 +1,4 @@
-import { Engine, SCENES, ORDER, BUILDS, FIGURES, WASHES, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, BUILDS, FIGURES, FRACTALS, WASHES, PALETTES, DEFAULTS } from './engine.js';
 import { Room } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion } from './decode.js';
@@ -10,7 +10,9 @@ const phone = matchMedia('(max-width:640px)').matches, touch = matchMedia('(poin
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('gf-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('gf-' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 
 const S = { step: 'hello', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
-const look = { ...DEFAULTS, ...store.get('look2', {}), ...store.get('look3', {}), ...(store.get('seen', 0) < 2 ? { scene: DEFAULTS.scene } : {}) }; store.set('seen', 2); if (look.scene === 6 || !PALETTES[look.palette]) { look.scene = 15; look.palette = DEFAULTS.palette; }
+const look = { ...DEFAULTS, ...store.get('look2', {}), hush: DEFAULTS.hush, ...store.get('look3', {}) };
+if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? 18]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
+const lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
 const scanOpt = { cell: 4, frames: 2, settle: 0, threshold: .12, ...store.get('scan', {}) };
 const ear = new Ear(); ear.onend = () => { S.msg = 'The sound stopped.'; render(); };
 let set0 = 0, room = null, E = null, win = null, stream = null, cancel = false, videoEl = null;
@@ -25,14 +27,14 @@ function makeRoom() {
   const e = new Engine(p, { simW: phone ? 360 : 480, state: { ...look } }); room = new Room(c, e, { w, h, set: set0 }); e.after = () => room?.show(); return e;
 }
 // the opening screen is the pretend chapel, already lit
-function background() { S.pretend = false; set0 = 0; const e = makeRoom(); e.set({ scene: 15, palette: 'Night chapel', drift: false }); e.a = e.b = 15; e.ear = ear; e.x = 0; e.setSurface(room.known()); e.cycle = 9; e.play(); e.start(touch ? 40 : 60); }
+function background() { S.pretend = false; set0 = 0; const e = makeRoom(); e.set({ layers: { 18: 1 }, palette: 'Night chapel', drift: false }); e.order = []; e.snap(); e.ear = ear; e.setSurface(room.known()); e.cycle = 9; e.play(); e.start(touch ? 40 : 60); }
 addEventListener('resize', () => { if (room) fit($('#stage'), 1500); });
 
 function pretend() { closeLight(); S.pretend = true; S.surface = null; E = makeRoom(); E.start(touch ? 40 : 60); wire(E); go('scan'); }
-function wire(e) { e.ear = ear; e.onscene = i => { look.scene = i; S.set = undefined; if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
+function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
 
 // ---- the real projector window
-window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.a = E.b = look.scene; wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } };
+window.gfAttach = (engine, w) => { win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } };
 window.gfLight = l => {
   const was = S.light; S.light = l; if (!l) { E = S.pretend ? E : null; win = null; }
   if (l && S.surface && was && (was.w !== l.w || was.h !== l.h) && !S.pretend) S.msg = 'The projector window changed size, so the old scan may be off. Scan again if the light looks shifted.';
@@ -78,7 +80,7 @@ async function doScan() {
     if (cancel) throw new Error('cancelled');
     const eye = S.pretend ? room.eye : new CameraEye(cam);
     const { surface } = await scan(E, eye, { ...scanOpt, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
-    S.surface = surface; S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.a = E.b = look.scene; E.play(); if (!S.pretend) { chime(true); save(surface); }
+    S.surface = surface; S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
@@ -119,11 +121,12 @@ paint.onpointerdown = e => {
 paint.onpointermove = e => { if (brushing) { const p = at(e); if (p) dab(p); } };
 paint.onpointerup = paint.onpointercancel = () => { if (brushing) { brushing = false; apply(S.surface.mask); render(); } };
 
-// ---- look
+// ---- look. Scenes are layers of light: tap to add, tap again to take away.
+function layer(i, v) { const L = { ...look.layers }; if (v > 0) L[i] = v; else delete L[i]; const top = () => $(`[data-scene="${i}"]`)?.getBoundingClientRect().top || 0, y = top(); set({ layers: L }); render(); card.scrollTop += top() - y; }   // the tapped button stays under the finger
 function set(o) { Object.assign(look, o); store.set('look3', look); E?.set(o); }
 $('#file').onchange = e => {
   const f = e.target.files[0]; if (!f) return; if (videoEl) URL.revokeObjectURL(videoEl.src);
-  videoEl = document.createElement('video'); Object.assign(videoEl, { src: URL.createObjectURL(f), loop: true, muted: true, playsInline: true }); videoEl.play().catch(() => {}); E?.setVideo(videoEl); set({ scene: 6 }); render(); e.target.value = '';
+  videoEl = document.createElement('video'); Object.assign(videoEl, { src: URL.createObjectURL(f), loop: true, muted: true, playsInline: true }); videoEl.play().catch(() => {}); E?.setVideo(videoEl); layer(6, look.layers[6] || 1); e.target.value = '';
 };
 let wake; async function awake() { try { wake = wake && !wake.released ? wake : await navigator.wakeLock?.request('screen'); } catch { /* fine */ } }
 
@@ -159,10 +162,12 @@ const VIEW = {
     `<p>${S.tool === 'tap' ? 'Tap an object to light only that. Tap more to add them.' : S.tool === 'halo' ? 'The bright part gets the halo in Vespers. Tap something else to move it there.' : S.tool === 'add' ? 'Paint where light should go.' : 'Rub out where light should not go.'}</p>`,
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="flow">Let it flow</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
-  flow: () => h(SCENES[look.scene].name, `<p>${SCENES[look.scene].note}.</p>`,
-    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n], k) => `<button data-set="${k}" aria-pressed="${shelf() === k}">${n}</button>`).join('')}</div><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
+  flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(i => SCENES[i].name).join(' + ') : `${L.length} layers of light`,
+    `<p>${!L.length ? 'Tap a scene to light it.' : one ? SCENES[L[0]].note + '. Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>`,
+    L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
+    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-set="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
-    slider('speed', 'Pace', .1, 3, .05), look.scene < 5 || look.scene > 7 ? slider('hush', 'Darkness', 0, 1, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift from scene to scene</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`),
+    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
   music: () => h('Give it something to hear', `<p>${{ off: 'Beats make snakes swell, feet land and flowers open. In silence they move to a slow breath of their own.', mic: 'Listening to the room. Nothing is recorded, and the microphone goes off when you leave this step and Flow.', song: 'Playing your file.', tab: 'Listening to the tab you shared.', code: 'Ambient music from risk signals. Best with the Code Red scene, but anything can dance to it.' }[ear.kind]}</p>`,
     `<div class="scenes">${Object.entries(EARS).filter(([k]) => k !== 'tab' || (!touch && navigator.mediaDevices?.getDisplayMedia)).map(([k, n]) => `<button data-ear="${k}" aria-pressed="${ear.kind === k}">${n}</button>`).join('')}</div>`,
     ear.kind === 'off' ? '' : '<div id="meter" aria-hidden="true"><i></i><i></i><i></i><b></b></div>',
@@ -170,8 +175,9 @@ const VIEW = {
     `<div class="row">${ear.kind === 'song' ? `<button class="alt" data-a="pause">${ear.audio.paused ? 'Play' : 'Pause'}</button>` : ''}<button class="alt" data-a="flow">Back to scenes</button><button class="alt" data-a="bare">Hide this</button></div>`),
 };
 const EARS = { mic: 'Room microphone', song: 'A song', tab: 'A Chrome tab', code: 'Code Red', off: 'Silence' };
-const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Washes', WASHES]], shelf = () => S.set ?? SETS.findIndex(s => s[1].includes(look.scene));
-const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.scene === i}">${SCENES[i].name}</button>`;
+const layerRow = i => `<div class="lay"><label class="sl"><span>${SCENES[i].name}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${SCENES[i].name} level"></label><button data-only="${i}" aria-label="Only ${SCENES[i].name}">Only</button></div>`;
+const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES]], shelf = () => S.set ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
+const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
   try { await ear.listen(kind, file); } catch (e) { S.msg = e.name === 'NotAllowedError' ? (kind === 'tab' ? 'Nothing was shared.' : 'The sound is blocked. Allow it from the icon in the address bar, then try again.') : e.message === 'noaudio' ? 'That share had no sound. Pick a Chrome tab and turn on “Also share tab audio”.' : 'That did not play. Try another source.'; }
@@ -181,7 +187,7 @@ $('#song').onchange = e => { const f = e.target.files[0]; e.target.value = ''; i
 // phones: never leave the microphone on in the background
 document.addEventListener('visibilitychange', () => { if (document.hidden && touch && ear.kind !== 'off') { const mic = ear.kind === 'mic'; ear.stop(); if (mic) S.msg = 'The microphone went off when you left.'; render(); } });
 (function meter() { requestAnimationFrame(meter); if (S.step !== 'music') return; const el = $('#meter'), m = ear.m; if (el) { ['bass', 'mid', 'high'].forEach((k, i) => { el.children[i].style.transform = `scaleX(${m[k].toFixed(3)})`; }); el.children[3].style.transform = `scale(${(.35 + .65 * m.kick).toFixed(3)})`; }
-  const c = m.code, t = $('#crs'); if (c && t) { const T = `D ${MODE_NAMES[c.mode]}, ${c.dark > .6 ? 'dark' : c.dark > .4 ? 'dusky' : 'open'} harmony. Feeds are simulated, except the Doomsday Clock. ${look.scene !== 14 ? '' : c.cams?.list().length ? 'Cameras: ' + c.cams.list().slice(0, 3).map(q => q.name).join(', ') + '.' : c.camErr ? 'The cameras would not load.' : 'Finding live cameras.'}`; if (t.textContent !== T) t.textContent = T; const o = $('#threat').nextElementSibling, v = Math.round(c.threat * 100) + '%'; if (o.textContent !== v) o.textContent = v; } })();
+  const c = m.code, t = $('#crs'); if (c && t) { const T = `D ${MODE_NAMES[c.mode]}, ${c.dark > .6 ? 'dark' : c.dark > .4 ? 'dusky' : 'open'} harmony. Feeds are simulated, except the Doomsday Clock. ${!(look.layers[14] > 0) ? '' : c.cams?.list().length ? 'Cameras: ' + c.cams.list().slice(0, 3).map(q => q.name).join(', ') + '.' : c.camErr ? 'The cameras would not load.' : 'Finding live cameras.'}`; if (t.textContent !== T) t.textContent = T; const o = $('#threat').nextElementSibling, v = Math.round(c.threat * 100) + '%'; if (o.textContent !== v) o.textContent = v; } })();
 const slider = (k, n, a, b, s, src = 'look') => { const v = (src === 'look' ? look : scanOpt)[k]; return `<label class="sl"><span>${n}</span><input type="range" id="${src}-${k}" data-k="${k}" data-src="${src}" min="${a}" max="${b}" step="${s}" value="${v}"><output>${+(+v).toFixed(3)}</output></label>`; };
 
 function render() {
@@ -193,26 +199,27 @@ function render() {
 }
 const ACT = {
   pretend, light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: doScan, flow: () => go('flow'), music: () => go('music'), bare: () => body.classList.add('bare'), pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
-  last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.a = E.b = look.scene; E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
+  last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
   everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); }, swap: () => { set0 = 1 - set0; pretend(); },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.a) ACT[d.a](); else if (d.step) go(d.step); else if (d.tool) { S.tool = d.tool; render(); }
-  else if (d.scene) { const i = +d.scene; if (i === 6 && !videoEl) $('#file').click(); else if (i === 6 && look.scene === 6) $('#file').click(); else { set({ scene: i }); if (i === 14 && ear.kind === 'off') hear('code'); render(); } }
+  else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
   else if (d.set) { S.set = +d.set; render(); }
+  else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
   else if (d.ear) hear(d.ear);
   else if (d.pal) { set({ palette: d.pal }); render(); }
 });
 document.addEventListener('click', e => { if (e.target.id === 'stage' && (S.step === 'flow' || S.step === 'music')) body.classList.toggle('bare'); });
 document.addEventListener('input', e => {
-  const t = e.target; if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
+  const t = e.target; if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
   if (t.dataset.src === 'scan') { scanOpt[k] = v; store.set('scan', scanOpt); } else set({ [k]: v });
   const o = t.parentElement.querySelector('output'); if (o) o.textContent = +(+v).toFixed(3);
 });
 function key(k) {
   if (S.step !== 'flow' && S.step !== 'music') return;
-  if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); S.set = undefined; set({ scene: O[(O.indexOf(look.scene) + (k === 'ArrowRight' ? 1 : O.length - 1)) % O.length] }); render(); }
+  if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && (i !== 6 || videoEl)); const now = E?.order.at(-1), L = { ...look.layers }, v = L[now] || 1; let n = O.indexOf(now); do n = (n + (k === 'ArrowRight' ? 1 : O.length - 1) + O.length) % O.length; while (L[O[n]] > 0 && O[n] !== now); delete L[now]; L[O[n]] = v; set({ layers: L }); render(); }
   if (k === ' ') { const P = Object.keys(PALETTES); set({ palette: P[(P.indexOf(look.palette) + 1) % P.length] }); render(); }
 }
 addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagName)) key(e.key); });
@@ -220,7 +227,7 @@ addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagN
 // ---- workshop: every control, for people who want it
 function workshop() {
   const ck = (k, n) => `<label class="ck"><input type="checkbox" data-k="${k}" data-src="look" ${look[k] ? 'checked' : ''}>${n}</label>`, s = S.surface;
-  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('build', 'Building speed', .2, 3, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
+  $('#knobs').innerHTML = `<h3>Movement</h3>${slider('speed', 'Pace', .1, 3, .05)}${slider('scale', 'Pattern size', .3, 3, .05)}${slider('edges', 'Edge glow', 0, 1, .05)}${slider('hush', 'Darkness', 0, 1, .05)}${slider('build', 'Building speed', .2, 3, .05)}${slider('trail', 'Trails', 0, 3, .05)}${slider('reveal', 'Light on edges', 0, 2, .05)}${slider('stars', 'Stars', 0, 2, .05)}${slider('glow', 'Fractal glow', .2, 2, .05)}${slider('react', 'Music pull', 0, 1.5, .05)}${slider('driftEvery', 'Drift, seconds', 15, 300, 5)}
   <h3>Relief</h3>${slider('relief', 'Depth', 0, 2.5, .05)}${ck('flip', 'Swap near and far')}
   <h3>Light</h3>${slider('brightness', 'Brightness', .1, 2, .05)}${slider('gamma', 'Gamma', .5, 1.8, .05)}${slider('comp', 'Cancel colour', 0, 1, .05)}${slider('outside', 'Spill outside', 0, 1, .05)}${slider('feather', 'Soft edge', 0, 1, .05)}
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}
@@ -228,7 +235,7 @@ function workshop() {
   <p class="small">Lag 0 measures it for you. A wider stripe helps a blurry camera; more frames help a dark room.</p>
   ${s ? `<h3>Last scan</h3><p class="small">${s.projW} × ${s.projH} projector pixels, stripes read down to ${s.cell} px, ${s.lag ? s.lag + ' ms wait, ' : ''}stripe contrast ${Math.round(s.peak)} of 255, parallax ${Math.round(s.reliefPx)} px.</p>` : ''}
   <div class="row"><button class="alt" id="reset">Reset the look</button></div>`;
-  $('#reset').onclick = () => { const { scene, ...r } = DEFAULTS; set(r); render(); workshop(); };
+  $('#reset').onclick = () => { const { layers, ...r } = DEFAULTS; set(r); render(); workshop(); };
 }
 $('#shop').onclick = () => { const w = $('#work'); w.hidden = !w.hidden; if (!w.hidden) workshop(); };
 $('#workx').onclick = () => { $('#work').hidden = true; if (S.step !== 'hello') render(); };

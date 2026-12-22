@@ -95,7 +95,7 @@ F.drafting = function (L, dt, m, w, plan) {
 
 // ---- overgrowth: patterned skins that spread through the form. The timing lives here, the patterns in the engine
 F.overgrowth = function (L, dt, m, w, plan) {
-  const Z = this.Z, G = this.grow ||= [null, null]; G.forEach((g, k) => {
+  const Z = this.Z, G = this.grow ||= [null, null]; if (this.grown) { for (const g of G) if (g?.max) g.w = Math.max(g.w, w); return; } this.grown = true; G.forEach((g, k) => {
     if (!g || g.wait > 0) { if (g) g.wait -= dt; else G[k] = { wait: k * 6 }; return; } if (plan?.stop && !g.max) return;
     if (!g.max) { const o = [...Z.loops.map(l => [l.x, l.y]), ...Z.towers.map(t => [(t.l[t.n] + t.r[t.n]) / 2, t.y1 - 4]), ...Z.towers.map(t => [(t.l[0] + t.r[0]) / 2, t.y0 + 4])], p = any(o); g.max = Z.spread(k, p[0], p[1]); this.geoNew = true; if (g.max < 12) { g.max = 0; g.wait = .3; return; } g.f = -8; g.b = -70; g.seed = R() * 9 | 0; g.surge = 0; g.far = Math.min(g.max, 60 + (1 - this.o.hush) * 230 + R() * 50); this.spark(p[0], p[1], .8, R(), 2, 40); }
     if (this.hit) g.surge += 14 + 12 * m.bass; const s = g.surge * Math.min(1, dt * 5); g.surge -= s; g.f += (dt * g.max / 17 * (.4 + m.level * 1.1) * this.o.build + s); if (g.f > g.far) { g.f = g.far + (g.f - g.far) * .3; g.b += dt * g.far / 6 * (.6 + m.level) + s * .4; } else if (g.f > g.far * .45) g.b += dt * 11; g.w = w;

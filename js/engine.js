@@ -20,6 +20,9 @@ export const SCENES = [
   { id: 'shoal', name: 'Shoal', note: 'Fish that part round the relief and pass behind it' },
   { id: 'struck', name: 'Struck', note: 'Nothing until a note lands, then the edges ring' },
   { id: 'codered', name: 'Code Red', note: 'Ghosts with live cameras inside, and bells that strike the ledges' },
+  { id: 'afterglow', name: 'Afterglow', note: 'Rings of light that bend over the relief, echoing outward without end' },
+  { id: 'filigree', name: 'Filigree', note: 'A Julia set in glowing wire, bent by whatever sticks out' },
+  { id: 'infinite', name: 'Infinite stone', note: 'Your surface as a slice through a solid fractal' },
   { id: 'opus', name: 'Opus', note: 'The whole piece: drawn, built, grown over, brought down, washed away, dark' },
   { id: 'pillars', name: 'Pillars', note: 'Every upright becomes a tower of light that climbs on the beat, sways, and comes crashing down' },
   { id: 'overgrowth', name: 'Overgrowth', note: 'Patterned skins that spread through each form, filling it before they spill over the edge' },
@@ -27,7 +30,7 @@ export const SCENES = [
   { id: 'cascade', name: 'Cascade', note: 'Light poured from the tops, carried by the ledges, spilling at the ends' },
   { id: 'drafting', name: 'Drafting', note: 'The structure drawn again, construction lines and all' },
 ];
-export const BUILDS = [15, 16, 17, 18, 19, 20], FIGURES = [8, 9, 10, 11, 12, 13, 14], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], ORDER = [...BUILDS, ...FIGURES, ...WASHES];   // index into SCENES, as shown
+export const BUILDS = [18, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], ORDER = [...BUILDS, ...FIGURES, ...FRACTALS, ...WASHES];   // index into SCENES, as shown
 export const PALETTES = {                                // Vespers reads these as: wash, wash, pearl, wisp, ember
   'Night chapel': ['#2408c8', '#5b1391', '#dbeaff', '#3fe58f', '#d3185f'],
   'Overhead projector': ['#f2356d', '#ff9a1f', '#fbe36a', '#14b8a6', '#5b2bd9'],
@@ -39,8 +42,8 @@ export const PALETTES = {                                // Vespers reads these 
 const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 
 export const DEFAULTS = {
-  scene: 15, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
-  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75,
+  layers: { 18: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
+  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75,
 };
 
 const NOISE = `
@@ -96,9 +99,9 @@ void main(){ vec2 uv=gl_FragCoord.xy*uTx; vec2 c=texture(uPrev,uv).rg, s=vec2(0)
 
 const FINAL = NOISE + PAL + `
 uniform sampler2D uWarp,uSurf,uPhoto,uMask,uDye,uRd,uBub,uVid; uniform vec2 uRes,uGrid,uCen,uNudge,uTx;
-uniform int uA,uB; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars;
+uniform float uLay[24],uIn[24],uCr,uFigOn; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform sampler2D uEcho; uniform vec4 uAud; uniform vec2 uEx,uHub;
 uniform sampler2D uFig,uSmoke,uAura,uCams,uGeo; uniform vec4 uGrow[2]; uniform vec2 uGs; uniform vec4 uWave[6]; uniform float uWamp[6]; uniform float uSwell,uReveal,uCamOn,uKick;
-uniform float uX,uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; out vec4 o;
+uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; out vec4 o;
 vec4 warpAt(vec2 q){ vec2 g=clamp(q*uGrid-.5,vec2(0),uGrid-1.); ivec2 i=ivec2(g),m=ivec2(uGrid)-1; vec2 f=g-vec2(i);
   return mix(mix(texelFetch(uWarp,i,0),texelFetch(uWarp,min(i+ivec2(1,0),m),0),f.x),mix(texelFetch(uWarp,min(i+ivec2(0,1),m),0),texelFetch(uWarp,min(i+1,m),0),f.x),f.y); }
 float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
@@ -158,25 +161,63 @@ vec3 growth(vec2 u,vec2 p,vec3 n,vec3 A,vec3 B,vec3 C){ vec3 sum=vec3(0); float 
     float edge=exp(-max(0.,G.x-ca)/13.)*step(ca,G.x+2.), leave=exp(-max(0.,ca-G.y)/16.); float beat=exp(-pow((ca-(G.x-mod(uT*46.,240.)))/16.,2.))*.5+uKick*.25; vec3 t=mix(B,mix(C,A,.15),smoothstep(.70,.74,fract(hs+cid*.42))); vec3 c=t*v*(.34+.75*beat)+(A*.8+t*.6)*v*edge*1.5+C*v*leave*.5;
     sum+=c*pop*clear*G.z*(.55+.6*max(0.,dot(n,normalize(vec3(.5*sin(uT*.2),-.6,.7)))))+mix(t,A,.5)*exp(-pow((a0-G.x)/1.8,2.))*.22*G.z*step(a0,900.); }
   return sum; }
-vec3 figs(int i,vec2 u,vec2 p,vec3 n,float h){ bool cr=i==14; vec3 A=cr?vec3(1.,.84,.68):lift(uPal[2]),B=cr?vec3(1.,.30,.10):lift(uPal[3]),C=cr?vec3(1.,.035,.03):lift(uPal[4]);
+vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.68),uCr),B=mix(lift(uPal[3]),vec3(1.,.30,.10),uCr),C=mix(lift(uPal[4]),vec3(1.,.035,.03),uCr); float cr=uLay[14]*uIn[14], ring=max(max(cr,uLay[13]*uIn[13]),max(uLay[18]*uIn[18],uLay[19]*uIn[19]));
   vec3 f=texture(uFig,u).rgb; f*=f; vec4 s=texture(uSmoke,u); vec2 d=uTx*5.; vec3 g=texture(uAura,u).rgb; float gx=dot(texture(uAura,u+vec2(d.x,0)).rgb-texture(uAura,u-vec2(d.x,0)).rgb,vec3(1)), gy=dot(texture(uAura,u+vec2(0,d.y)).rgb-texture(uAura,u-vec2(0,d.y)).rgb,vec3(1));
   float ed=texture(uSurf,u).g, lum=.4+.6*texture(uSurf,u).a; vec3 smoke=A*s.r*1.2+B*s.g+C*s.b*1.1;
-  if(cr&&uCamOn>.01){ float sm=max(s.r,max(s.g,s.b)); vec3 v=texture(uCams,u+n.xy*.02).rgb; v=v*v; float l=dot(v,vec3(.35,.5,.15)); smoke=mix(smoke,(v*1.5+C*.25*l)*smoothstep(.0,.35,sm)*1.6,uCamOn*.85); }
+  if(uCr*uCamOn>.01){ float sm=max(s.r,max(s.g,s.b)); vec3 v=texture(uCams,u+n.xy*.02).rgb; v=v*v; float l=dot(v,vec3(.35,.5,.15)); smoke=mix(smoke,(v*1.5+C*.25*l)*smoothstep(.0,.35,sm)*1.6,uCamOn*uCr*.85); }
   float side=max(0.,dot(normalize(n*vec3(1.6,1.6,1.)),normalize(vec3(gx,gy,.10)))); vec3 aura=A*g.r+B*g.g+C*g.b;
   vec3 c=A*f.r*1.15+B*f.g*1.1+C*f.b*1.2+smoke+aura*(side*side*.30+ed*ed*1.5)*lum*uReveal;
-  if(i==15||i==17) c+=growth(u,p,n,A,B,C);
-  if(i>=13) for(int k=0;k<6;k++){ vec4 w=uWave[k]; if(uWamp[k]<=0.) continue; float D=distance(p,w.xy),x=(D-w.z*.34)/(.035+.03*w.z); float b=exp(-x*x)*exp(-w.z*.75)*uWamp[k]; c+=(w.w>.5?C:mix(A,B,.35))*b*(ed*ed*2.2+.10*max(0.,dot(n,normalize(vec3(p-w.xy,.25)))))*uReveal*1.6; }
-  if(cr&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
+  if(uGrow[0].z+uGrow[1].z>0.) c+=growth(u,p,n,A,B,C);
+  if(ring>.001) for(int k=0;k<6;k++){ vec4 w=uWave[k]; if(uWamp[k]<=0.) continue; float D=distance(p,w.xy),x=(D-w.z*.34)/(.035+.03*w.z); float b=exp(-x*x)*exp(-w.z*.75)*uWamp[k]*ring; c+=(w.w>.5?C:mix(A,B,.35))*b*(ed*ed*2.2+.10*max(0.,dot(n,normalize(vec3(p-w.xy,.25)))))*uReveal*1.6; }
+  if(cr>.001&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=cr*A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
   return c; }
-vec3 raw(int i,vec2 u,vec2 p,vec3 n,float h){ if(i==0) return undertow(u,n); if(i==1) return slick(u,p,n,h); if(i==2) return cortex(u,p,h); if(i==3) return tide(u,p,h); if(i==4) return lichen(u,n,h); if(i==5) return bubbles(u,p); if(i==7) return vespers(u,p,n,h); if(i>=8) return figs(i,u,p,n,h); return video(u); }
+// ---- fractals. A pulse travels outward along whatever has an edge.
+vec3 rim(vec2 u,vec2 p){ float e=smoothstep(.45,.95,texture(uSurf,u).g),r=length(p-uHub); return pal(uT*.02+r*.7+.45)*e*(.06+(.5+.6*uAud.x)*pow(.5+.5*sin(r*9.-uT*.9),6.)); }
+vec3 afterglow(vec2 u,vec2 p){ vec3 c=texture(uEcho,u).rgb,b=vec3(0); for(int k=0;k<12;k++){ float a=float(k)*2.39996,s=sqrt(float(k)+.6)*4.2; b+=texture(uEcho,u+vec2(cos(a),sin(a))*uEx*s).rgb; } return c*c*1.6+c*.15+b/12.*.55*uGlow+rim(u,p)*.35; }
+mat2 turn(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+vec3 filigree(vec2 u,vec2 p,vec3 n,float h){ mat2 R=turn(uT*.021); vec2 q=R*(p-uHub)*(2.3+.5*sin(uT*.047)-.12*uAud.x)/uScale; q+=R*n.xy*.14+q*h*.16; float r0=dot(q,q); if(r0>2.4) q*=2.4/r0;   // turned inside out beyond its rim, so it covers everything
+ 
+  float a=uT*.031; vec2 k=.7885*vec2(cos(a+2.1),sin(a+2.1))+h*.028*vec2(cos(uT*.09),sin(uT*.07)); vec2 z=q,dz=vec2(1,0); float m=dot(z,z),i=0.,tr=9.,t2=9.;
+  for(int j=0;j<72;j++){ dz=2.*vec2(z.x*dz.x-z.y*dz.y,z.x*dz.y+z.y*dz.x); z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+k; m=dot(z,z); tr=min(tr,abs(length(z-.35)-.28)); t2=min(t2,min(abs(z.x),abs(z.y))); if(m>256.) break; i+=1.; }
+  if(m>256.){ float sm=i-log2(log2(m)*.125), d=.5*sqrt(m)*log(m)/max(length(dz),1e-6), g=.0070/(d+.0045); g*=sqrt(min(g,1.5)); return pal(sm*.045+uT*.018)*g*(.75+.5*uAud.y)*uGlow+vec3(1)*pow(min(g,1.6),4.)*.05+rim(u,p)*.7; }
+  return pal(tr*.9+uT*.02+.3)*(.004/(tr*tr*1.2+.006)*.12+.0014/(t2+.004))*.6*uGlow+rim(u,p)*.7; }
+// a solid fractal of nested spheres, seen where the scanned surface cuts through it: tracery that slides as the slice moves
+vec3 infinite(vec2 u,vec2 p,vec3 n,float h){ vec2 q=turn(.35*sin(uT*.017))*(p-uHub)*(1.75+.25*sin(uT*.031))/uScale; vec3 z=vec3(q+n.xy*.10,.38+.26*sin(uT*.045)+h*.34);
+  vec3 k=vec3(.66+.14*sin(uT*.023),.66+.14*sin(uT*.019+2.),.40+.08*sin(uT*.029+4.)); float sc=1.,px=1.1/uRes.y*1.75; vec3 c=vec3(0); float r=length(p-uHub);
+  for(int j=0;j<7;j++){ float f=float(j),r2=max(dot(z,z),1e-3); z=abs(z)/r2-k; sc/=r2; float d=min(abs(z.x),abs(z.y))/max(sc,.25); float wide=.0042*exp(-f*.30);
+    float g=wide/(d+px*.6); g*=min(g,1.4); float beat=mix(uAud.x,uAud.z,f/6.); float w=.5+.5*sin(r*6.-uT*.5+f*1.1+h*2.); c+=pal(f*.17+uT*.018+r*.25)*g*(.10+.75*w*w+.55*beat)*exp(-f*.16)*smoothstep(26.,5.,sc*px*22.); }
+  return c*uGlow*1.1+rim(u,p)*.6; }
+vec3 raw(int i,vec2 u,vec2 p,vec3 n,float h){ if(i==0) return undertow(u,n); if(i==1) return slick(u,p,n,h); if(i==2) return cortex(u,p,h); if(i==3) return tide(u,p,h); if(i==4) return lichen(u,n,h); if(i==5) return bubbles(u,p); if(i==7) return vespers(u,p,n,h); if(i==15) return afterglow(u,p); if(i==16) return filigree(u,p,n,h); if(i==17) return infinite(u,p,n,h); return video(u); }
 vec3 scene(int i,vec2 u,vec2 p,vec3 n,float h){ vec3 c=raw(i,u,p,n,h); return i<5?hush(c,p,h,u):c; }
 void main(){ vec2 q=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes; vec4 w=uIdent>.5?vec4(q,1,1):warpAt(q); vec2 u=(w.xy-.5)/uZoom+.5+uNudge;
   vec2 p=(u-.5)*vec2(uAsp,1.); float h=H(u); vec3 n=normalAt(u);
-  vec3 c=scene(uA,u,p,n,h);
-  if(uX>0.){ float s=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; float k=smoothstep(s-.12,s+.12,uX*1.24-.12); c=mix(c,scene(uB,u,p,n,h),k); if(uA<8&&uB<8) c+=pal(uT*.02)*.25*k*(1.-k)*4.; }
+  // every layer is light, so layers simply add. New ones seep in along the relief.
+  vec3 c=vec3(0); float seep=-1.;
+  for(int i=0;i<18;i++){ if(uLay[i]*uIn[i]<.001||(i>7&&i<15)) continue; float k=1.; if(uIn[i]<1.){ if(seep<0.) seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[i]*1.24-.12); } if(k>.001) c+=scene(i,u,p,n,h)*uLay[i]*k; }
+  if(uFigOn>.001) c+=figs(u,p,n,h)*uFigOn;
   float m=texture(uMask,u).r; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,w.z);
   vec3 alb=pow(texture(uPhoto,u).rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
-  c*=m*uBright; c=c/(1.+max(max(c.r,max(c.g,c.b))-1.,0.)); o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
+  c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
+
+// The old visualizer trick: redraw the last frame slightly moved. Here the relief decides which way it moves.
+const ECHO = NOISE + PAL + `
+uniform sampler2D uPrev,uSurf,uWaveT; uniform vec2 uTx,uSd,uHub; uniform vec4 uAud; uniform float uT,uDt,uAsp,uRelief,uEdges,uScale; out vec4 o;
+float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
+void main(){ vec2 uv=gl_FragCoord.xy*uTx,p=(uv-.5)*vec2(uAsp,1.),q=p-uHub; float r=length(q),an=atan(q.y,q.x),h=H(uv);
+  vec2 g=vec2(H(uv+vec2(uSd.x*2.,0))-H(uv-vec2(uSd.x*2.,0)),H(uv+vec2(0,uSd.y*2.))-H(uv-vec2(0,uSd.y*2.))); vec2 gn=g/max(length(g),.05);
+  vec2 v=q*(.20+.16*uAud.x+.06*sin(uT*.13))+vec2(-q.y,q.x)*.22*sin(uT*.07+r*3.);            // fall outward, turn
+  v+=-gn*.030*(1.+.8*uAud.x)+vec2(-gn.y,gn.x)*.040*sin(uT*.11+1.);                          // peel off the contours, run along them
+  v+=.018*vec2(sin(p.y*9.+uT*.31),cos(p.x*8.-uT*.27));
+  vec3 c=texture(uPrev,uv-v*uDt/vec2(uAsp,1.)).rgb; c=mix(c,c.gbr,uDt*.10)*exp(-uDt*4.2);
+  // and several shrunken copies of itself: the surface's own outline, nested inside itself without end
+  for(int k=0;k<4;k++){ float b=float(k)*1.5708+uT*.045,S=2.25+.25*sin(uT*.06+float(k)); vec2 o2=vec2(cos(b)*.62,sin(b)*.34),t=q-o2; float ca=cos(b*.5+uT*.03),sa=sin(b*.5+uT*.03); t=mat2(ca,-sa,sa,ca)*t*S+gn*.012; vec2 s2=(t+uHub)/vec2(uAsp,1.)+.5; vec2 in2=smoothstep(vec2(0),vec2(.05),s2)*smoothstep(vec2(0),vec2(.05),1.-s2);
+    vec3 e2=texture(uPrev,s2).rgb; float l2=max(e2.r,max(e2.g,e2.b)); vec3 tn=pal(uT*.02+.19*float(k)+r*.3); tn/=max(max(tn.r,max(tn.g,tn.b)),.05); c=max(c,mix(e2,tn*l2,.30)*max(0.,.93-.07/max(l2,.07))*in2.x*in2.y); }
+  float w=texture(uWaveT,vec2(abs(an)/3.14159,.5)).r*2.-1.;
+  float x=r*2.4*uScale+h*1.7+.30*fbm(vec3(p*2.,uT*.05))-uT*.10; float ring=.6*exp(-pow((fract(x)-.5)/max(fwidth(x),1e-4)*.8,2.));
+  float R=.20+.04*sin(uT*.17)+.10*w+h*.05; float wav=exp(-pow((r-R)/uTx.y*.6,2.));
+  float e=texture(uSurf,uv).g; float run=pow(.5+.5*sin(r*11.-uT*1.1+an*2.),10.);
+  vec3 add=pal(uT*.021+r*.55)*ring*(.30+.55*uAud.y)+mix(pal(uT*.03+.4),vec3(1),.12)*wav*(.5+.5*uAud.w)+pal(uT*.017+r*.8+.2)*smoothstep(.45,.95,e)*(.18+run)*uEdges*(.9+.9*uAud.x);
+  o=vec4(min(max(c,add),vec3(2.)),1); }`;
 
 const TRAIL = NOISE + `
 uniform sampler2D uPrev; uniform vec2 uTx; uniform vec4 uSeg[4]; uniform vec4 uAmt; uniform float uT,uDt,uAsp; out vec4 o;
@@ -208,15 +249,15 @@ const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5 };
 export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {
     this.canvas = canvas; this.gl = new GL(canvas); this.s = { ...DEFAULTS, ...state };
-    const G = this.gl; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA) }; this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
-    this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.a = this.s.scene; this.b = this.a; this.x = 0; this.hold = 0;
+    const G = this.gl; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA), echo: G.prog(ECHO) }; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256).fill(128); this.waveT = G.tex({ w: 256, h: 1, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
+    this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.lay = new Float32Array(24); this.inn = new Float32Array(24); this.figOn = 0; this.order = []; this.hold = 0; this.snap();
     this.music = { level: .4, bass: .2, mid: .2, high: .2, kick: 0, hits: 0, snaps: 0 }; this.cams = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.camK = 0; this.geo = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.vid = G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); this.vidAsp = 1.6;
     this.setSurface(plainSurface()); this.ident = true;
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    const G = this.gl; for (const k of ['surf', 'photo', 'mask', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub']) G.free(this[k]);
+    const G = this.gl; for (const k of ['surf', 'photo', 'mask', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'e0', 'e1', 'fig', 'bub']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
     this.surf = G.tex({ w: s.mw, h: s.mh, ifmt: 'RGBA16F', data: s.surf }); this.photo = G.tex({ w: s.mw, h: s.mh, data: s.photo });
     this.mask = G.tex({ w: s.mw, h: s.mh, ifmt: 'R8', data: s.mask }); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
@@ -224,7 +265,7 @@ export class Engine {
     for (const k of ['d0', 'd1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });
     for (const k of ['t0', 't1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' });
     for (const k of ['s0', 's1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' }); this.aw = 120; this.ah = Math.round(120 / s.aspect); for (const k of ['a0', 'a1']) this[k] = G.target({ w: this.aw, h: this.ah, ifmt: 'RGBA16F' });
-    this.figs = null; this.fig = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
+    this.ew = Math.round(w * 2.4); this.eh = Math.round(h * 2.4); this.figs = null; this.fig = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     if (!s.halo) s.halo = findHero(s); this.setHalo(s.halo);
     for (const k of ['r0', 'r1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });
     this.rdSeed = 2; this.dyeWarm = 0; this.bubbles = new Bubbles(this.bubW, Math.round(this.bubW / s.aspect), s); this.bub = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
@@ -249,6 +290,7 @@ export class Engine {
   setHalo(m) {
     const { mw, mh } = this.surface, n = mw * mh, f = Float32Array.from(m, v => v / 255), r = Math.round(mw / 34), b = blur(blur(f, mw, mh, r), mw, mh, r), d = new Uint8Array(n * 4); let x0 = mw, x1 = 0, y0 = mh, y1 = 0;
     for (let j = 0; j < n; j++) if (m[j]) { const x = j % mw, y = (j / mw) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    this.hub = x1 >= x0 ? [((x0 + x1) / 2 / mw - .5) * this.asp, (y0 + y1) / 2 / mh - .5] : [0, 0];
     const soft = blur(f, mw, mh, 1), cx = x1 >= x0 ? (x0 + x1) / 2 / mw * 255 : 127, cy = x1 >= x0 ? (y0 + y1) / 2 / mh * 255 : 127;
     for (let j = 0; j < n; j++) { d[j * 4] = soft[j] * 255; d[j * 4 + 1] = Math.min(255, b[j] * 460); d[j * 4 + 2] = cx; d[j * 4 + 3] = cy; }
     this.surface.halo = m; this.gl.free(this.acc); this.acc = this.gl.tex({ w: mw, h: mh, data: d });
@@ -267,11 +309,21 @@ export class Engine {
       const a = up(s, s + 1.5) * (1 - up(83 + w.i, 88 + w.i)); if (w.a < .01) { w.px = x; w.py = y; } w.x = x; w.y = y; w.a = a * (w.i ? .85 : 1);
     }
   }
-  set(o) { Object.assign(this.s, o); if ('scene' in o) this.go(o.scene); }
-  go(i) {
-    if (i === this.b) return;
-    if (this.x > .5) this.a = this.b; this.b = i; this.x = .0001; this.hold = 0; this.s.scene = i; if (i === 7) this.cycle = 0;
-    if (i === 5) this.bubbles.reset();
+  set(o) { Object.assign(this.s, o); if ('layers' in o) this.begin(); }
+  // layers: { sceneId: level 0..1 }. Anything not listed fades out.
+  begin() {
+    const L = this.s.layers; this.order = [...this.order.filter(i => L[i] > 0), ...Object.keys(L).map(Number).filter(i => L[i] > 0 && !this.order.includes(i))];
+    for (const i of this.order) if (!this.inn[i]) { this.lay[i] = L[i]; if (i === 7) this.cycle = 0; if (i === 5) this.bubbles?.reset(); }
+  }
+  snap() { this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
+  fade(dt) {
+    const L = this.s.layers;
+    for (let i = 0; i < 24; i++) { const on = L[i] > 0; this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
+  }
+  // drift: the layer that has been up longest gives way to another of its kind
+  wander() {
+    const old = this.order[0]; if (old === undefined) return; const kind = [BUILDS.slice(1), FIGURES.filter(i => i !== 14), FRACTALS, WASHES.filter(i => i !== 6)].find(k => k.includes(old)) || FIGURES.slice(0, 6), pick = kind.filter(i => !(this.s.layers[i] > 0)); if (!pick.length) return;
+    const n = pick[Math.floor(Math.random() * pick.length)], L = { ...this.s.layers }; L[n] = L[old]; delete L[old]; this.set({ layers: L }); this.onscene?.(L);
   }
   setVideo(el) { this.video = el; }
   // resolves once the pattern has really been handed to the display
@@ -285,13 +337,20 @@ export class Engine {
     const { width: w, height: h } = this.canvas, p = this.pat;
     this.gl.draw(this.P.pat, null, w, h, { uRes: [w, h], uKind: PATS[p.kind], uAxis: p.axis | 0, uBit: p.bit | 0, uInv: p.inv | 0, uCell: p.cell || 4, uT: this.t });
   }
-  uses(i) { return this.b === i || (this.x > 0 && this.a === i); }
+  // Quick up, slow down, so the fractals swell with the music and never strobe
+  hear(dt) {
+    const M = this.music, t = this.t, r = this.s.react, B = this.waveB, want = [Math.max(M.bass, M.kick * .8), M.mid, M.high, M.level];
+    for (let i = 0; i < 4; i++) { const d = want[i] * r - this.aud[i]; this.aud[i] += d * (1 - Math.exp(-dt * (d > 0 ? 9 : 2.2))); }
+    for (let i = 0; i < 256; i++) { const x = i / 255 * Math.PI, v = M.wave ? M.wave[i] * r * (.4 + .6 * M.level) : Math.sin(x * 3 + t * .5) * Math.sin(t * .19) * .24 + Math.sin(x * 7 - t * .33) * .14 * Math.sin(t * .13 + 1) + Math.sin(x * 13 + t * .21) * .09; const to = 128 + 127 * Math.max(-1, Math.min(1, v)); B[i] += (to - B[i]) * .5; }
+    const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, B);
+  }
+  uses(i) { return this.inn[i] > 0; }
   tick(dt) {
     dt = Math.min(dt, .05);
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
-    if (this.x > 0) { this.x += dt / 7; if (this.x >= 1) { this.a = this.b; this.x = 0; } }
-    if (s.drift) { this.hold += dt; if (this.hold > s.driftEvery) { let n; do { const set = this.b >= 15 ? BUILDS.slice(1) : this.b >= 8 ? FIGURES.slice(0, 6) : WASHES.slice(0, 7); n = set[Math.floor(Math.random() * set.length)]; } while (n === this.b); this.go(n); this.onscene?.(n); } }
+    this.fade(dt);
+    if (s.drift && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
     const pal = new Float32Array(PALETTES[s.palette].flatMap(hex)), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal };
     if (this.uses(0)) {
       const n = this.dyeWarm < 1 ? 60 : 1; this.dyeWarm = 1;
@@ -307,13 +366,20 @@ export class Engine {
       G.draw(this.P.tr, this.t1, this.sw, this.sh, { uPrev: this.t0, uTx: tx, uT: this.t, uDt: st, uAsp: this.asp, uSeg: new Float32Array(W.flatMap(w => [w.px, w.py, w.x, w.y])), uAmt: W.map(w => w.a) }); [this.t0, this.t1] = [this.t1, this.t0];
     }
     this.music = this.ear?.step(dt) || this.music; const M = this.music; let W6 = [], swell = -1, grow = [];
-    if (this.uses(this.b >= 8 ? this.b : -1) || (this.x > 0 && this.a >= 8)) {
-      const F = this.figs ||= new Figures(this.bubW + 128, S), on = {}; if (this.x > 0) { if (this.a >= 8) on[this.a] = 1 - this.x; if (this.b >= 8) on[this.b] = this.x; } else on[this.b] = 1;
+    if (FRACTALS.some(i => this.uses(i))) this.hear(dt);
+    if (this.uses(15)) {
+      if (!this.e0) for (const k of ['e0', 'e1']) this[k] = G.target({ w: this.ew, h: this.eh, ifmt: 'RGBA16F' });
+      G.draw(this.P.echo, this.e1, this.ew, this.eh, { ...sm, uTx: [1 / this.ew, 1 / this.eh], uSd: [1 / S.mw, 1 / S.mh], uPrev: this.e0, uWaveT: this.waveT, uHub: this.hub, uAud: this.aud, uDt: st, uScale: s.scale }); [this.e0, this.e1] = [this.e1, this.e0];
+    }
+    const on = {}; let fsum = 0; for (const i of [...FIGURES, ...BUILDS]) { const w = this.lay[i] * this.inn[i]; if (w > .001) { on[i] = w; fsum += w; } }
+    this.figOn = Math.max(0, Math.min(1, this.figOn + (fsum ? dt * 2 : -dt / 2.5))); if (fsum) this.crMix = (on[14] || 0) / fsum;   // what is left behind lingers a moment
+    if (this.figOn > 0) {
+      const F = this.figs ||= new Figures(this.bubW + 128, S);
       F.step(st, M, s, on); if (this.fig.w === 1) G.free(this.fig), this.fig = G.tex({ w: F.c.width, h: F.c.height }); G.image(this.fig, F.c);
       const gh = on[9] || on[14], keep = (gh ? 1.1 : .5) * Math.max(.1, s.trail);
       G.draw(this.P.smoke, this.s1, this.sw, this.sh, { uPrev: this.s0, uFig: this.fig, uSurf: this.surf, uTx: tx, uT: this.t, uDt: st, uAsp: this.asp, uKeep: keep, uFigK: .34 * Math.min(1, s.trail), uBlob: F.blobs, uBlobV: F.blobv }); [this.s0, this.s1] = [this.s1, this.s0];
       G.draw(this.P.aura, this.a1, this.aw, this.ah, { uPrev: this.a0, uSrc: this.s0, uFig: this.fig, uTx: [1 / this.aw, 1 / this.ah], uDt: st }); [this.a0, this.a1] = [this.a1, this.a0];
-      if (on[15] || on[17]) { const Z = F.Z; if (F.geoNew) { F.geoNew = false; G.free(this.geo); this.geo = G.tex({ w: Z.gw, h: Z.gh, ifmt: 'RGBA16F', data: Z.geo }); } }
+      if (on[18] || on[20]) { const Z = F.Z; if (F.geoNew) { F.geoNew = false; G.free(this.geo); this.geo = G.tex({ w: Z.gw, h: Z.gh, ifmt: 'RGBA16F', data: Z.geo }); } }
       grow = (F.grow || []).flatMap(q => q && q.max ? [q.f, q.b, q.w, q.seed] : [0, 0, 0, 0]);
       W6 = F.waves; if (F.swell >= 0) { F.swell += st / 9; if (F.swell > 1) F.swell = -1; swell = F.swell; }
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
@@ -322,8 +388,8 @@ export class Engine {
     const { width: w, height: h } = this.canvas;
     G.draw(this.P.fin, null, w, h, {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSurf: this.surf, uPhoto: this.photo, uMask: this.mask,
-      uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.vid, uA: this.x > 0 ? this.a : this.b, uB: this.b, uX: this.x, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
-      uBright: s.brightness, uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars,
+      uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.vid, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
+      uBright: s.brightness, uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
     });
   }

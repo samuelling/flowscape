@@ -291,29 +291,32 @@ export function growRegion(s, x, y, tol = 1) {
 }
 
 // The one feature worth a halo: the most central piece that stands proud of what surrounds it
-export function findHero(s) {
+export function findHero(s) { let b = null; for (const cut of [0, 1, 2, 3]) for (const t of [.05, .08, .12]) { const x = heroAt(s, t, cut); if (x.score > (b?.score || 0) * 1.12) b = x; } return b ? b.out : new Uint8Array(s.mw * s.mh); }
+function heroAt(s, thr, cut) { // cut: shave this many pixels first, so a thin neck doesn't join two things
   const { mw, mh, surf } = s, n = mw * mh, H = new Float32Array(n); let cx = 0, cy = 0, c = 0;
   for (let j = 0; j < n; j++) { H[j] = surf[j * 4]; if (surf[j * 4 + 2]) { cx += j % mw; cy += (j / mw) | 0; c++; } }
-  const out = new Uint8Array(n); if (!c) return out; cx /= c; cy /= c;
-  const base = blur(blur(H, mw, mh, Math.round(mw / 26)), mw, mh, Math.round(mw / 26)), lab = new Int32Array(n); let best = null, id = 0;
+  const out = new Uint8Array(n); if (!c) return { out, score: 0 }; cx /= c; cy /= c;
+  const base = blur(blur(H, mw, mh, Math.round(mw / 26)), mw, mh, Math.round(mw / 26)), lab = new Int32Array(n); let best = null, id = 0, on = new Uint8Array(n);
+  for (let j = 0; j < n; j++) on[j] = surf[j * 4 + 2] && H[j] - base[j] > thr ? 1 : 0;
+  for (let k = 0; k < cut; k++) { const o = on.slice(); for (let j = mw; j < n - mw; j++) if (o[j] && !(o[j - 1] && o[j + 1] && o[j - mw] && o[j + mw])) on[j] = 0; }
   for (let j0 = 0; j0 < n; j0++) {
-    const up = j => surf[j * 4 + 2] && H[j] - base[j] > .05; if (lab[j0] || !up(j0)) continue;
+    const up = j => on[j]; if (lab[j0] || !up(j0)) continue;
     const q = [j0], list = []; lab[j0] = ++id; let x = 0, y = 0, x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0;
     while (q.length) { const i = q.pop(), X = i % mw, Y = (i / mw) | 0; list.push(i); x += X; y += Y; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
       for (const k of [X ? i - 1 : -1, X < mw - 1 ? i + 1 : -1, Y ? i - mw : -1, Y < mh - 1 ? i + mw : -1]) if (k >= 0 && !lab[k] && up(k)) { lab[k] = id; q.push(k); } }
-    if (list.length < n * .002) continue;
+    if (list.length < n * (cut ? .0008 : .002)) continue;
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1, far = Math.hypot(((x0 + x1) / 2 - cx) / mw, ((y0 + y1) / 2 - cy) / mh);
     const score = Math.sqrt(bw * bh) / mw * Math.min(bw / bh, bh / bw) * Math.exp(-far * 5); if (!best || score > best.score) best = { score, list, x0, x1, y0, y1 };
   }
-  if (!best) return out;
+  if (!best) return { out, score: 0 };
   // then be more forgiving nearby, so a noisy scan doesn't leave gaps in it
-  const m = Math.round(Math.max(best.x1 - best.x0, best.y1 - best.y0) * .12) + 2, q = best.list.slice(); for (const i of q) out[i] = 255;
+  const m = Math.round(Math.max(best.x1 - best.x0, best.y1 - best.y0) * .06) + 3, q = best.list.slice(); for (const i of q) out[i] = 255;
   while (q.length) {
     const i = q.pop(), X = i % mw, Y = (i / mw) | 0;
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       const x = X + dx, y = Y + dy, k = y * mw + x; if (x < best.x0 - m || x > best.x1 + m || y < best.y0 - m || y > best.y1 + m || x < 0 || y < 0 || x >= mw || y >= mh) continue;
-      if (!out[k] && surf[k * 4 + 2] && H[k] - base[k] > .022) { out[k] = 255; q.push(k); }
+      if (!out[k] && surf[k * 4 + 2] && H[k] - base[k] > thr * .45) { out[k] = 255; q.push(k); }
     }
   }
-  return out;
+  return { out, score: best.score };
 }
