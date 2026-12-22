@@ -1,0 +1,53 @@
+// Small WebGL2 helper. Row 0 of every texture is the top of the picture.
+const VS = `#version 300 es
+void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0,1); }`;
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+`;
+export class GL {
+  constructor(canvas, opts = {}) {
+    const g = this.g = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', ...opts });
+    if (!g) throw new Error('webgl');
+    this.floatRT = !!g.getExtension('EXT_color_buffer_float'); g.getExtension('EXT_color_buffer_half_float');
+    g.bindVertexArray(g.createVertexArray()); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+  }
+  prog(fs) {
+    const g = this.g, p = g.createProgram();
+    for (const [t, s] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, HEAD + fs]]) {
+      const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o);
+      if (!g.getShaderParameter(o, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(o));
+      g.attachShader(p, o);
+    }
+    g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(g.getProgramInfoLog(p));
+    const u = {}, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) || 0;
+    for (let i = 0; i < n; i++) { const a = g.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = { l: g.getUniformLocation(p, a.name), t: a.type }; }
+    return { p, u };
+  }
+  tex({ w, h, ifmt = 'RGBA8', data = null, filter = 'LINEAR', wrap = 'CLAMP_TO_EDGE' }) {
+    const g = this.g, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t);
+    const F = { RGBA8: [g.RGBA, g.UNSIGNED_BYTE], R8: [g.RED, g.UNSIGNED_BYTE], RGBA16F: [g.RGBA, g.FLOAT], RGBA32F: [g.RGBA, g.FLOAT] }[ifmt];
+    g.texImage2D(g.TEXTURE_2D, 0, g[ifmt], w, h, 0, F[0], F[1], data);
+    for (const k of ['MIN', 'MAG']) g.texParameteri(g.TEXTURE_2D, g[`TEXTURE_${k}_FILTER`], g[filter]);
+    for (const k of ['S', 'T']) g.texParameteri(g.TEXTURE_2D, g[`TEXTURE_WRAP_${k}`], g[wrap]);
+    return { t, w, h };
+  }
+  target(o) {
+    const g = this.g, x = this.tex(o); x.f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, x.f);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, x.t, 0); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); return x;
+  }
+  image(x, src) { const g = this.g; g.bindTexture(g.TEXTURE_2D, x.t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, src); }
+  free(x) { if (!x) return; this.g.deleteTexture(x.t); if (x.f) this.g.deleteFramebuffer(x.f); }
+  draw(pr, tgt, w, h, U) {
+    const g = this.g; g.bindFramebuffer(g.FRAMEBUFFER, tgt ? tgt.f : null); g.viewport(0, 0, w, h); g.useProgram(pr.p);
+    let unit = 0;
+    for (const k in U) {
+      const u = pr.u[k], v = U[k]; if (!u) continue;
+      switch (u.t) {
+        case g.SAMPLER_2D: g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, v.t); g.uniform1i(u.l, unit++); break;
+        case g.FLOAT: g.uniform1f(u.l, v); break; case g.INT: g.uniform1i(u.l, v); break;
+        case g.FLOAT_VEC2: g.uniform2fv(u.l, v); break; case g.FLOAT_VEC3: g.uniform3fv(u.l, v); break; case g.FLOAT_VEC4: g.uniform4fv(u.l, v); break;
+      }
+    }
+    g.drawArrays(g.TRIANGLES, 0, 3);
+  }
+}

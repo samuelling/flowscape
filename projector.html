@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GUideflow light</title>
+<meta name="viewport" content="width=device-width">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh}
+body.full,body.quiet{cursor:none}
+#hint{position:fixed;inset:0;display:grid;place-items:center;text-align:center;color:#e9eefc;font:600 clamp(20px,3.4vw,46px)/1.25 Figtree,system-ui,sans-serif;pointer-events:none;padding:10vw;text-shadow:0 2px 18px #000}
+.full #hint,.quiet #hint{display:none}
+</style></head>
+<body><canvas id="c"></canvas><div id="hint">Drag this window onto the projector, then click it to fill the screen</div>
+<script type="module">
+import { Engine } from './js/engine.js';
+const c = document.getElementById('c'), host = window.opener;
+const size = () => { const k = Math.min(devicePixelRatio, 1920 / innerWidth); c.width = Math.max(320, Math.round(innerWidth * k)); c.height = Math.max(180, Math.round(innerHeight * k)); };
+size();
+const engine = new Engine(c); engine.pattern({ kind: 'aim' }); engine.start();
+const full = () => !!document.fullscreenElement || (Math.abs(innerWidth - screen.width) < 3 && Math.abs(innerHeight - screen.height) < 3);
+const tell = () => { document.body.classList.toggle('full', full()); host?.gfLight?.({ w: c.width, h: c.height, full: full() }); };
+addEventListener('resize', () => { size(); tell(); }); document.addEventListener('fullscreenchange', tell);
+addEventListener('click', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); });
+addEventListener('keydown', e => host?.gfKey?.(e.key));
+addEventListener('pagehide', () => host?.gfLight?.(null));
+if (host?.gfAttach) { host.gfAttach(engine, window); tell(); } else document.getElementById('hint').textContent = 'Open this window from the GUideflow page';
+</script></body></html>
