@@ -4,9 +4,9 @@ import { Engine } from '../js/engine.js'; import { Room } from '../js/sim.js'; i
 try {
   const p = document.createElement('canvas'); p.width = 1280; p.height = 720;
   const e = window.e = new Engine(p), r = window.r = new Room(c, e, { set: new URLSearchParams(location.search).get('set') || 'chapel' });
-  window.runScan = async (cell = 4) => {
+  window.runScan = async (cell = 4, deep = false) => {
     const t0 = performance.now(); r.eye.pace = 0;
-    const { surface: s, decoded: d } = await scan(e, r.eye, { cell }), T = r.truth(); let miss = 0, lit = 0; const er = [];
+    const { surface: s, decoded: d } = await scan(e, r.eye, { cell, deep }), T = r.truth(); let miss = 0, lit = 0; const er = [];
     for (let i = 0; i < d.valid.length; i++) {
       const v = T[i * 4 + 2]; if (v > .15) { lit++; if (!d.valid[i]) miss++; }
       if (d.valid[i] && v > .15) er.push(Math.hypot(d.px[i] - (T[i * 4] + .5) * 1280, d.py[i] - (T[i * 4 + 1] + .5) * 720));

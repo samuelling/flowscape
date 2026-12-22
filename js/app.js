@@ -130,18 +130,18 @@ async function openCam(id = store.get('cam', '')) {
 // ---- scan
 function chime(ok) { try { const a = new AudioContext(), t = a.currentTime; (ok ? [392, 494, 587, 880] : [294, 247]).forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .16); g.gain.linearRampToValueAtTime(.09, t + i * .16 + .03); g.gain.exponentialRampToValueAtTime(.0004, t + i * .16 + 1.6); o.connect(g).connect(a.destination); o.start(t + i * .16); o.stop(t + i * .16 + 1.7); }); setTimeout(() => a.close(), 3000); } catch { /* silent */ } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function doScan() {
+async function doScan(deep) {
   cancel = false; S.msg = ''; const d = $('#dark'), m = $('#darkmsg'), i = $('#dark i'); d.hidden = false; d.classList.toggle('pretend', S.pretend); body.classList.add('scanning'); i.style.width = 0;
   try {
     if (!S.pretend) { E.pattern({ kind: 'black' }); for (let k = 5; k > 0 && !cancel; k--) { m.textContent = `Hands off in ${k}`; await sleep(1000); } }
     if (cancel) throw new Error('cancelled');
-    const eye = S.pretend ? room.eye : new CameraEye(cam);
-    const { surface } = await scan(E, eye, { ...scanOpt, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
+    const eye = S.pretend ? room.eye : new CameraEye(cam, deep ? 1920 : 1280);
+    const { surface } = await scan(E, eye, { ...scanOpt, deep, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
     S.surface = surface; S.noscan = false; if (!S.pretend) sky.camFov = 66; S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
-    S.msg = e.message === 'cancelled' ? '' : e.message === 'dark' ? 'The camera could not see the stripes. Darken the room, check that the camera sees the lit area, or bring the projector closer.' : 'The scan stopped: ' + e.message;
+    S.msg = e.message === 'cancelled' ? '' : e.message === 'moved' ? 'Something moved during the scan. Steady the camera and the projector, then scan again.' : e.message === 'dark' ? 'The camera could not see the stripes. Darken the room, check that the camera sees the lit area, or bring the projector closer.' : 'The scan stopped: ' + e.message;
     render();
   }
   function done() { d.hidden = true; body.classList.remove('scanning'); }
@@ -228,15 +228,15 @@ const VIEW = {
     `<p>${S.light ? (S.light.full ? 'Leave that window alone from here on. If it moves, the scan no longer fits.' : 'Drag it onto the projector, then click it once.') : 'Connect the projector with a cable, as a separate display rather than a mirror. Then open the light window.'}</p>`,
     S.light ? '' : `<p class="small">Turn off the projector’s automatic keystone and focus, since they shift the picture later.</p>`,
     `<div class="row">${S.light ? '<button class="go" data-a="eye">Next: camera</button>' : '<button class="go" data-a="open">Open the light window</button>'}${S.light && S.mode === 'stars' ? '<button class="alt" data-a="noscan">Plain ceiling: skip the scan</button>' : ''}</div>`),
-  eye: () => h('Aim the camera', `<p>Point it so the whole glowing frame is in view, from about where people will stand. A step to one side of the projector gives the strongest sense of depth.</p>`,
+  eye: () => h('Aim the camera', `<p>Point it so the whole glowing frame is in view, from about where people will stand, at eye height. Set it a little to one side of the projector: about 1 foot for every 8 to the wall. Depth is read from that step to the side.</p>`,
     S.cams.length > 1 ? `<select id="camsel" aria-label="Camera">${S.cams.map((c, i) => `<option value="${i}" ${c.deviceId === S.camId ? 'selected' : ''}></option>`).join('')}</select>` : '',
     `<p class="small" style="margin-top:12px">An iPhone near this Mac can appear in the list as a camera, and is easier to place than a laptop.</p>`,
     `<div class="row"><button class="go" data-a="scan" ${stream ? '' : 'disabled'}>Next: scan</button>${stream ? '' : '<button class="alt" data-a="cam">Try the camera again</button>'}</div>`),
   scan: () => h(S.pretend ? 'Read the stone' : 'Read the shape', `<p>${S.pretend ? 'This is how a real scan goes: a pretend projector throws stripes, and a pretend camera works out where each pixel landed.' : 'The projector shows stripes while the camera works out where every pixel lands. This screen goes black and a chime tells you it is done.'}</p>`,
-    `<p class="small">The stripes flash. Look away, or skip this, if flashing patterns bother you.</p>`,
-    `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>`,
+    `<p class="small">A deep scan adds waves of light that place every point to a fraction of a pixel, then red, green and blue to learn the wall’s own colors. ${S.pretend ? 'It takes a little longer.' : 'It takes about half a minute, twice as long as a quick one.'} Both flash: look away, or skip this, if flashing patterns bother you.</p>`,
+    `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Deep scan</button><button class="alt" data-a="quick" ${E ? '' : 'disabled'}>Quick scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>`,
     !E ? '<p class="small" style="margin-top:12px">Open the light window first.</p>' : ''),
-  shape: () => { const s = S.surface, deep = s.reliefPx > 2.2 * s.cell; return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}</div>`,
+  shape: () => { const s = S.surface, deep = s.reliefPx > (s.deep ? 1.5 : 2.2 * s.cell); return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}${s.deep ? ', every point to a fraction of a pixel' : ''}</div>`,
     `<p>${S.tool === 'tap' ? 'Tap an object to light only that. Tap more to add them.' : S.tool === 'halo' ? 'The bright part gets the halo in Vespers. Tap something else to move it there.' : S.tool === 'add' ? 'Paint where light should go.' : 'Rub out where light should not go.'}</p>`,
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="next">${{ exhibit: 'Let it flow', play: 'Dance here', stars: 'Open the sky' }[S.mode]}</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
@@ -309,7 +309,7 @@ function dial() {
   d.onkeydown = e => { const q = { ArrowLeft: 5, ArrowUp: 5, ArrowRight: -5, ArrowDown: -5 }[e.key]; if (q) { e.preventDefault(); e.stopPropagation(); put(sky[key] + q * k); } };
 }
 const ACT = {
-  mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: doScan, flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
+  mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: () => doScan(true), quick: () => doScan(false), flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
   everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); },
 };
@@ -375,7 +375,7 @@ function workshop() {
   <h3>Line it up</h3>${slider('nudgeX', 'Left, right', -.1, .1, .001)}${slider('nudgeY', 'Up, down', -.1, .1, .001)}${slider('zoom', 'Stretch', .8, 1.2, .002)}
   <h3>Next scan</h3>${slider('cell', 'Finest stripe', 2, 16, 2, 'scan')}${slider('frames', 'Frames each', 1, 8, 1, 'scan')}${slider('settle', 'Lag, ms', 0, 700, 10, 'scan')}${slider('threshold', 'Reject below', .02, .5, .01, 'scan')}
   <p class="small">Lag 0 measures it for you. A wider stripe helps a blurry camera; more frames help a dark room.</p>
-  ${s ? `<h3>Last scan</h3><p class="small">${s.projW} × ${s.projH} projector pixels, stripes read down to ${s.cell} px, ${s.lag ? s.lag + ' ms wait, ' : ''}stripe contrast ${Math.round(s.peak)} of 255, parallax ${Math.round(s.reliefPx)} px.</p>` : ''}
+  ${s ? `<h3>Last scan</h3><p class="small">${s.projW} × ${s.projH} projector pixels, stripes read down to ${s.cell} px, ${s.deep ? `waves to about ${s.exact.toFixed(2)} px, held still to ${(s.drift || 0).toFixed(1)} px, ` : ''}${s.lag ? s.lag + ' ms wait, ' : ''}stripe contrast ${Math.round(s.peak)} of 255, parallax ${Math.round(s.reliefPx)} px.</p>` : ''}
   <div class="row"><button class="alt" id="reset">Reset the look</button></div>`;
   $('#reset').onclick = () => { const { layers, ...r } = DEFAULTS; set(r); render(); workshop(); };
 }

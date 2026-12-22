@@ -153,4 +153,4 @@ void main(){ vec2 p=vec2(gl_FragCoord.x/uRes.x*2.-1.,1.-gl_FragCoord.y/uRes.y*2.
   float vis=clamp(s,0.,1.)*step(max(abs(uv.x),abs(uv.y)),.5)*max(dot(N,ld),0.)*(3.3*3.3)/(D*D);
   float ao=1.; for(int i=1;i<=5;i++){ float a=.045*float(i); ao-=.62*max(a-map(P+N*a).x,0.); }
   vec3 al=clamp(tint(h.y,P,N),0.,1.); if(t>9.){ vis=0.; al=vec3(0.); }
-  float key=clamp(dot(N,normalize(vec3(-.45,.75,.55))),0.,1.); float am=.45+.25*N.y+.55*key; o0=vec4(uv,vis,1.); o1=vec4(sqrt(al),clamp(ao,0.,1.)*am*.8); }`;
+  float key=clamp(dot(N,normalize(vec3(-.45,.75,.55))),0.,1.); float am=.45+.25*N.y+.55*key; o0=vec4(uv,vis,P.z); o1=vec4(sqrt(al),clamp(ao,0.,1.)*am*.8); }`;

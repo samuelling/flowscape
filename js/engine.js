@@ -1,6 +1,7 @@
 // The light source: draws scan stripes, then the flowing visuals, bent to fit the surface.
 import { GL } from './gl.js';
 import { blur, findHero } from './decode.js';
+import { crisp } from './deep.js';
 import { Figures, KIND } from './figures.js';
 import './builds.js';
 
@@ -59,11 +60,17 @@ uniform vec3 uPal[5];
 vec3 pal(float t){ t=fract(t)*5.; int i=int(t); float f=smoothstep(0.,1.,fract(t)); return mix(uPal[i],uPal[(i+1)%5],f); }
 `;
 
+// projector to camera. Where a deep scan found an edge, the four corners are not blended across it
+export const WARP = `uniform float uSharp; vec4 warpAt(vec2 q){ vec2 g=clamp(q*uGrid-.5,vec2(0),uGrid-1.); ivec2 i=ivec2(g),m=ivec2(uGrid)-1; vec2 f=g-vec2(i); vec4 a=texelFetch(uWarp,i,0),b=texelFetch(uWarp,min(i+ivec2(1,0),m),0),c=texelFetch(uWarp,min(i+ivec2(0,1),m),0),d=texelFetch(uWarp,min(i+1,m),0);
+  if(uSharp>0.){ vec2 lo=min(min(a.xy,b.xy),min(c.xy,d.xy)),hi=max(max(a.xy,b.xy),max(c.xy,d.xy)); if(max(hi.x-lo.x,hi.y-lo.y)>uSharp) return f.y<.5?(f.x<.5?a:b):(f.x<.5?c:d); }
+  return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }`;
+
 const PATTERN = `
-uniform vec2 uRes; uniform int uKind,uAxis,uBit,uInv; uniform float uCell,uT; out vec4 o;
+uniform vec2 uRes; uniform int uKind,uAxis,uBit,uInv; uniform float uCell,uT,uSlide,uPow; uniform vec3 uInk; out vec4 o;
 void main(){ vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y); float v=0.;
   if(uKind==0) v=0.; else if(uKind==1) v=1.; else if(uKind==2) v=mod(floor(p.x/4.)+floor(p.y/4.),2.); else if(uKind==3) v=.72;
   else if(uKind==4){ int c=int(floor((uAxis==0?p.x:p.y)/uCell)); int g=c^(c>>1); v=float((g>>uBit)&1); if(uInv==1) v=1.-v; }
+  else if(uKind==6){ o=vec4(uInk*pow(.5+.5*cos(6.2831853*((uAxis==0?p.x:p.y)/uCell-uSlide)),uPow),1); return; }   // a wave of light, slid along by a part of its length
   else { // aim: a soft frame and rings, to help point the camera
     vec2 q=abs(p/uRes-.5)*2.; float e=max(q.x,q.y); vec2 c=(p-.5*uRes)/uRes.y; float r=length(c);
     v=smoothstep(.965,.97,e)*.9; v=max(v,.5*smoothstep(.006,.0,abs(fract(r*4.-uT*.15)-.5)*.25)*step(e,.95));
@@ -101,9 +108,8 @@ const FINAL = NOISE + PAL + `
 uniform sampler2D uWarp,uSurf,uPhoto,uMask,uDye,uRd,uBub,uVid; uniform vec2 uRes,uGrid,uCen,uNudge,uTx;
 uniform float uLay[24],uIn[24],uCr,uFigOn; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform sampler2D uEcho; uniform vec4 uAud; uniform vec2 uEx,uHub;
 uniform sampler2D uFig,uSmoke,uAura,uCams,uGeo; uniform vec4 uGrow[2]; uniform vec2 uGs; uniform vec4 uWave[6]; uniform float uWamp[6]; uniform float uSwell,uReveal,uCamOn,uKick;
-uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; out vec4 o;
-vec4 warpAt(vec2 q){ vec2 g=clamp(q*uGrid-.5,vec2(0),uGrid-1.); ivec2 i=ivec2(g),m=ivec2(uGrid)-1; vec2 f=g-vec2(i);
-  return mix(mix(texelFetch(uWarp,i,0),texelFetch(uWarp,min(i+ivec2(1,0),m),0),f.x),mix(texelFetch(uWarp,min(i+ivec2(0,1),m),0),texelFetch(uWarp,min(i+1,m),0),f.x),f.y); }
+uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; uniform sampler2D uTint; out vec4 o;
+${WARP}
 float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
 vec3 normalAt(vec2 u){ vec2 d=uTx*1.5; return normalize(vec3(H(u-vec2(d.x,0))-H(u+vec2(d.x,0)),H(u-vec2(0,d.y))-H(u+vec2(0,d.y)),.09)); }
 vec3 undertow(vec2 u,vec3 n){ vec3 c=texture(uDye,u).rgb; vec2 d=uTx*2.5; vec3 w=vec3(.4,.5,.3);
@@ -196,7 +202,7 @@ void main(){ vec2 q=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes; vec4 w=uIde
   for(int i=0;i<18;i++){ if(uLay[i]*uIn[i]<.001||(i>7&&i<15)) continue; float k=1.; if(uIn[i]<1.){ if(seep<0.) seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[i]*1.24-.12); } if(k>.001) c+=scene(i,u,p,n,h)*uLay[i]*k; }
   if(uFigOn>.001) c+=figs(u,p,n,h)*uFigOn;
   float m=texture(uMask,u).r; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,w.z);
-  vec3 alb=pow(texture(uPhoto,u).rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
+  vec3 alb=pow(texture(uTint,u).rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
   c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
 
 // The old visualizer trick: redraw the last frame slightly moved. Here the relief decides which way it moves.
@@ -244,7 +250,7 @@ uniform sampler2D uPrev,uSrc,uFig; uniform vec2 uTx; uniform float uDt; out vec4
 void main(){ vec2 uv=gl_FragCoord.xy*uTx; vec3 c=vec3(0),s=vec3(0); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.)/16.; c+=texture(uPrev,uv+vec2(x,y)*uTx*1.6).rgb*w; }
   for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec2 q=uv+(vec2(x,y)-1.5)*uTx*.25; vec3 f=texture(uFig,q).rgb; s+=texture(uSrc,q).rgb*.55+f*f; } o=vec4(mix(c,s/16.*3.2,1.-exp(-uDt*5.)),1); }`;
 
-const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5 };
+const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6 };
 
 export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {
@@ -257,10 +263,10 @@ export class Engine {
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    const G = this.gl; for (const k of ['surf', 'photo', 'mask', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'e0', 'e1', 'fig', 'bub']) { G.free(this[k]); this[k] = null; }
+    const G = this.gl; for (const k of ['surf', 'photo', 'tint', 'mask', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'e0', 'e1', 'fig', 'bub']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
-    this.surf = G.tex({ w: s.mw, h: s.mh, ifmt: 'RGBA16F', data: s.surf }); this.photo = G.tex({ w: s.mw, h: s.mh, data: s.photo });
-    this.mask = G.tex({ w: s.mw, h: s.mh, ifmt: 'R8', data: s.mask }); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
+    const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo }); if (f.tint) this.tint = G.tex({ w: f.mw, h: f.mh, data: f.tint });
+    this.maskTex(s); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
     const w = this.simW, h = Math.round(w / s.aspect); this.sw = w; this.sh = h;
     for (const k of ['d0', 'd1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });
     for (const k of ['t0', 't1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' });
@@ -271,8 +277,9 @@ export class Engine {
     this.rdSeed = 2; this.dyeWarm = 0; this.bubbles = new Bubbles(this.bubW, Math.round(this.bubW / s.aspect), s); this.bub = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.centre();
   }
+  maskTex(s) { const G = this.gl, f = s.fine; G.free(this.mask); this.mask = f ? G.tex({ w: f.mw, h: f.mh, ifmt: 'R8', data: crisp(s, s.mask) }) : G.tex({ w: s.mw, h: s.mh, ifmt: 'R8', data: s.mask }); }
   setMask(mask) {
-    const G = this.gl, s = this.surface; s.mask = mask; G.free(this.mask); this.mask = G.tex({ w: s.mw, h: s.mh, ifmt: 'R8', data: mask }); this.centre(); this.bubbles.reset(); this.figs?.remap();
+    const s = this.surface; s.mask = mask; this.maskTex(s); this.centre(); this.bubbles.reset(); this.figs?.remap();
   }
   centre() {
     const { mask, mw, mh } = this.surface; let x = 0, y = 0, n = 0;
@@ -335,7 +342,7 @@ export class Engine {
   play() { this.mode = 'play'; }
   drawPattern() {
     const { width: w, height: h } = this.canvas, p = this.pat;
-    this.gl.draw(this.P.pat, null, w, h, { uRes: [w, h], uKind: PATS[p.kind], uAxis: p.axis | 0, uBit: p.bit | 0, uInv: p.inv | 0, uCell: p.cell || 4, uT: this.t });
+    this.gl.draw(this.P.pat, null, w, h, { uRes: [w, h], uKind: PATS[p.kind], uAxis: p.axis | 0, uBit: p.bit | 0, uInv: p.inv | 0, uCell: p.cell || 4, uT: this.t, uSlide: p.slide || 0, uInk: p.ink || [1, 1, 1], uPow: p.pow || 1 });
   }
   // Quick up, slow down, so the fractals swell with the music and never strobe
   hear(dt) {
@@ -388,7 +395,7 @@ export class Engine {
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
     const { width: w, height: h } = this.canvas;
     G.draw(this.P.fin, null, w, h, {
-      uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSurf: this.surf, uPhoto: this.photo, uMask: this.mask,
+      uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uPhoto: this.photo, uTint: this.tint || this.photo, uMask: this.mask,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.vid, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
       uBright: s.brightness, uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),

@@ -137,7 +137,8 @@ export function fitHomography(pts) { // pts: [u,v,x,y][] with values roughly in 
 }
 export const applyH = (H, u, v) => { const d = H[6] * u + H[7] * v + 1; return [(H[0] * u + H[1] * v + H[2]) / d, (H[3] * u + H[4] * v + H[5]) / d]; };
 
-export function relief(dec, seed = 7) {
+// near: how close, in projector pixels, a point must lie to count as on the plane
+export function relief(dec, seed = 7, near = Math.max(3, ...dec.effCell)) {
   const { w, h, px, py, valid, projW, projH } = dec, n = w * h;
   let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const idx = []; for (let t = 0; t < 60000 && idx.length < 3000; t++) { const i = Math.floor(rnd() * n); if (valid[i]) idx.push(i); }
@@ -145,7 +146,7 @@ export function relief(dec, seed = 7) {
   if (idx.length < 200) return { height, scale: 0, H: null };
   const S = projW / 2, cell = Math.max(...dec.effCell);
   const P = idx.map(i => [(i % w) / w * 2 - 1, ((i / w) | 0) / h * 2 - 1, px[i] / S - 1, (py[i] - projH / 2) / S]);
-  const tol = Math.max(3, cell) / S;
+  const tol = near / S;
   let best = null, bc = -1;
   for (let it = 0; it < 400; it++) {
     const H = fitHomography([0, 0, 0, 0].map(() => P[Math.floor(rnd() * P.length)])); if (!H) continue;
@@ -243,27 +244,31 @@ export function blur(a, w, h, r) {
   return o;
 }
 
+// a light smoothing that will not cross a step
+function calm(H, w, h) { const o = H.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, c = H[i]; let s = 2 * c, n = 2; for (const j of [i - 1, i + 1, i - w, i + w]) { const k = 1 / (1 + ((H[j] - c) / .035) ** 2); s += H[j] * k; n += k; } o[i] = s / n; } return o; }
+
 // Everything the visuals need, in camera space at a modest size. photo: Uint8 RGBA (w*h) or null
-export function buildSurface(dec, photo, mw = 480) {
-  const { w, h, valid, light } = dec, mh = Math.round(mw * h / w), n = mw * mh;
-  const rel = relief(dec), inv = invertMap(dec);
+// fine: a sharper picture of the same wall, for drawing on; gradients are kept to the scale of the 480 one
+export function buildSurface(dec, photo, mw = 480, { rel = relief(dec), fine = false, tint = null } = {}) {
+  const { w, h, valid, light } = dec, mh = Math.round(mw * h / w), n = mw * mh, gk = fine ? mw / 480 : 1;
+  const inv = fine ? {} : invertMap(dec), shade = tint && new Float32Array(n * 3);
   const hgt = new Float32Array(n), wt = new Float32Array(n), lum = new Float32Array(n), cnt = new Float32Array(n), rim = new Uint8Array(n), X0 = dec.projW * .025, Y0 = dec.projH * .025, rgb = new Float32Array(n * 3);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, j = Math.min(mh - 1, (y * mh / h) | 0) * mw + Math.min(mw - 1, (x * mw / w) | 0);
     cnt[j]++; lum[j] += light[i]; if (valid[i]) { if (dec.px[i] < X0 || dec.py[i] < Y0 || dec.px[i] > dec.projW - X0 || dec.py[i] > dec.projH - Y0) rim[j] = 1; hgt[j] += rel.height[i]; wt[j]++; }
-    for (let c = 0; c < 3; c++) rgb[j * 3 + c] += photo ? photo[i * 4 + c] : light[i];
+    for (let c = 0; c < 3; c++) rgb[j * 3 + c] += photo ? photo[i * 4 + c] : light[i]; if (shade && valid[i]) for (let c = 0; c < 3; c++) shade[j * 3 + c] += tint[i * 4 + c];
   }
   const a = new Float32Array(n);
   for (let j = 0; j < n; j++) {
     const k = cnt[j] || 1; lum[j] /= k; for (let c = 0; c < 3; c++) rgb[j * 3 + c] /= k;
-    if (wt[j]) hgt[j] /= wt[j]; a[j] = wt[j] / k > .3 ? 1 : 0;
+    if (shade) for (let c = 0; c < 3; c++) shade[j * 3 + c] /= wt[j] || 1; if (wt[j]) hgt[j] /= wt[j]; a[j] = wt[j] / k > .3 ? 1 : 0;
   }
   const reach = closeHoles(a, mw, mh);
-  pushPull(hgt, a, mw, mh, 1);
-  const H = blur(blur(hgt, mw, mh, 1), mw, mh, 2), edge = new Float32Array(n), L = blur(lum, mw, mh, 1);
+  pushPull(hgt, a, mw, mh, 1); if (shade) pushPull(shade, a.slice(), mw, mh, 3);
+  const H = fine ? calm(hgt, mw, mh) : blur(blur(hgt, mw, mh, 1), mw, mh, 2), edge = new Float32Array(n), L = blur(lum, mw, mh, 1);
   for (let y = 1; y < mh - 1; y++) for (let x = 1; x < mw - 1; x++) {
     const j = y * mw + x; if (!reach[j]) continue;
-    edge[j] = Math.hypot(L[j + 1] - L[j - 1], L[j + mw] - L[j - mw]) / (L[j] + 12) + 1.2 * Math.hypot(H[j + 1] - H[j - 1], H[j + mw] - H[j - mw]);
+    edge[j] = (Math.hypot(L[j + 1] - L[j - 1], L[j + mw] - L[j - mw]) / (L[j] + 12) + 1.2 * Math.hypot(H[j + 1] - H[j - 1], H[j + mw] - H[j - mw])) * gk;
   }
   const e95 = percentile(edge, .96), l95 = percentile(lum, .97) || 1;
   const surf = new Float32Array(n * 4), pic = new Uint8Array(n * 4), mask = new Uint8Array(n);
@@ -272,7 +277,8 @@ export function buildSurface(dec, photo, mw = 480) {
     for (let c = 0; c < 3; c++) pic[j * 4 + c] = Math.min(255, rgb[j * 3 + c]); pic[j * 4 + 3] = 255;
     mask[j] = reach[j] ? 255 : 0;
   }
-  return { mw, mh, rim, surf, photo: pic, mask, warp: inv.warp, gw: inv.gw, gh: inv.gh, aspect: w / h, coverage: dec.coverage, reliefPx: rel.scale, cell: Math.max(...dec.effCell), projW: dec.projW, projH: dec.projH };
+  const col = shade && Uint8Array.from({ length: n * 4 }, (_, k) => k % 4 === 3 ? 255 : Math.min(255, shade[(k >> 2) * 3 + k % 4]));
+  return { ...(col ? { tint: col } : {}), mw, mh, rim, surf, photo: pic, mask, warp: inv.warp, gw: inv.gw, gh: inv.gh, aspect: w / h, coverage: dec.coverage, reliefPx: rel.scale, cell: Math.max(...dec.effCell), projW: dec.projW, projH: dec.projH };
 }
 
 // Tap-to-select: grow over neighbours of similar height and colour
