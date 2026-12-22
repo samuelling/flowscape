@@ -1,4 +1,5 @@
 // The light source: draws scan stripes, then the flowing visuals, bent to fit the surface.
+import { DAWN, Dawn, breath } from './dawn.js';
 import { GL } from './gl.js';
 import { blur, findHero } from './decode.js';
 import { crisp } from './deep.js';
@@ -31,8 +32,9 @@ export const SCENES = [
   { id: 'cascade', name: 'Cascade', note: 'Light poured from the tops, carried by the ledges, spilling at the ends' },
   { id: 'drafting', name: 'Drafting', note: 'The structure drawn again, construction lines and all' },
   { id: 'megaclouds', name: 'Mega-Clouds', note: 'Clouds that lie in the hollows, slide round whatever stands out and spill off the ledges' },
+  { id: 'ascent', name: 'Ascent', note: 'Every note draws a little more of the wall. It climbs, closes to one point of light, and opens' },
 ];
-export const BUILDS = [18, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], CLOUDS = 24, ORDER = [...BUILDS, ...FIGURES, ...FRACTALS, ...WASHES, CLOUDS];   // index into SCENES, as shown
+export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], CLOUDS = 24, ORDER = [...BUILDS, ...FIGURES, ...FRACTALS, ...WASHES, CLOUDS];   // index into SCENES, as shown
 export const PALETTES = {                                // Vespers reads these as: wash, wash, pearl, wisp, ember
   'Night chapel': ['#2408c8', '#5b1391', '#dbeaff', '#3fe58f', '#d3185f'],
   'Overhead projector': ['#f2356d', '#ff9a1f', '#fbe36a', '#14b8a6', '#5b2bd9'],
@@ -45,7 +47,7 @@ const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2
 
 export const DEFAULTS = {
   layers: { 18: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
-  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
+  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, follow: true, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
 };
 
 const NOISE = `
@@ -280,13 +282,14 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,d=uSt*1.5,D=uSt*5.; vec4 S=texture(uSurf
   float k=1.; if(uIn<1.){ float e=fbm(vec3(u*vec2(uAsp,1.)*2.2,uT*.02))*.75+.25*S.g; k=smoothstep(e-.12,e+.12,uIn*1.24-.12); }
   c*=uK*k; if(uKv>.001) c+=lin(texture(uVid,fit(u,uVidAsp)).rgb)*uKv; o=vec4(c,1); }`;
 
+const LAYERS = 26;   // as many as there are SCENES
 const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6, weave: 7 };
 
 export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {
     this.canvas = canvas; this.gl = new GL(canvas); this.s = { ...DEFAULTS, ...state };
     const G = this.gl; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA), echo: G.prog(ECHO) }; this.skyK = 0; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256).fill(128); this.waveT = G.tex({ w: 256, h: 1, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
-    this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.lay = new Float32Array(25); this.inn = new Float32Array(25); this.figOn = 0; this.order = []; this.hold = 0; this.snap();
+    this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.lay = new Float32Array(LAYERS); this.inn = new Float32Array(LAYERS); this.figOn = 0; this.order = []; this.hold = 0; this.snap();
     this.music = { level: .4, bass: .2, mid: .2, high: .2, kick: 0, hits: 0, snaps: 0 }; this.cams = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.camK = 0; this.geo = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.vid = G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); this.vidAsp = 1.6;
     this.setSurface(plainSurface()); this.ident = true;
@@ -355,7 +358,7 @@ export class Engine {
   snap() { this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
   fade(dt) {
     const L = this.s.layers;
-    for (let i = 0; i < 25; i++) { const on = L[i] > 0; this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
+    for (let i = 0; i < LAYERS; i++) { const on = L[i] > 0; this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
   }
   // drift: the layer that has been up longest gives way to another of its kind
   wander() {
@@ -385,7 +388,7 @@ export class Engine {
   tick(dt) {
     dt = Math.min(dt, .05);
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
-    if (this.mode === 'sky' && this.sky) return this.sky.tick(dt);
+    if (this.mode === 'sky' && this.sky) { if (this.ear?.score?.arc) { this.music = this.ear.step(dt); this.sky.follow(this.s.follow ? this.music.arc : null, dt); } else this.sky.follow(null, dt); return this.sky.tick(dt); }
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
     this.fade(dt);
     if (s.drift && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
@@ -409,10 +412,11 @@ export class Engine {
       if (!this.e0) for (const k of ['e0', 'e1']) this[k] = G.target({ w: this.ew, h: this.eh, ifmt: 'RGBA16F' });
       G.draw(this.P.echo, this.e1, this.ew, this.eh, { ...sm, uTx: [1 / this.ew, 1 / this.eh], uSd: [1 / S.mw, 1 / S.mh], uPrev: this.e0, uWaveT: this.waveT, uHub: this.hub, uAud: this.aud, uDt: st, uScale: s.scale }); [this.e0, this.e1] = [this.e1, this.e0];
     }
+    if (this.uses(ASCENT)) { if (this.dawn?.s !== S || this.dawn.hub !== this.hub) this.dawn = new Dawn(S, this.hub, this.asp); this.dawn.step(st, M); } else this.dawn = null; if (this.figs) this.figs.dawn = this.dawn;
     const on = {}; let fsum = 0; for (const i of [...FIGURES, ...BUILDS]) { const w = this.lay[i] * this.inn[i]; if (w > .001) { on[i] = w; fsum += w; } }
     this.figOn = Math.max(0, Math.min(1, this.figOn + (fsum ? dt * 2 : -dt / 2.5))); if (fsum) this.crMix = (on[14] || 0) / fsum;   // what is left behind lingers a moment
     if (this.figOn > 0) {
-      const F = this.figs ||= new Figures(this.bubW + 128, S);
+      const F = this.figs ||= new Figures(this.bubW + 128, S); F.dawn = this.dawn;
       F.step(st, M, s, on); if (this.fig.w === 1) G.free(this.fig), this.fig = G.tex({ w: F.c.width, h: F.c.height }); G.image(this.fig, F.c);
       const gh = on[9] || on[14], keep = (gh ? 1.1 : .5) * Math.max(.1, s.trail);
       G.draw(this.P.smoke, this.s1, this.sw, this.sh, { uPrev: this.s0, uFig: this.fig, uSurf: this.surf, uTx: tx, uT: this.t, uDt: st, uAsp: this.asp, uKeep: keep, uFigK: .34 * Math.min(1, s.trail), uBlob: F.blobs, uBlobV: F.blobv }); [this.s0, this.s1] = [this.s1, this.s0];
@@ -423,15 +427,23 @@ export class Engine {
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
-    const cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm);
+    let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy);
     const { width: w, height: h } = this.canvas;
     G.draw(this.P.fin, null, w, h, {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uPhoto: this.photo, uTint: this.tint || this.photo, uMask: this.mask,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
-      uBright: s.brightness, uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
+      uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
     });
   }
+  // The light of Ascent, laid over the clouds if there are any
+  daybreak(sm, over) {
+    const G = this.gl, g = G.g, s = this.s, S = this.surface, D = this.dawn; this.pane(); if (this.inkT?.w !== D.w || this.inkT?.h !== D.h) { G.free(this.inkT); this.inkT = G.tex({ w: D.w, h: D.h, data: D.bytes }); } else { g.bindTexture(g.TEXTURE_2D, this.inkT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, D.w, D.h, g.RGBA, g.UNSIGNED_BYTE, D.bytes); }
+    if (over) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); }
+    G.draw(this.P.dawn ||= G.prog(NOISE + PAL + DAWN), this.cl, this.cl.w, this.cl.h, { ...D.uniforms(), uSurf: this.surf, uField: this.inkT, uVid: this.vid, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uHub: this.hub, uT: this.t, uAsp: this.asp, uRelief: sm.uRelief, uPal: sm.uPal, uHush: s.hush, uReveal: s.reveal, uK: this.lay[ASCENT], uIn: this.inn[ASCENT], uKv: !over && this.uses(6) ? this.lay[6] * this.inn[6] : 0, uVidAsp: this.vidAsp });
+    if (over) g.disable(g.BLEND); return true;
+  }
+  pane() { if (this.cl) return; const G = this.gl, S = this.surface, w = Math.min(1280, Math.max(960, S.fine?.mw || S.mw)), h = Math.round(w / this.asp); this.cl = G.target({ w, h, ifmt: 'RGBA16F' }); }
   // one frame of Matt's clouds: ask for it, take in the last one, and fit it to the wall
   overcast(dt, st, sm) {
     const G = this.gl, g = G.g, s = this.s, K = this.clouds, S = this.surface, q = s.cloud || {}, base = K.find(q.id)?.p, M = this.music;
@@ -439,7 +451,7 @@ export class Engine {
     if (!FRACTALS.some(i => this.uses(i))) this.hear(dt);
     if (base) { const p = { ...base, ...q.p }; p.coverage = Math.min(1, p.coverage + .10 * this.aud[3]); if (this.ledgeOf !== S) { this.ledges = ledgesOf(S); this.ledgeOf = S; } K.step(dt, st, this.asp, p, M, this.ledges); }
     if (!K.pic) return false; if (this.skyPic !== K.pic) { this.skyPic = K.pic; this.skyT ||= G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); G.image(this.skyT, K.pic); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, K.soft ? g.LINEAR : g.NEAREST); this.skyAsp = K.pic.width / K.pic.height; }
-    if (!this.cl) { const w = Math.min(1280, Math.max(960, S.fine?.mw || S.mw)), h = Math.round(w / this.asp); this.cl = G.target({ w, h, ifmt: 'RGBA16F' }); for (const k of ['m0', 'm1']) this[k] = G.target({ w: this.sw, h: this.sh, ifmt: 'RGBA16F' }); }
+    this.pane(); if (!this.m0) { for (const k of ['m0', 'm1']) this[k] = G.target({ w: this.sw, h: this.sh, ifmt: 'RGBA16F' }); }
     const U = { uSky: this.skyT, uSurf: this.surf, uT: this.t, uAsp: this.asp, uSkyAsp: this.skyAsp, uRelief: sm.uRelief, uHush: s.hush, uWrap: q.wrap ?? .8 };
     G.draw(this.P.mist ||= G.prog(MIST), this.m1, this.sw, this.sh, { ...U, uPrev: this.m0, uTx: [1 / this.sw, 1 / this.sh], uDt: st }); [this.m0, this.m1] = [this.m1, this.m0];
     G.draw(this.P.cloud ||= G.prog(CLOUD), this.cl, this.cl.w, this.cl.h, { ...U, uMist: this.m0, uVid: this.vid, uVidAsp: this.vidAsp, uKv: this.uses(6) ? this.lay[6] * this.inn[6] : 0, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uK: this.lay[CLOUDS] * this.skyK * this.skyK * (3 - 2 * this.skyK), uIn: this.inn[CLOUDS], uAud: this.aud });

@@ -3,7 +3,7 @@
 import { Contours } from './contours.js';
 
 const TAU = Math.PI * 2, R = Math.random, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-export const KIND = { 8: 'serpent', 9: 'ghosts', 10: 'ivy', 11: 'strider', 12: 'shoal', 13: 'struck', 14: 'codered', 18: 'opus', 19: 'pillars', 20: 'overgrowth', 21: 'rosettes', 22: 'cascade', 23: 'drafting' };
+export const KIND = { 8: 'serpent', 9: 'ghosts', 10: 'ivy', 11: 'strider', 12: 'shoal', 13: 'struck', 14: 'codered', 18: 'opus', 19: 'pillars', 20: 'overgrowth', 21: 'rosettes', 22: 'cascade', 23: 'drafting', 25: 'ascent' };
 
 export class Figures {
   constructor(w, s) {

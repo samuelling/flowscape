@@ -116,3 +116,7 @@ body.padded :is(button,input,select,summary,a,[role=slider]):focus{outline:3px s
 .mc{margin:2px 0 6px}.mc summary::before{content:"";width:7px;height:7px;border:solid;border-width:0 2.5px 2.5px 0;rotate:-45deg;margin:0 10px 0 3px;transition:rotate .2s}.mc[open] summary::before{rotate:45deg}.mc summary::-webkit-details-marker{display:none}.mc summary{list-style:none;min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px;color:var(--soft)}
 #card p a{color:var(--sea);font-weight:600}
 @media (max-width:640px){.kinds{margin:0 -20px 10px;padding:0 20px}}
+
+/* Ascent: the way up, and where it is on it */
+.scenes [data-ear=ascent]{grid-column:1/-1}
+#way{display:block;width:100%;height:58px;margin:0 0 2px;overflow:visible}#way path{fill:none;stroke:var(--sea);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}#here{display:block;width:14px;height:14px;margin:-67px 0 53px -7px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 5px color-mix(in srgb,var(--sun) 24%,transparent)}#wayname{margin:0 0 12px!important;min-height:1.4em}

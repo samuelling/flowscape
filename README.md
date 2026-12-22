@@ -73,6 +73,8 @@ Two choices are made here that the app leaves to you. The weather picks the scal
 
 ## Music
 
+**Ascent** was written for FlowScape (`js/scores/ascent`). It moves in long journeys: wide synth pads drift, something stirs, an arpeggio climbs, everything holds its breath, and it arrives in a major key. `compose.js` writes it a beat at a time from a seed: chord paths chosen by how far the new key lies above the old one, voicings found by searching for the smoothest way from the last chord, a bass that is often silent, and drums that are rare. `dsp.js` is the instrument, all synthesized: pads, a formant choir, plucks, glass bells, bass, a lead, a modelled drum and cymbal, and a feedback-network reverb that can fold in its own octave. The light (`js/dawn.js`) doesn't guess from the sound. It reads the same page, so each note lands on the wall as it is heard, high notes high up. Under the stars, they go out one by one as the music holds its breath, and more come back than were there. "Climb now", the C key or △ on a controller sends it up at the next beat.
+
 Six engines from Sam's other apps play in all three modes (`js/scores`), and Ambit plays in Stars. There the music box is pinned with the bright stars overhead.
 
 ## Credits

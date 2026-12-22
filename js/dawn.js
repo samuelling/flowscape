@@ -1,0 +1,68 @@
+// The light that goes with Ascent. Every note draws a little more of the wall, high notes high up and low ones low; a tide of light climbs with the music;
+// it all closes to a single point as the music holds its breath; and when it arrives, light breaks out of that point across the whole wall.
+import { Figures } from './figures.js';
+const R = Math.random, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
+
+export const DAWN = `
+uniform sampler2D uSurf,uField,uVid; uniform vec2 uTx,uSt,uHub; uniform float uT,uAsp,uRelief,uHush,uK,uIn,uKv,uVidAsp,uKey,uReveal;
+uniform vec4 uArc,uStar,uRing[5]; out vec4 o;   // uArc: how taut, how open, how high the tide, the circle it all closes into. uStar: the point that is left, a flash, the bass, the level. uRing: centre, age, strength
+float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
+void main(){ vec2 u=gl_FragCoord.xy*uTx,p=(u-.5)*vec2(uAsp,1.),d=uSt*1.5,D=uSt*6.; vec4 S=texture(uSurf,u); float ed=S.g,h=clamp(S.r*uRelief,-.8,1.5),lum=.45+.55*S.a,line=smoothstep(.12,.88,ed);
+  vec3 n=normalize(vec3(H(u-vec2(d.x,0))-H(u+vec2(d.x,0)),H(u-vec2(0,d.y))-H(u+vec2(0,d.y)),.09)), b=normalize(vec3(H(u-vec2(D.x,0))-H(u+vec2(D.x,0)),H(u-vec2(0,D.y))-H(u+vec2(0,D.y)),.24));
+  vec2 q=p-uHub; float r=length(q); vec2 dir=q/max(r,1e-3); vec3 f=texture(uField,u).rgb, c=vec3(0), pearl=mix(uPal[2],vec3(1.),.25), tone=pal(uKey), low=uPal[0]+uPal[1]*.6; float slow=fbm(vec3(p*2.2,uT*.06));
+  // what the notes have drawn so far, and the stone each new one lights for a moment
+  vec3 ink=mix(pal(uKey+f.g*.55),pearl,.25+.55*f.b); c+=ink*(line*line*f.r*(1.15+1.3*f.b)+line*f.b*.35)*uReveal*(1.-.45*uArc.y);
+  // asleep: the edges breathe with the pads, a band of them at a time
+  float doze=(1.-uArc.y)*(1.-.85*uArc.x); if(doze>.01){ float w=fbm(vec3(p*1.15+vec2(uT*.020,0.),uT*.045+3.)); c+=mix(low*1.5,tone,.55)*(line*line*.55+.018*lum)*smoothstep(.42,.70,w)*doze*uReveal; } c+=ink*f.b*f.b*(.05+.20*max(0.,dot(n,normalize(vec3(.3,-.5,.8)))))*lum;
+  // the tide
+  if(uArc.z>.002){ float y=1.-u.y-.09*(slow-.5)*2.-.010*sin(p.x*8.+uT*.8)-h*.045, x=uArc.z-y, under=smoothstep(0.,.30,x)*smoothstep(1.15,.2,x*.8), surf=exp(-x*x*3200.)+.35*exp(-x*x*240.); float ca=smoothstep(.40,.74,fbm(vec3(p*vec2(3.2,5.5)+vec2(slow*2.,uT*.10),uT*.14)));
+    c+=(low*.75+tone*.22)*under*(.012+.12*ca+.50*line)*lum*(.35+.75*uArc.x)*(.55+.45*max(0.,dot(b,normalize(vec3(0.,.6,.6))))*1.6)*(1.-.35*uHush); c+=mix(tone,pearl,.45)*surf*(.07+1.05*line)*(.25+.85*uArc.x); }
+  // rings going out from where something landed. They ride up and over whatever stands out
+  for(int k=0;k<5;k++){ vec4 w=uRing[k]; if(w.w<=.002) continue; float g=distance(p,w.xy)+(slow-.5)*.10-h*.08, Rr=2.1*(1.-exp(-w.z*.80)), wd=.030+.055*w.z, x=(g-Rr)/wd, band=exp(-x*x)*exp(-w.z*.62)*w.w; c+=mix(tone,pearl,.6)*band*(line*1.9+.22*max(0.,dot(n,normalize(vec3(p-w.xy,.35))))+.045)*(.6+.4*uReveal/.6); }
+  // wide open: colour drifting outward from the middle, lit as if from there, brightest on the edges, with darkness left between. Two copies of the drift take turns, so neither is ever stretched
+  if(uArc.y>.002){ float ph=uT*.085,f1=fract(ph),f2=fract(ph+.5),w1=1.-abs(2.*f1-1.); float veil=mix(fbm(vec3(p*1.9-dir*(f2-.5)*.75+floor(ph+.5)*3.7+7.,uT*.03)),fbm(vec3(p*1.9-dir*(f1-.5)*.75+floor(ph)*3.7,uT*.03)),w1), fine=fbm(vec3(p*4.2+veil*2.2-dir*.2*sin(uT*.11),uT*.07+9.)), a=atan(q.y,q.x), beam=smoothstep(.46,.78,fbm(vec3(cos(a)*1.9,sin(a)*1.9,uT*.045)));
+    float lit=.18+1.05*max(0.,dot(b,normalize(vec3(-dir*min(1.,r*2.4),.50)))), hold=smoothstep(.36+.10*uHush,.70,veil*.72+fine*.28); vec3 k1=pal(uKey+.05+r*.34+veil*.70), k2=mix(pearl,vec3(1.,.92,.80),.4);
+    c+=(k1*hold*(.35+.95*fine)+k2*beam*.34*exp(-r*1.5)*(.35+fine)+k1*.018)*lit*lum*uArc.y*(.80+.45*uStar.z); float run=.5+.5*sin(r*11.-uT*1.05+veil*8.); c+=mix(k2,k1,.66+.34*veil)*line*line*uArc.y*(.24+.86*run*run)*(.4+uReveal); }
+  // the circle it all draws into
+  c*=smoothstep(uArc.w+.05,uArc.w-.14,r+(slow-.5)*.20); float s2=dot(q,q); c+=mix(pearl,vec3(1.),.5)*(uStar.x*(2.2*exp(-s2*3000.)+.30*exp(-s2*260.)+.10*exp(-s2*30.)*line+.55*exp(-abs(q.y)*210.-abs(q.x)*13.)+.55*exp(-abs(q.x)*210.-abs(q.y)*13.))+uStar.y*(.50*exp(-r*3.2)+.30*line*exp(-r*.8))*(.35+.65*lum));
+  float k=1.; if(uIn<1.){ float e=slow*.75+.25*ed; k=smoothstep(e-.12,e+.12,uIn*1.24-.12); } c*=uK*k;
+  if(uKv>.001) c+=pow(texture(uVid,(u-.5)*(uVidAsp>uAsp?vec2(uAsp/uVidAsp,1.):vec2(1.,uVidAsp/uAsp))+.5).rgb,vec3(2.2))*uKv; o=vec4(c,1); }`;
+
+export class Dawn {
+  constructor(s, hub, asp) {
+    this.s = s; this.asp = asp; this.hub = hub; this.w = 112; this.h = Math.round(112 / asp); const n = this.w * this.h; this.ink = new Float32Array(n); this.hue = new Float32Array(n); this.hot = new Float32Array(n); this.bytes = new Uint8Array(n * 4); this.rings = []; this.tide = 0; this.circle = 9; this.star = 0; this.flash = 0; this.bass = 0; this.open = 0; this.taut = 0; this.key = R(); this.keyTo = this.key; this.t = 0; this.fresh = []; this.name = '';
+    // places a note can land: points along the strongest edges, sorted into rows from the bottom up
+    const { mw, mh, surf, mask } = s; let y0 = 1, y1 = 0; const P = []; for (let y = 4; y < mh - 4; y += 2) for (let x = 4; x < mw - 4; x += 2) { const j = y * mw + x; if (mask[j] > 127 && surf[j * 4 + 1] > .55) { P.push([(x + .5) / mw, (y + .5) / mh]); y0 = Math.min(y0, y / mh); y1 = Math.max(y1, y / mh); } } if (P.length < 20) for (let i = 0; i < 200; i++) P.push([.15 + .7 * R(), .15 + .7 * R()]), y0 = .15, y1 = .85; this.rows = Array.from({ length: 28 }, () => []); this.y0 = y0; this.y1 = y1; for (const p of P) this.rows[clamp(Math.floor((y1 - p[1]) / (y1 - y0 + 1e-6) * 28), 0, 27)].push(p);
+  }
+  spot(pitch, pan) { const r = Math.round(clamp(pitch) * 27); let L = []; for (let k = 0; k < 28 && L.length < 6; k++) for (const j of k ? [r - k, r + k] : [r]) if (this.rows[j]) L = L.concat(this.rows[j]); if (!L.length) return [.5, .5]; const want = .5 + .46 * pan; let b = null, v = 9; for (let k = 0; k < 9; k++) { const p = L[Math.floor(R() * L.length)], d = Math.abs(p[0] - want) + R() * .28; if (d < v) { v = d; b = p; } } return b; }
+  dab([x, y], amp, rad, hue) { const { w, h, asp } = this, X = x * w, Y = y * h, r = rad * h * 2.4; for (let j = Math.max(0, Math.floor(Y - r)); j < Math.min(h, Y + r); j++) for (let i = Math.max(0, Math.floor(X - r)); i < Math.min(w, X + r); i++) { const dx = (i + .5 - X) / w * asp, dy = (j + .5 - Y) / h, k = Math.exp(-(dx * dx + dy * dy) / (rad * rad)) * amp, q = j * w + i; if (k < .004) continue; const a = this.ink[q]; this.ink[q] = Math.min(1, a + k * (1 - a * .6)); this.hot[q] = Math.min(1, this.hot[q] + k); this.hue[q] += (hue - this.hue[q]) * k; } }
+  ring(x, y, amp) { this.rings.push([x, y, 0, amp]); if (this.rings.length > 5) this.rings.shift(); }
+  // with any other music, or none, it makes journeys of its own: a hundred seconds each, one spark for every sound it hears
+  own(dt, M) { this.o = ((this.o ?? 4) + dt * (.7 + .6 * M.level)) % 100; const t = this.o, P = [['drift', 0, 16], ['stir', 16, 28], ['climb', 28, 62], ['hold', 62, 67], ['arrive', 67, 88], ['glow', 88, 100]].find(p => t < p[2]), k = (t - P[1]) / (P[2] - P[1]), N = P[0], due = [], rate = { drift: .5, stir: 1.6, climb: 2 + 4 * k, hold: 0, arrive: 2.5 * (1 - k), glow: .5 }[N]; const heard = this.sn !== undefined && M.snaps !== this.sn, struck = this.hn !== undefined && M.hits !== this.hn; this.sn = M.snaps; this.hn = M.hits; if (R() < rate * dt || (heard && N !== 'hold')) due.push({ k: 'arp', m: 50 + (N === 'climb' ? 14 + 30 * k : 24) * R() + (N === 'climb' ? 14 * k : 8), v: .5 + .4 * R(), pan: R() * 2 - 1 }); if (N !== this.was) { due.push({ k: 'chord', first: true, of: N }); this.was = N; } else if (struck && N !== 'hold') due.push({ k: 'chord', of: N }); return { name: N, k, age: t - P[1], tension: { drift: .06, stir: .1 + .18 * k, climb: .28 + .72 * k ** 1.25, hold: 1, arrive: 0, glow: 0 }[N], open: { arrive: .5 + .5 * Math.exp(-(t - 67) / 9), glow: .5 * (1 - k) }[N] || 0, key: Math.floor(this.keyTo * 12), due }; }
+  step(dt, M) {
+    const A = M.arc || this.own(dt, M), N = A.name, B = this.bounds; this.t += dt; const to = (k, v, a, b = a) => { this[k] += (v - this[k]) * Math.min(1, dt * (v > this[k] ? a : b)); }; this.fresh = [];
+    if (N !== this.name) { if (N === 'arrive') { this.flash = 1; this.star = 0; for (let q = 0; q < this.ink.length; q++) this.ink[q] = .72; this.keyTo += .31 + .2 * R(); } else if (N === 'drift' && this.name) this.keyTo += .13; this.name = N; }
+    for (const e of A.due) {
+      if (e.k === 'arp' || e.k === 'bell') { const p = this.spot((e.m - 48) / 50, e.pan || 0), v = clamp(e.v); this.dab(p, .30 + .55 * v, (e.k === 'bell' ? .060 : .038) + .020 * A.tension, (e.m % 12) / 12); if (this.fresh.length < 6) this.fresh.push({ x: p[0], y: p[1], v, bell: e.k === 'bell', hue: (e.m % 12) / 12 }); }
+      if (e.k === 'chord') { const [x, y] = this.hub; if (e.first && e.of === 'arrive') this.ring(x, y, 1.9); else if (e.of === 'arrive') { this.ring(x, y, .62); for (let q = 0; q < this.ink.length; q++) this.ink[q] = Math.max(this.ink[q], .62); } else if (e.of !== 'hold') this.ring(x, y, e.of === 'climb' ? .12 + .22 * A.tension : e.of === 'glow' ? .26 : .15); }
+      if (e.k === 'bass') { this.bass = 1; if (N !== 'arrive') this.ring((R() - .5) * this.asp * .5, .5, .30); } if (e.k === 'hit' && e.of === 'far') { this.bass = Math.max(this.bass, .5); this.ring((R() - .5) * this.asp * .7, .46, .22 * e.v / .5); }
+    }
+    const last = { drift: 2.4, stir: mix(3, 6, A.k), climb: mix(6, 20, A.k), hold: 40, arrive: 11, glow: 4.5 }[N], keep = Math.exp(-dt / last), cool = Math.exp(-dt * 2.6), { ink, hot, hue, bytes } = this; for (let q = 0; q < ink.length; q++) { ink[q] *= keep; hot[q] *= cool; bytes[q * 4] = ink[q] * 255; bytes[q * 4 + 1] = clamp(hue[q]) * 255; bytes[q * 4 + 2] = hot[q] * 255; }
+    for (const w of this.rings) w[2] += dt; this.rings = this.rings.filter(w => w[2] < 7);
+    to('tide', N === 'climb' ? .03 + .95 * A.k ** 1.08 : N === 'stir' ? .03 * A.k : 0, 2.2, N === 'hold' ? 1.1 : 1.6); to('taut', A.tension, 2, 1.4); if (N === 'arrive' && A.age < 2) this.open += (A.open - this.open) * Math.min(1, dt * 3.2); else to('open', A.open, 1.2, .9); this.key += (this.keyTo - this.key) * Math.min(1, dt * (N === 'arrive' ? 3 : .25));
+    this.circle = N === 'hold' ? mix(1.35, .0, ease(A.k / .86)) - (A.k > .86 ? .2 : 0) : N === 'arrive' && A.age < 4.5 ? 2.1 * (1 - Math.exp(-A.age * .80)) + .06 + Math.max(0, A.age - 3) * 3 : 9;
+    this.star = N === 'hold' ? ease((A.k - .25) / .5) * (.75 + .25 * Math.sin(this.t * 2.2)) * (1 - .55 * ease((A.k - .82) / .16)) : N === 'arrive' ? .9 * Math.exp(-A.age * 1.6) : this.star * Math.exp(-dt * 3); this.flash = N === 'arrive' ? Math.exp(-A.age * 1.35) * ease(A.age / .22) : this.flash * Math.exp(-dt * 3); this.bass *= Math.exp(-dt * 1.1); this.arc = A; return this;
+  }
+  uniforms() { const r = new Float32Array(20); this.rings.forEach((w, i) => r.set(w, i * 4)); return { uArc: [this.taut, this.open, this.tide, this.circle], uStar: [this.star, this.flash, this.bass, 0], uRing: r, uKey: this.key % 1 }; }
+}
+// how bright everything else on the wall should be, so that any scene breathes with the piece
+export const breath = A => A ? { drift: .74, stir: mix(.76, .84, A.k), climb: mix(.84, 1.02, A.k), hold: mix(.8, .07, ease(A.k / .9)), arrive: .07 + 1.0 * ease((A.age + .02) / .42) - .10 * ease(A.age / 30), glow: mix(.97, .74, A.k) }[A.name] : 1;
+
+// Drawn along the lines themselves: a bead where each note lands, the light that runs from it, and embers that rise once it has opened
+Figures.prototype.ascent = function (L, dt, m, w) {
+  const { x, K, s } = this, D = this.dawn; if (!D) return; const A = D.arc; L.beads ||= []; L.motes ||= [];
+  for (const f of D.fresh) { const X = f.x * s.mw, Y = f.y * s.mh; this.spark(X, Y, (f.bell ? .55 : .30) + .5 * f.v, f.hue, f.bell || A.tension > .4 ? 2 : 1, 26); L.beads.push({ x: X, y: Y, v: f.v, a: 0, bell: f.bell }); } if (L.beads.length > 60) L.beads.splice(0, L.beads.length - 60);
+  for (const b of L.beads) { b.a += dt; const life = b.bell ? 1.5 : .55, e = 1 - b.a / life; if (e <= 0) { b.dead = 1; continue; } const r = (b.bell ? 1.5 : 1.1) + 1.5 * b.v * e; x.globalAlpha = w * e * e; x.fillStyle = this.col(1, .75, .2); x.beginPath(); x.arc(b.x, b.y, r, 0, 6.2832); x.fill(); if (b.bell) { x.strokeStyle = this.col(.8, .4, .1); x.lineWidth = .6; const l = 5 + 9 * (1 - e); x.beginPath(); x.moveTo(b.x - l, b.y); x.lineTo(b.x + l, b.y); x.moveTo(b.x, b.y - l); x.lineTo(b.x, b.y + l); x.stroke(); } } L.beads = L.beads.filter(b => !b.dead);
+  const rate = A.name === 'arrive' ? 26 * A.open : A.name === 'glow' ? 14 * (1 - A.k) : 0; for (let n = rate * dt; n > 0 && L.motes.length < 90; n--) if (R() < n) { const c = K.all[Math.floor(R() * K.all.length)]; if (!c) break; const p = c.P[Math.floor(R() * c.P.length)]; L.motes.push({ x: p[0], y: p[1], vx: (R() - .5) * 5, vy: -6 - 14 * R(), a: 0, life: 3 + 4 * R(), r: .5 + .9 * R(), h: R() }); }
+  for (const q of L.motes) { q.a += dt; q.vx += Math.sin(q.y * .07 + this.t + q.h * 9) * 9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; const e = Math.sin(Math.PI * clamp(q.a / q.life)); if (q.a > q.life || !K.lit(q.x, q.y)) { q.a = 99; continue; } x.globalAlpha = w * e * .8; x.fillStyle = q.h < .6 ? this.col(.9, .5, .1) : this.col(.3, .9, .2); x.beginPath(); x.arc(q.x, q.y, q.r, 0, 6.2832); x.fill(); } L.motes = L.motes.filter(q => q.a < 90); x.globalAlpha = w;
+};

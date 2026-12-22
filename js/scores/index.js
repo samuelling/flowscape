@@ -1,6 +1,7 @@
 // Music for the wall and for the game, each played by the engine of another of Sam's apps.
 // A score answers: scene(name, movement) with title, plan, dance, rest, bloom, end, free or off; accent(kind, {i, last, x}); skate(speed, x); line(length); level(positions); tone(i, from); close().
 const ALL = [
+  { id: 'ascent', name: 'Ascent', from: 'FlowScape', line: 'Wide synths that climb with her and open when she blooms.', wall: 'Wide synth pads drift, then something stirs, climbs, holds its breath and opens. No two climbs are alike.', get: () => import('./ascent/index.js').then(m => m.ascent) },
   { id: 'chamber', name: 'Chamber band', from: 'The Mutt', line: 'A new piece for every scan, on recorded strings, harp and drums.', wall: 'Slow pieces for strings and harp, written as they play.', get: () => import('./chamber.js').then(m => async (c, o, p) => m.chamber(c, o, p.slow ? { ...p, program: m.slow(p.seed || 1) } : p)) },
   { id: 'frisky', name: 'Music box', from: 'Frisky', line: 'Drawing winds the spring. Her dance lets it run.', wall: 'A modelled music box, pinned with a tune that never lines up the same way twice.', get: () => import('./frisky.js').then(m => m.frisky) },
   { id: 'glass', name: 'Wet glass', from: 'GlassHouse', line: 'Her blades are the finger on the rim.', wall: 'Forty tuned glasses, rubbed and tapped.', get: () => import('./glass.js').then(m => m.glass) },
