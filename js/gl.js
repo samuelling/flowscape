@@ -4,21 +4,25 @@ void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 `;
+const KEY = (fs, vs) => fs + '\n//\n' + (vs || '');
 export class GL {
   constructor(canvas, opts = {}) {
     const g = this.g = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', ...opts });
     if (!g) throw new Error('webgl');
-    this.floatRT = !!g.getExtension('EXT_color_buffer_float'); g.getExtension('EXT_color_buffer_half_float');
+    this.soon = new Map(); this.done = new Set(); this.floatRT = !!g.getExtension('EXT_color_buffer_float'); g.getExtension('EXT_color_buffer_half_float');
     g.bindVertexArray(g.createVertexArray()); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
   }
+  // Asks for a program without waiting for it. On Windows a big one takes a second or more the first time, and whoever asks how it went is held up until it is done
+  begin(fs, vs) { const g = this.g, p = g.createProgram(), sh = [[g.VERTEX_SHADER, vs ? HEAD + vs : VS], [g.FRAGMENT_SHADER, HEAD + fs]].map(([t, s]) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); return o; }); g.linkProgram(p); return { p, sh }; }
+  // several at once, so that they are made side by side. list: [[fs, vs], …]
+  early(list) { for (const [fs, vs] of list) { const k = KEY(fs, vs); if (!this.soon.has(k) && !this.done.has(k)) this.soon.set(k, this.begin(fs, vs)); } }
+  // are they all there? Where the browser can't say, they count as there
+  ready(list) { this.early(list); const g = this.g, K = this.K ??= g.getExtension('KHR_parallel_shader_compile') || false; return !K || g.isContextLost() || list.every(([fs, vs]) => { const e = this.soon.get(KEY(fs, vs)); return !e || g.getProgramParameter(e.p, K.COMPLETION_STATUS_KHR); }); }
+  // and in the background, one after the other, while something else is showing. hush: somebody else needs the machine just now
+  warm(list) { this.ready([]); if (!this.K) return; this.queue = [...(this.queue || []), ...list]; if (this.warming) return; this.warming = true; const next = () => { if (this.hush) return void setTimeout(next, 700); const q = this.queue.shift(); if (!q || this.g.isContextLost()) return void (this.warming = false); const wait = () => this.ready([q]) ? setTimeout(next, 40) : setTimeout(wait, 60); wait(); }; next(); }
   prog(fs, vs) {
-    const g = this.g, p = g.createProgram();
-    for (const [t, s] of [[g.VERTEX_SHADER, vs ? HEAD + vs : VS], [g.FRAGMENT_SHADER, HEAD + fs]]) {
-      const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o);
-      if (!g.getShaderParameter(o, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(o));
-      g.attachShader(p, o);
-    }
-    g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(g.getProgramInfoLog(p));
+    const g = this.g, k = KEY(fs, vs), { p, sh } = this.soon.get(k) || this.begin(fs, vs); this.soon.delete(k); this.done.add(k);
+    if (!g.getProgramParameter(p, g.LINK_STATUS) && !g.isContextLost()) throw new Error(sh.map(o => g.getShaderParameter(o, g.COMPILE_STATUS) ? '' : g.getShaderInfoLog(o)).join('') || g.getProgramInfoLog(p));
     const u = {}, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS) || 0;
     for (let i = 0; i < n; i++) { const a = g.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = { l: g.getUniformLocation(p, a.name), t: a.type }; }
     return { p, u };

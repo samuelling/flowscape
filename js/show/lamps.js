@@ -17,6 +17,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); float h=rise(u
     vec3 e=L.xyz-uEye; float b=dot(e,v), g=sqrt(max(dot(e,e)-b*b,1e-7)); c+=uLc[i]*L.w*((atan((far-b)/(g+.004))+atan(b/(g+.004)))/(g+.004))*.0016; if(b<far){ vec3 x=normalize(uEye+v*(b-sqrt(max(0.,.0004-g*g)))-L.xyz); float ball=smoothstep(.0205,.0185,g); vec4 q=holes(x,i,.05); c=mix(c,(uLc[i]+.3)*(.05+2.*max(q.x,max(q.y,max(q.z,q.w)))),ball); c+=uLc[i]*.00010/(g*g+.0004); } }
   c+=vec3(1.,.96,.9)*uFlash*(.35+.65*max(0.,dot(n,normalize(uN[k]+uA[k]*(uHub.x-p.x)*1.2+uC[k]*(uHub.y-p.y)*1.2)))); o=vec4(c*uK,1); }`;
 export class Lamps {
+  static early = [[FS]];
   constructor(s) { this.s = s; this.t = Math.random() * 60; this.L = [0, 1, 2].map(i => ({ i, x: s.e.hub[0], y: s.e.hub[1], z: .3, vx: 0, vy: 0, vz: 0 })); this.flash = 0; this.lit = 0; this.a = 0; }
   step(dt, real, M) {
     const { s, t } = this, [x0, y0, x1, y1] = s.box, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rx = (x1 - x0) / 2 * .94, ry = (y1 - y0) / 2 * .88, w = s.wind ** 2, [hx, hy] = s.e.hub; this.t += dt * (1 + w * 2.6); this.flash *= Math.exp(-dt * 3.4); this.lit = Math.min(1, this.lit + dt * .5); this.a += dt * (.22 + .10 * M.level + 1.5 * w + 2.4 * this.flash);

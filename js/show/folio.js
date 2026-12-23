@@ -15,7 +15,7 @@ vec4 page(vec2 q,float n,float w,float grown){ float A=uWide/(uHi); vec2 p=vec2(
   body=clamp(body+.10,0.,1.); return vec4(c,body); }
 void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); vec3 P=at3(p,k), v=P-uEye; float px=1.4/float(textureSize(uSurf,0).y)*.9; float ed=texture(uSurf,u).g; vec3 n=facing(u,k,1.3);
   // the two pages lying open, one on each wall
-  vec3 w=P-uF; float s=(dot(w,uG)-uLo)/uHi, x=length(w-uG*dot(w,uG)); float side=dot(w,uX); float onR=step(dot(w,uY)*cos(uRight*.5)-0.,1e3); float ang=atan(dot(w,uY),dot(w,uX)); bool right=ang<uLeft*.5; vec3 c=vec3(0); float q=x/uWide; float li=.45+.75*max(0.,dot(n,normalize(uN[k]+uC[k]*-.8))); 
+  vec3 w=P-uF; float s=(dot(w,uG)-uLo)/uHi, x=length(w-uG*dot(w,uG)); float side=dot(w,uX); float onR=step(dot(w,uY)*cos(uRight*.5)-0.,1e3); float ang=atan(dot(w,uY),dot(w,uX)); if(ang<-1.) ang+=2.*PI; bool right=ang<uLeft*.5; vec3 c=vec3(0); float q=x/uWide; float li=.45+.75*max(0.,dot(n,normalize(uN[k]+uC[k]*-.8))); 
   if(q<1.&&s>0.&&s<1.){ vec4 g=page(vec2(q,s),right?uNum-1.:uNum+5.,px,1.); float shade=1.; for(int i=0;i<5;i++){ if(uPg[i].w<=0.) continue; float t=right?uPg[i].x:uLeft-uPg[i].x; shade*=1.-.75*smoothstep(1.05,.0,t)*smoothstep(1.1,.2,q); } c=g.rgb*shade*uDim*(right?uPg[0].z:uPg[1].z)*(.72+.45*li)+vec3(1.,.93,.82)*.012*shade*li; }
   c+=lift(uPal[2])*(ed*ed*.14)+mix(lift(uPal[4]),vec3(1.,.9,.7),.5)*(.00035/(x*x+.0006))*step(0.,s)*step(s,1.)*.6;
   // and those in the air, nearest last
@@ -23,6 +23,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); vec3 P=at3(p,k
   c=c*(1.-al)+over; o=vec4(c*uK,1); }`;
 const ease = x => x * x * x * (x * (x * 6 - 15) + 10), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(...a); return a.map(v => v / l); };
 export class Folio {
+  static early = [[FS]];
   constructor(s) {
     this.s = s; const [x0, y0, x1, y1] = s.box, hx = s.e.hub[0], c = (s.S.creases || []).find(c => c.tall && !c.cut), W = s.walls; this.num = Math.random() * 40 | 0; const a = s.at3(hx, y0 + (y1 - y0) * .06), b = s.at3(hx, y1 - (y1 - y0) * .06); this.G = unit(b.map((v, i) => v - a[i])); this.F = a.map((v, i) => (v + b[i]) / 2); const H = Math.hypot(...b.map((v, i) => v - a[i])); this.lo = -H / 2; this.hi = H; const eps = .02, R = s.at3(hx + eps * 3, (y0 + y1) / 2), L = s.at3(hx - eps * 3, (y0 + y1) / 2), flat = q => { const d = q.map((v, i) => v - this.F[i]), k = dot(d, this.G); return unit(d.map((v, i) => v - k * this.G[i])); };
     this.X = flat(R); const l = flat(L), N = unit([0, 1, 2].map(i => -this.F[i])); let Y = cross(this.G, this.X); if (dot(Y, N) < 0) Y = Y.map(v => -v); this.Y = Y; let t = Math.atan2(dot(l, Y), dot(l, this.X)); if (t <= 0) t += Math.PI * 2; this.open = t; this.wide = Math.max(.35, Math.min(1.15, Math.max(x1 - hx, hx - x0) * .97)); this.T = [0, 1, 2, 3, 4].map(() => null); this.next = 1.2; this.lit = [1, 1]; this.i = 0; this.dim = 0;

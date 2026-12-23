@@ -41,6 +41,7 @@ void main(){ float rr=dot(q,q), rad=sqrt(rr), a=1.-smoothstep(1.-vE*.9,1.+vE*.7,
   c=c/(1.+.12*max(c.r,max(c.g,c.b))); a*=vQ.w; o=vec4(c*a*uK,a*min(1.,uK)); }`;
 
 export class Marbles {
+  static early = [[GLOW_F, GLOW_V], [FADE], [WAY_F, WAY_V], [WALL], [BALL_F, BALL_V]];
   constructor(s) {
     this.s = s; const { G, g } = s; this.ground = new Ground(s.S, s.K, s.e.asp); const [x0, y0, x1, y1] = this.box = this.ground.box, big = this.big = Math.sqrt(Math.max(.02, (x1 - x0) * (y1 - y0)) / s.e.asp), U = this.unit = clamp(big / .92, .42, 1); this.pit = new Pit(this.ground, MAX); this.bells = new Bells(s.e); this.pit.unit = U; this.H = new Float32Array(MAX * 4); for (let i = 0; i < MAX; i++) this.dress(i);
     this.ox = new Float32Array(MAX); this.oy = new Float32Array(MAX); this.t = rnd() * 40; this.taps = []; this.rain = 0; this.fly = 99; this.spin = rnd() < .5 ? -1 : 1; this.turn = 0; this.order = 0; this.seat = new Int16Array(MAX); this.seats = 0; this.mid = s.e.hub.slice(); this.disc = .4; this.landed = true; this.shock = [0, 0, 9, 0]; this.kick = 0; this.wait = 0; this.curtain = 0; this.room = 200;

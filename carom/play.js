@@ -7,7 +7,7 @@ export class Pinball {
   // arc: the arcade it hangs in; T: the first table
   constructor(arc, T, pad) { Object.assign(this, { arc, A: arc.A, S: arc.surface, T, t: 0, record: false, came: new Map(), dealT: 0 }); this.fresh(T); this.hands = new Hands(this, pad); }
   get id() { return 'carom'; } get photo() { return this.arc.photo; } get paused() { return this.arc.paused; } get best() { return this.arc.best; } get mode() { return 'carom'; } get pics() { return null; }
-  view(stage) { return this.V = new View(stage, this); }
+  view(stage) { return this.V = new View(stage, this); } get early() { return View.early; }
   fresh(T = this.W.T) { const W = this.W = new Carom(T, { seed: 1 + Math.floor(Math.random() * 1e6) }); W.rule = this.arc.rule; W.gentle = this.arc.gentle; this.record = false; this.hands?.again(); this.hands?.was.clear(); if (this.V) { this.V.say = null; this.V.overT = 0; } if (this.arc.C === this) this.arc.W = W; return W; }
   // what the app wants to know
   get lobby() { return this.W.state === 'idle'; } get over() { return this.W.state === 'over'; } get fight() { return !this.lobby && !this.over; }

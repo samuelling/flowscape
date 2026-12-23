@@ -33,6 +33,7 @@ const SPARK_F = `in vec2 q; in vec4 c; out vec4 o; void main(){ float x=max(0.,a
 
 export class Stage {
   constructor(e) { this.e = e; this.G = e.gl; this.g = e.gl.g; this.P = {}; this.on = new Map(); this.q = 1; this.ms = 12; this.since = 26; this.wind = 0; this.ago = 99; this.vao = this.g.getParameter(this.g.VERTEX_ARRAY_BINDING); this.prog('copy', COPY); }
+  static early = [[COPY], [DOWN], [UP], [SPARK_F, SPARK_V]];
   close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); this.G.free(this.lines?.B?.tex); return null; }
   prog(name, fs, vs) { return (this.G.made ||= {})[name] ||= this.G.prog(fs, vs); }   // kept with the canvas, so coming back costs nothing
   // the wall, as this needs it
@@ -68,7 +69,7 @@ export class Stage {
     const U = Object.assign(this.U, { uSurf: e.surf, uSkin: e.skin, uTx: [1 / w, 1 / h], uAsp: e.asp, uHub: e.hub, uT: e.t, uDt: st, uTall: this.tall * s.relief * (s.flip ? -1 : 1), uPal: sm.uPal, uAud: e.aud, uKick: M.kick, uGo: this.ago, uWind: this.wind });
     const keep = new Set(on.map(o => o[0])); for (const [C, x] of this.on) if (!keep.has(C)) { x.free?.(); this.on.delete(C); }
     g.bindFramebuffer(g.FRAMEBUFFER, this.c.f); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
-    for (const [C, k, inn] of on) { let x = this.on.get(C); if (!x) this.on.set(C, x = new C(this)); x.step?.(st, dt, M); U.uK = k * inn * inn * (3 - 2 * inn); x.draw(U, this.c); }
+    for (const [C, k, inn] of on) { let x = this.on.get(C); if (!x) { if (C.early && e.patient && !this.G.ready(C.early)) continue; this.on.set(C, x = new C(this)); } x.step?.(st, dt, M); U.uK = k * inn * inn * (3 - 2 * inn); x.draw(U, this.c); }
     this.plain(); this.glow(); if (!into) return; if (beneath !== undefined) G.draw(this.prog('copy', COPY), into, into.w, into.h, beneath ? { uSrc: e.vid, uTx: [1 / into.w, 1 / into.h], uGain: beneath, uPow: 2.2, uFit: e.vidAsp > e.asp ? [e.asp / e.vidAsp, 1] : [1, e.vidAsp / e.asp] } : { uSrc: e.none, uTx: [1 / into.w, 1 / into.h], uGain: 0, uPow: 1, uFit: [1, 1] });
     this.add(); G.draw(this.prog('copy', COPY), into, into.w, into.h, { uSrc: this.c, uTx: [1 / into.w, 1 / into.h], uGain: 1, uPow: 1, uFit: [1, 1] }); this.plain();
   }

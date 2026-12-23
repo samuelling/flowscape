@@ -52,6 +52,7 @@ const LF = NOISE + ROOM + `uniform float uMir,uGone,uFoot; uniform int uOn; in v
   else { float e=max(abs(q.x)*.9+q.y*.35,-q.y*.95); if(e>.72) discard; float fl=pow(abs(cos(f.z*1.7)),6.); vec3 g=lift(uPal[int(f.y*4.99)]); c=g*g*(.16+2.4*fl)*(.6+.4*vn(vec3(q*3.,f.y*40.)))*f.x+vec3(1.)*pow(fl,6.)*f.x*.8; c*=smoothstep(.72,.66,e); }
   o=vec4(c*(1.-solid*.93)*uK,1); }`;
 export class Nave {
+  static early = [[FS], [LF, LV]];
   constructor(s) {
     const { S, g } = s; this.s = s; this.P = [-9, -9, -9, -9]; this.i = 0; let n = 0, m = 0; for (let j = 0; j < S.mask.length; j += 7) if (S.mask[j]) { m++; if (Math.abs(S.surf[j * 4]) > .25) n++; } this.gone = n / (m || 1) < .45 ? 1 : 0; this.foot = things(s).floor;
     const X = s.at3(...s.e.hub), l = Math.hypot(...X), w = X.map(v => v / l), up = [0, -1, 0], a = [up[1] * w[2] - up[2] * w[1], up[2] * w[0] - up[0] * w[2], up[0] * w[1] - up[1] * w[0]], q = Math.hypot(...a); a.forEach((v, i) => a[i] = -v / q); const b = [w[1] * a[2] - w[2] * a[1], w[2] * a[0] - w[0] * a[2], w[0] * a[1] - w[1] * a[0]], f = b[1] > 0 ? -1 : 1, B = b.map(v => v * f), k = .035; this.ax = new Float32Array([...a, ...B.map((v, i) => v * Math.cos(k) - w[i] * Math.sin(k)), ...w.map((v, i) => v * Math.cos(k) + B[i] * Math.sin(k))]);   // looking up a little

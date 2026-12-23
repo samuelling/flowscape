@@ -17,6 +17,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); float x=(p.x-u
   else { float a=-d; float f=web(vec2(q.x*9.,(y*2.-q.y)*13.),uT*1.0+9.); c+=mix(top,sea,.65)*f*.075*exp(-a*7.)*(.4+.6*max(0.,dot(n,normalize(uN[k]*.7+down*.8)))); c+=sea*.03*exp(-a*9.); float wet=smoothstep(w.w-.015,w.w+.02,p.y); c+=sea*wet*(.015+.24*pow(max(0.,n.y*.6+dot(n,uN[k])*.8),20.)*vn(vec3(p*vec2(60.,7.)-vec2(0.,uT*1.6),1.)))+top*ed*ed*wet*.07; c+=top*uFlash*.05*exp(-a*2.); }
   c=c*(1.-B.a)+B.rgb*lit; float l=abs(d); c+=(top+.25)*(exp(-l*340.)*1.25+exp(-l*70.)*.12)*(.75+.5*w.y)*(1.-.35*B.a); c+=sea*exp(-max(d,0.)*48.)*step(0.,d)*.16; o=vec4(c*uK,1); }`;
 export class Flood {
+  static early = [[FS], ...Whale.early];
   constructor(s) { this.s = s; this.h = new Float32Array(N); this.f = new Float32Array(N + 1); this.foam = new Float32Array(N); this.wet = new Float32Array(N).fill(.6); this.D = new Float32Array(N * 4); this.level = .04; this.surge = 0; this.dust = new Dust(s, 1400); this.t = 0; this.half = s.G.tex({ w: N, h: 1, ifmt: 'RGBA16F' }); this.B = things(s); this.whale = new Whale(s); this.pic = new Solid(s); this.under = 0; this.flash = 0; this.stay = 0; const [, y0, , y1] = s.box; this.foot = Math.min(.5, y1 + .01); this.high = this.foot - y0; }
   free() { this.s.G.free(this.half); this.whale.free(); this.pic.free(); }
   resize() { this.pic?.size(); }

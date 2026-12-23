@@ -65,6 +65,7 @@ class Heap {
 }
 
 export class View extends Brush {
+  static early = [...Brush.early, [FIELD], [PARTS, QUAD], [BULBF, BULB], [HALOF, BULB]];
   // game: { W: the pinball (world.js), A: the arena of this wall, step(dt), heard(events), paint?(view, U, c), paused, photo, record, tip() }
   constructor(stage, game) {
     super(stage, game, game.A); const { G } = stage; Object.assign(this.P, G.carom ||= { field: G.prog(FIELD), parts: G.prog(PARTS, QUAD), bulb: G.prog(BULBF, BULB), halo: G.prog(HALOF, BULB) });

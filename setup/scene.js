@@ -95,7 +95,7 @@ export class Room {
     const P = [], I = [], F = .012, tick = (p, d) => this.strip(P, I, p.clone().addScaledVector(d, -.07), p.clone().addScaledVector(d, .07), .006); this.tags = [];
     if (this.step === 'projector') { const x = .98, a = V(x, F, .24), b = V(x, F, L.z); this.strip(P, I, a, b, .007); tick(a, V(1, 0, 0)); tick(b, V(1, 0, 0)); this.tags.push({ p: V(x, F, (a.z + b.z) / 2), k: 'far' }); const c = V(-W / 2, y + H / 2 + .07, .30), d = V(W / 2, y + H / 2 + .07, .30); this.strip(P, I, c, d, .007); tick(c, V(0, 1, 0)); tick(d, V(0, 1, 0)); this.tags.push({ p: c.clone().lerp(d, .5), k: 'wide' }); }
     if (this.step === 'camera') { const zz = this.phone.position.z, a = V(0, F, zz), b = V(this.phone.position.x, F, zz); this.strip(P, I, V(0, F, .5), V(0, F, zz + .1), .004); this.strip(P, I, a, b, .010); tick(b, V(0, 0, 1)); this.tags.push({ p: a.clone().lerp(b, .5).add(V(0, 0, .16)), k: 'aside' }); }
-    if (this.step === 'gear') this.tags.push({ p: this.proj.position.clone().add(V(0, .17, 0)), t: 'Projector' }, { p: this.mac.position.clone().add(V(0, .33, 0)), t: 'Mac' }, { p: this.phone.position.clone().add(V(0, .12, 0)), t: 'Camera' }, { p: V(0, 2.02, .3), t: 'Something to light' });
+    if (this.step === 'gear') this.tags.push({ p: this.proj.position.clone().add(V(0, .17, 0)), t: 'Projector' }, { p: this.mac.position.clone().add(V(0, .33, 0)), t: this.pc ? 'PC' : 'Mac' }, { p: this.phone.position.clone().add(V(0, .12, 0)), t: 'Camera' }, { p: V(0, 2.02, .3), t: 'Something to light' });
     set(this.dims, P.length ? P : [0, 0, 0], P.length ? I : [0, 0, 0]);
   }
   // each object as the projector sees it, so its light can be drawn inside its own outline

@@ -20,10 +20,10 @@ export class Arcade {
   // remote: the phones, which belong to the whole app
   constructor(e, surface, { pad = null, photo = 0, best = 0, bests = {}, remote = null, gentle = false, bare = false } = {}) {
     Object.assign(this, { e, surface, pad, photo, bests: { kessler: best, ...bests }, C: null, mode: 'menu', focus: 0, paused: false, rule: 'together', gentle, bare, sound: null, remote, record: false, t: 0, pics: {} }); this.onchange = this.onpick = this.onbest = null;
-    this.A = arenaOf(surface, e.hub || [0, 0]); this.players = new Players(this, pad); this.tiles = bare ? [] : this.hang(); this.attract(); e.s.layers = {}; e.begin(); e.order = []; this.host_(); this.look(); if (!bare) this.dealer = new Dealer(this.A, surface);
+    this.A = arenaOf(surface, e.hub || [0, 0]); this.players = new Players(this, pad); this.tiles = bare ? [] : this.hang(); this.attract(); e.s.layers = {}; e.begin(); e.order = []; this.host_(); this.look(); if (!bare) this.dealer = new Dealer(this.A, surface); if (!bare) import('../carom/view.js').then(m => { if (!this.dead) e.gl.warm(m.View.early); }).catch(() => {});
   }
   // the wall in the hands of the menu and Kessler, or of the machine
-  host_() { const me = this; this.e.host(function (stage) { if (me.C) return me.V = me.C.view(stage); me.V = new View(stage, me); me.pics = {}; me.V.t = 9; me.look(); return me.V; }); }
+  host_() { const me = this, make = function (stage) { if (me.C) return me.V = me.C.view(stage); me.V = new View(stage, me); me.pics = {}; me.V.t = 9; me.look(); return me.V; }; make.early = me.C ? me.C.early : View.early; this.e.host(make); }
   get best() { return this.bests[this.C ? 'carom' : 'kessler'] || 0; } set best(v) { this.bests[this.C ? 'carom' : 'kessler'] = v; }
   get calm() { return this.mode === 'menu'; }
   get fight() { return this.C ? this.C.fight : this.W.state === 'wave' || this.W.state === 'round'; } get lobby() { return this.C ? this.C.lobby : this.W.state === 'lobby'; } get over() { return this.W.state === 'over'; }
@@ -38,14 +38,14 @@ export class Arcade {
   select(i) { i = (i + GAMES.length) % GAMES.length; if (i === this.focus) return; this.focus = i; this.look(); this.sound?.hit('tap', { gain: .3, rate: 1.4 }); this.onchange?.(); }
 
   // ---- Kessler, on this wall
-  fly(sound) { this.mode = 'kessler'; this.sound = sound; this.fresh(); this.V.goal = 0; this.V.t = 0; sound?.s('scene', 'title', 0); this.invite(); this.onchange?.(); }
-  fresh() { this.W = new World(this.A, { mode: this.rule, gentle: this.gentle }); this.paused = this.record = false; this.players.again(); this.V.say = null; this.V.overT = 0; }
+  fly(sound) { this.mode = 'kessler'; this.sound = sound; this.fresh(); if (this.V) { this.V.goal = 0; this.V.t = 0; } sound?.s('scene', 'title', 0); this.invite(); this.onchange?.(); }
+  fresh() { this.W = new World(this.A, { mode: this.rule, gentle: this.gentle }); this.paused = this.record = false; this.players.again(); if (this.V) { this.V.say = null; this.V.overT = 0; } }
   // ---- Carom: the first table is usually laid by the time anybody asks for it
   async table(sound) { if (this.dealing || !this.dealer) return; this.dealing = true; this.onchange?.(); let T = null, P = null; try { [T, P] = await Promise.all([this.dealer.take(), import('../carom/play.js')]); } catch (e) { console.warn('carom', e); } this.dealing = false; if (this.dead || !this.calm) return; if (!T) { this.onchange?.(); return false; } this.mode = 'carom'; this.sound = sound; this.C = new P.Pinball(this, T, this.pad); this.players = this.C.hands; this.W = this.C.W; this.paused = false; this.host_(); sound?.s('scene', 'title', 0); this.invite(); this.onchange?.(); return true; }
   setRule(r) { if (r === this.rule) return; if (this.C) return this.C.setRule(r); this.rule = r; this.fresh(); this.sound?.s('scene', 'title', 0); this.onchange?.(); }
   setGentle(on) { this.gentle = on; if (this.C) return this.C.setGentle(on); const W = this.W; if (this.calm || W.gentle === on) return; if (W.state === 'lobby' || W.state === 'over') { this.fresh(); this.sound?.s('scene', 'title', 0); } this.onchange?.(); }
   pause(on = !this.paused) { if (this.calm || this.lobby || this.over || on === this.paused) return; this.paused = on; this.players.keys.clear(); if (this.C) this.players.key(null); this.sound?.dip(on ? .3 : 1, on ? 1e5 : 0, .3); this.sound?.wind?.(0); this.sound?.roll?.(0); this.onchange?.(); }
-  back() { this.mode = 'menu'; this.paused = false; this.shut(); this.players.seats.clear(); this.players.phones.clear(); if (this.C) { this.C.close(); this.C = null; this.players = new Players(this, this.pad); this.attract(); this.host_(); } else this.attract(); this.V.say = null; this.look(); this.sound?.s('scene', 'off'); this.sound = null; this.onchange?.(); }
+  back() { this.mode = 'menu'; this.paused = false; this.shut(); this.players.seats.clear(); this.players.phones.clear(); if (this.C) { this.C.close(); this.C = null; this.players = new Players(this, this.pad); this.attract(); this.host_(); } else this.attract(); if (this.V) this.V.say = null; this.look(); this.sound?.s('scene', 'off'); this.sound = null; this.onchange?.(); }
   // While a game is on, what the phones do goes to it. They take a seat like everybody else, by pressing something
   invite() {
     const R = this.remote, P = this.players; if (!R) return; const say = id => m => R.say(id, m), told = id => { const u = R.U.get(id); if (u) R.tell(u); };

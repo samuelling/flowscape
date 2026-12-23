@@ -30,6 +30,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); vec3 P=at3(p,k
 const RAYS = `uniform sampler2D uSrc; uniform vec2 uTx,uFrom; uniform float uGain; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uTx,d=(uFrom-u)/26.*.92; vec3 c=vec3(0); float w=1.; vec2 q=u+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5); for(int i=0;i<26;i++){ vec4 s=texture(uSrc,q); float l=max(s.r,max(s.g,s.b)); c+=s.rgb*s.a*w*smoothstep(.45,1.3,l); w*=.955; q+=d; } o=vec4(c/26.*uGain,1); }`;
 
 export class Breach {
+  static early = [[VOID], [FS, VS], [RAYS]];
   constructor(s) {
     this.s = s; const { g } = s, asp = s.e.asp, S = s.S, cells = shatter(s), V = []; this.dust = new Dust(s, 700); this.key = Math.random() * 9;
     this.B = cells.map((c, i) => { const [x, y] = s.p(c.x, c.y), Q = c.Q.map(q => [q[0] / S.mw * asp, q[1] / S.mh]), th = .016 + .034 * Math.random() ** 2; let area = 0; Q.forEach((a, j) => { const b = Q[(j + 1) % Q.length]; area += a[0] * b[1] - a[1] * b[0]; }); if (area < 0) Q.reverse(); const n = Q.length, r = Math.min(...Q.map(q => Math.hypot(...q))), ins = Math.max(.6, 1 - .0021 / (r + .001)), F = Q.map(q => [q[0] * ins, q[1] * ins]), tri = (a, b, c2, N) => { for (const p of [a, b, c2]) V.push(...p, ...N, i); };

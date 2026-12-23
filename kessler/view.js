@@ -94,6 +94,7 @@ void main(){ int k=int(A.w+.5); float r=length(q),px=max(fwidth(q.x),1e-4);
   c*=smoothstep(1.,.90,max(abs(q.x),abs(q.y))/uBig); o=vec4(c,al); }`;
 
 export class View extends Brush {
+  static early = [...Brush.early, [FIELD], [ROCK, QUAD], [SHIP, QUAD], [THINGS, QUAD]];
   // game: { W (the world), step(dt, M), calm (no words, for the menu), photo (how much of the wall itself to show, on a screen), words }
   constructor(stage, game) {
     super(stage, game, game.W.A); const { G } = stage, A = this.A; Object.assign(this.P, G.kessler ||= { field: G.prog(FIELD), rock: G.prog(ROCK, QUAD), ship: G.prog(SHIP, QUAD), thing: G.prog(THINGS, QUAD) });

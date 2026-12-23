@@ -13,6 +13,7 @@ const SHADEF = `in vec2 q; uniform vec4 uBox,uTint; out vec4 o; void main(){ vec
 const PICTF = `in vec2 q; uniform sampler2D uImg; uniform vec4 uTint,uCrop; out vec4 o; void main(){ vec3 c=pow(texture(uImg,uCrop.xy+q*uCrop.zw).rgb,vec3(2.2)); o=vec4(c*uTint.rgb*uTint.a,uTint.a); }`;
 
 export class Brush {
+  static early = [[WAVE], [LINEF, LINES], [PICTF, PICT], [SHADEF, PICT]];
   // A: what is solid, as { asp, at(x, y), normal(x, y) }. Whoever draws with this puts it into this.sdf as a texture too, below 0 inside
   constructor(stage, game, A) {
     this.s = stage; this.game = game; this.A = A; const { G } = stage; this.P = { ...(G.brush ||= { wave: G.prog(WAVE), line: G.prog(LINEF, LINES), pict: G.prog(PICTF, PICT), shade: G.prog(SHADEF, PICT) }) }; this.wh = 168; this.ww = Math.round(168 * A.asp); this.w0 = G.target({ w: this.ww, h: this.wh, ifmt: 'RGBA16F' }); this.w1 = G.target({ w: this.ww, h: this.wh, ifmt: 'RGBA16F' });

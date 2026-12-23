@@ -38,6 +38,7 @@ void main(){ vec2 u=U2(vC); if(vP.z<uHide&&texture(uThing,u).r>.5) discard; floa
   vec3 K=normalize(vec3(-.45,.62,.64)); vec3 moon=mix(vec3(.90,.96,1.),lift(uPal[2]),.4); float kd=max(0.,dot(n,K)), sp=pow(max(0.,dot(reflect(-K,n),vec3(0,0,1))),26.), sheet=smoothstep(.50,.85,fbm(vec3(vP.x*52.,vP.y*7.+uT*3.2,vP.z*30.))); vec3 air=a*(sea*.10+moon*(.09+1.05*kd))+moon*sp*.55+moon*sheet*(.08+.42*kd)*.45+lift(uPal[1])*rim*.34; c=mix(air,c,under); c=mix(c,vec3(.01),ey); c+=vec3(.75,.95,1.)*exp(-abs(vC.y-w.x)*110.)*.9; o=vec4(c,1); }`;
 
 export class Whale {
+  static early = [[FS, VS]];
   constructor(s) { this.s = s; const { g } = s, V = body(); this.n = V.length / 10; this.vb = g.createBuffer(); this.va = g.createVertexArray(); g.bindVertexArray(this.va); g.bindBuffer(g.ARRAY_BUFFER, this.vb); g.bufferData(g.ARRAY_BUFFER, V, g.STATIC_DRAW); for (const [i, c, o] of [[0, 3, 0], [1, 3, 12], [2, 4, 24]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, c, g.FLOAT, false, 40, o); } g.bindVertexArray(s.vao); { const [x0, y0, x1, y1] = s.box; this.L = .84 * Math.min(1, (y1 - y0) / .86, (x1 - x0) / 1.25); this.roof = y0; } this.ph = 0; this.fin = 0; this.beat = 1; this.do = 'away'; this.t = 0; this.wait = 4; this.P = [9, 9, 0]; this.F = [1, 0, 0]; this.U = [0, 1, 0]; this.curl = 0; this.side = Math.random() < .5 ? -1 : 1; }
   free() { const { g } = this.s; g.deleteBuffer(this.vb); g.deleteVertexArray(this.va); }
   // sets off from one side, swims past, and is gone

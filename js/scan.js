@@ -122,12 +122,25 @@ export class CameraEye {
   }
   // several frames together, for a cleaner picture
   async photo(k = 1) { if (k < 2) return new Uint8Array(await this.read()); const n = this.width * this.height * 4, o = new Float32Array(n); for (let f = 0; f < k; f++) { const d = await this.read(); for (let i = 0; i < n; i++) o[i] += d[i]; } return Uint8Array.from(o, v => v / k + .5); }
+  // Held still, the camera has to see the wall as brightly as it did by itself. On Windows many cameras name an exposure that is not the one they were using, so this looks again, turns it up or down to match, and hands it back if that fails
   async lockExposure() {
+    const see = async () => { await sleep(320); const d = await this.read(), s = [1, 1, 1]; for (let j = 0; j < d.length; j += 28) for (let k = 0; k < 3; k++) s[k] += d[j + k]; return s; }, light = c => c[0] + c[1] + c[2], off = (a, b) => Math.abs(Math.log(a / b));
     try {
-      const t = this.v.srcObject.getVideoTracks()[0], cap = t.getCapabilities?.() || {}, a = {};
-      if (cap.exposureMode?.includes('manual')) { a.exposureMode = 'manual'; const e = t.getSettings().exposureTime; if (e) a.exposureTime = e; }
-      if (cap.whiteBalanceMode?.includes('manual')) a.whiteBalanceMode = 'manual';
-      if (Object.keys(a).length) await t.applyConstraints({ advanced: [a] }); return t.getSettings().exposureMode === 'manual';
-    } catch { return false; /* pattern and inverse pairs cope without a lock */ }
+      const t = this.v.srcObject.getVideoTracks()[0], cap = t.getCapabilities?.() || {}, now = t.getSettings(), put = a => t.applyConstraints({ advanced: [a] }); let was = null;
+      if (cap.whiteBalanceMode?.includes('manual')) {
+        was = await see(); this.held = ['whiteBalanceMode']; await put({ whiteBalanceMode: 'manual', ...(now.colorTemperature ? { colorTemperature: now.colorTemperature } : {}) }); const c = await see();
+        if (off(c[0] / c[1], was[0] / was[1]) > .12 || off(c[2] / c[1], was[2] / was[1]) > .12) await this.letGo();   // it went blue or orange: rather a camera that corrects itself
+      }
+      if (!cap.exposureMode?.includes('manual')) return false;
+      was ||= await see(); const { min = 1, max = 1e4 } = cap.exposureTime || {}, tried = []; let e = now.exposureTime;
+      this.held = [...(this.held || []), 'exposureMode']; for (let n = 0; n < 7; n++) {
+        await put({ exposureMode: 'manual', ...(e ? { exposureTime: e } : {}) }); const q = light(await see()) / light(was); tried.push([off(q, 1), e]); if (off(q, 1) < .1 || !e || !cap.exposureTime) break;
+        const to = Math.min(max, Math.max(min, e * Math.min(6, Math.max(1 / 6, q ** -2)))); if (tried.some(x => off(x[1], to) < .06)) break; e = to;
+      }
+      tried.sort((a, b) => a[0] - b[0]); const [far, best] = tried[0]; if (far > .45) { await this.letGo('exposureMode'); return false; }   // more than half as bright again, or a third darker
+      if (best !== e) { await put({ exposureMode: 'manual', exposureTime: best }); await sleep(320); } return t.getSettings().exposureMode === 'manual';
+    } catch { await this.letGo(); return false; /* pattern and inverse pairs cope without a lock */ }
   }
+  // A webcam keeps what it was told, even for the next program that opens it, so afterwards it goes back to looking after itself
+  async letGo(...only) { const k = (this.held || []).filter(x => !only.length || only.includes(x)); this.held = (this.held || []).filter(x => !k.includes(x)); try { if (k.length) await this.v.srcObject.getVideoTracks()[0].applyConstraints({ advanced: [Object.fromEntries(k.map(x => [x, 'continuous']))] }); } catch { /* it has gone */ } }
 }

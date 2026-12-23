@@ -47,6 +47,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); vec4 S=texture(uSurf,u); float 
   o=vec4(c*lit*uK,1); }`;
 
 export class Liquid {
+  static early = [...Fluid.early, [DROP_F, DROP_V], [SOFT], [LESS], [WET], [FS]];
   constructor(s) {
     this.s = s; this.ground = new Ground(s.S, s.K, s.e.asp); const [x0, y0, x1, y1] = this.box = this.ground.box, big = Math.sqrt(Math.max(.02, (x1 - x0) * (y1 - y0)) / s.e.asp); this.unit = clamp(big / .92, .42, 1); this.fluid = new Fluid(s, this.ground, this.box, { rows: 240 }); this.t = rnd() * 40; this.taps = []; this.wait = 0; this.fly = 99; this.shock = [0, 0, 9, 0]; this.kick = 0; this.age = 0; this.down = 1; this.bright = 1; this.hop = 0; this.hue = rnd() * 6.28; this.resize();
   }

@@ -112,14 +112,26 @@ void main(){ vec2 uv=gl_FragCoord.xy*uTx; vec2 c=texture(uPrev,uv).rg, s=vec2(0)
   if(uSeed>1.) q=vec2(1.,0.); if(uSeed>0.) q=mix(q,vec2(.5,.35),clamp(sp+step(.75,f.g)*step(.6,h21(floor(uv/uTx/4.)+uSeed))*uEdges*2.,0.,1.));
   o=vec4(clamp(q,0.,1.),0,1); }`;
 
-const FINAL = NOISE + PAL + `
-uniform sampler2D uWarp,uSurf,uDye,uRd,uBub,uVid; uniform vec2 uRes,uGrid,uCen,uNudge,uTx;   // sixteen pictures at once is all a Mac will read, and with uHand this is sixteen
+// ---- what the projector shows. Every wash and every fractal has a program of its own, and all of them add up in one picture; the last program lays that under whatever is alive, and fits it to the stone.
+// They used to be one program. Windows took more than a minute to get that ready, and a Mac had to carry all of it about for the sake of one
+const BASE = NOISE + PAL + `
+uniform sampler2D uWarp,uSurf,uDye,uRd,uBub,uVid; uniform vec2 uRes,uGrid,uCen,uNudge,uTx;   // sixteen pictures at once is all that many computers will read
 uniform float uLay[24],uIn[24],uCr,uFigOn,uPic; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform sampler2D uEcho; uniform vec4 uAud; uniform vec2 uEx,uHub;
 uniform sampler2D uFig,uSmoke,uAura,uCams,uGeo; uniform vec4 uGrow[2]; uniform vec2 uGs; uniform vec4 uWave[6]; uniform float uWamp[6]; uniform float uSwell,uReveal,uCamOn,uKick;
-uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; uniform sampler2D uTint; out vec4 o;
+uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; uniform sampler2D uTint,uSum; uniform float uSumOn; out vec4 o;
 ${WARP}
 float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
 vec3 normalAt(vec2 u){ vec2 d=uTx*1.5; return normalize(vec3(H(u-vec2(d.x,0))-H(u+vec2(d.x,0)),H(u-vec2(0,d.y))-H(u+vec2(0,d.y)),.09)); }
+// figures: only what is drawn, what it leaves behind, and the stone it happens to light
+vec3 lift(vec3 c){ return c/max(max(c.r,max(c.g,c.b)),.05)*.9; }
+${TOUCH}
+// where a pixel of the projector lies on the surface (at), and where its light is read from once a hand has moved it (u, p). The stone stays where it is
+struct Spot { vec2 u,p,at,p0,D; vec4 hd; float h,on; vec3 n; };
+Spot spot(){ Spot s; vec2 q=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes; vec4 w=uIdent>.5?vec4(q,1,1):warpAt(q); s.u=(w.xy-.5)/uZoom+.5+uNudge; s.on=w.z;
+  s.p=(s.u-.5)*vec2(uAsp,1.); s.h=H(s.u); s.n=normalAt(s.u); s.at=s.u; s.p0=s.p; s.D=vec2(0); s.hd=vec4(0);
+  if(uHandOn>.01){ s.hd=texture(uHand,s.u); s.D=carried(s.p,s.hd); s.p+=s.D; s.u=s.p/vec2(uAsp,1.)+.5; } return s; }
+`;
+const LIGHTS = BASE + `
 vec3 undertow(vec2 u,vec3 n){ vec3 c=texture(uDye,u).rgb; vec2 d=uTx*2.5; vec3 w=vec3(.4,.5,.3);
   float gx=dot(texture(uDye,u+vec2(d.x,0)).rgb-texture(uDye,u-vec2(d.x,0)).rgb,w), gy=dot(texture(uDye,u+vec2(0,d.y)).rgb-texture(uDye,u-vec2(0,d.y)).rgb,w);
   vec3 m=normalize(vec3(-gx*1.6,-gy*1.6,.18)+n*vec3(.5,.5,.2)); float s=pow(max(dot(m,normalize(vec3(.5*sin(uT*.1),-.6,.75))),0.),26.);
@@ -160,8 +172,28 @@ vec3 vespers(vec2 u,vec2 p,vec3 n,float h){ float lum=.45+.55*texture(uSurf,u).a
   for(int i=0;i<4;i++){ vec4 w=uWisp[i]; if(w.z<.002) continue; vec2 d=w.xy-p; float r2=dot(d,d); vec3 L=normalize(vec3(d,.13)); c+=mix(gl,uPal[0]*1.4+gl*.4,smoothstep(.0,.35,r2))*w.z*max(dot(normalize(n*vec3(1.5,1.5,1.)),L),0.)*(.020/(r2+.022))*.30*lum; }
   return c; }
 vec3 hush(vec3 c,vec2 p,float h,vec2 u){ float f=fbm(vec3(p*1.5,uT*.035+20.)); float k=smoothstep(.40,.66,f+.10*texture(uSurf,u).g); return mix(c,c*k*1.15+uPal[0]*.02,uHush); }
-// figures: only what is drawn, what it leaves behind, and the stone it happens to light
-vec3 lift(vec3 c){ return c/max(max(c.r,max(c.g,c.b)),.05)*.9; }
+// ---- fractals. A pulse travels outward along whatever has an edge.
+vec3 rim(vec2 u,vec2 p){ float e=smoothstep(.45,.95,texture(uSurf,u).g),r=length(p-uHub); return pal(uT*.02+r*.7+.45)*e*(.06+(.5+.6*uAud.x)*pow(.5+.5*sin(r*9.-uT*.9),6.)); }
+vec3 afterglow(vec2 u,vec2 p){ vec3 c=texture(uEcho,u).rgb,b=vec3(0); for(int k=0;k<12;k++){ float a=float(k)*2.39996,s=sqrt(float(k)+.6)*4.2; b+=texture(uEcho,u+vec2(cos(a),sin(a))*uEx*s).rgb; } return c*c*1.6+c*.15+b/12.*.55*uGlow+rim(u,p)*.35; }
+mat2 turn(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+vec3 filigree(vec2 u,vec2 p,vec3 n,float h){ mat2 R=turn(uT*.021); vec2 q=R*(p-uHub)*(2.3+.5*sin(uT*.047)-.12*uAud.x)/uScale; q+=R*n.xy*.14+q*h*.16; float r0=dot(q,q); if(r0>2.4) q*=2.4/r0;   // turned inside out beyond its rim, so it covers everything
+ 
+  float a=uT*.031; vec2 k=.7885*vec2(cos(a+2.1),sin(a+2.1))+h*.028*vec2(cos(uT*.09),sin(uT*.07)); vec2 z=q,dz=vec2(1,0); float m=dot(z,z),i=0.,tr=9.,t2=9.;
+  for(int j=0;j<72;j++){ dz=2.*vec2(z.x*dz.x-z.y*dz.y,z.x*dz.y+z.y*dz.x); z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+k; m=dot(z,z); tr=min(tr,abs(length(z-.35)-.28)); t2=min(t2,min(abs(z.x),abs(z.y))); if(m>256.) break; i+=1.; }
+  if(m>256.){ float sm=i-log2(log2(m)*.125), d=.5*sqrt(m)*log(m)/max(length(dz),1e-6), g=.0070/(d+.0045); g*=sqrt(min(g,1.5)); return pal(sm*.045+uT*.018)*g*(.75+.5*uAud.y)*uGlow+vec3(1)*pow(min(g,1.6),4.)*.05+rim(u,p)*.7; }
+  return pal(tr*.9+uT*.02+.3)*(.004/(tr*tr*1.2+.006)*.12+.0014/(t2+.004))*.6*uGlow+rim(u,p)*.7; }
+// a solid fractal of nested spheres, seen where the scanned surface cuts through it: tracery that slides as the slice moves
+vec3 infinite(vec2 u,vec2 p,vec3 n,float h){ vec2 q=turn(.35*sin(uT*.017))*(p-uHub)*(1.75+.25*sin(uT*.031))/uScale; vec3 z=vec3(q+n.xy*.10,.38+.26*sin(uT*.045)+h*.34);
+  vec3 k=vec3(.66+.14*sin(uT*.023),.66+.14*sin(uT*.019+2.),.40+.08*sin(uT*.029+4.)); float sc=1.,px=1.1/uRes.y*1.75; vec3 c=vec3(0); float r=length(p-uHub);
+  for(int j=0;j<7;j++){ float f=float(j),r2=max(dot(z,z),1e-3); z=abs(z)/r2-k; sc/=r2; float d=min(abs(z.x),abs(z.y))/max(sc,.25); float wide=.0042*exp(-f*.30);
+    float g=wide/(d+px*.6); g*=min(g,1.4); float beat=mix(uAud.x,uAud.z,f/6.); float w=.5+.5*sin(r*6.-uT*.5+f*1.1+h*2.); c+=pal(f*.17+uT*.018+r*.25)*g*(.10+.75*w*w+.55*beat)*exp(-f*.16)*smoothstep(26.,5.,sc*px*22.); }
+  return c*uGlow*1.1+rim(u,p)*.6; }
+`;
+const RAW = { 0: 'undertow(u,n)', 1: 'slick(u,p,n,h)', 2: 'cortex(u,p,h)', 3: 'tide(u,p,h)', 4: 'lichen(u,n,h)', 5: 'bubbles(u,p)', 6: 'video(u)', 7: 'vespers(u,p,n,h)', 15: 'afterglow(u,p)', 16: 'filigree(u,p,n,h)', 17: 'infinite(u,p,n,h)' };
+// one of them. A new one seeps in along the relief
+const light = i => LIGHTS + `void main(){ Spot s=spot(); vec2 u=s.u,p=s.p; float h=s.h,k=1.; vec3 n=s.n; if(uIn[${i}]<1.){ float seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[${i}]*1.24-.12); } vec3 c=${RAW[i]}; ${i < 5 ? 'c=hush(c,p,h,u);' : ''} o=vec4(c*uLay[${i}]*k,1.); }`;
+const LIGHT = Object.fromEntries(Object.keys(RAW).map(i => [i, light(+i)]));
+const FINAL = BASE + `
 // A skin that grows. Each cell waits for the front to reach its own centre, then opens; uGrow is front, back, weight, seed
 vec3 growth(vec2 u,vec2 p,vec3 n,vec3 A,vec3 B,vec3 C){ vec3 sum=vec3(0); float id=texelFetch(uGeo,ivec2(clamp(u,vec2(0),vec2(.9999))*uGs),0).b, e=texture(uGeo,u).a; vec2 q0=p+n.xy*.018; float clear=smoothstep(.4,2.2,e)*step(.0005,id);
   for(int k=0;k<2;k++){ vec4 G=uGrow[k]; if(G.z<=0.) continue; vec4 gg=texture(uGeo,u); float a0=k==0?gg.r:gg.g; if(a0>G.x+60.||a0<G.y-60.) continue;
@@ -185,35 +217,12 @@ vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.6
   if(ring>.001) for(int k=0;k<6;k++){ vec4 w=uWave[k]; if(uWamp[k]<=0.) continue; float D=distance(p,w.xy),x=(D-w.z*.34)/(.035+.03*w.z); float b=exp(-x*x)*exp(-w.z*.75)*uWamp[k]*ring; c+=(w.w>.5?C:mix(A,B,.35))*b*(ed*ed*2.2+.10*max(0.,dot(n,normalize(vec3(p-w.xy,.25)))))*uReveal*1.6; }
   if(cr>.001&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=cr*A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
   return c; }
-// ---- fractals. A pulse travels outward along whatever has an edge.
-vec3 rim(vec2 u,vec2 p){ float e=smoothstep(.45,.95,texture(uSurf,u).g),r=length(p-uHub); return pal(uT*.02+r*.7+.45)*e*(.06+(.5+.6*uAud.x)*pow(.5+.5*sin(r*9.-uT*.9),6.)); }
-vec3 afterglow(vec2 u,vec2 p){ vec3 c=texture(uEcho,u).rgb,b=vec3(0); for(int k=0;k<12;k++){ float a=float(k)*2.39996,s=sqrt(float(k)+.6)*4.2; b+=texture(uEcho,u+vec2(cos(a),sin(a))*uEx*s).rgb; } return c*c*1.6+c*.15+b/12.*.55*uGlow+rim(u,p)*.35; }
-mat2 turn(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
-vec3 filigree(vec2 u,vec2 p,vec3 n,float h){ mat2 R=turn(uT*.021); vec2 q=R*(p-uHub)*(2.3+.5*sin(uT*.047)-.12*uAud.x)/uScale; q+=R*n.xy*.14+q*h*.16; float r0=dot(q,q); if(r0>2.4) q*=2.4/r0;   // turned inside out beyond its rim, so it covers everything
- 
-  float a=uT*.031; vec2 k=.7885*vec2(cos(a+2.1),sin(a+2.1))+h*.028*vec2(cos(uT*.09),sin(uT*.07)); vec2 z=q,dz=vec2(1,0); float m=dot(z,z),i=0.,tr=9.,t2=9.;
-  for(int j=0;j<72;j++){ dz=2.*vec2(z.x*dz.x-z.y*dz.y,z.x*dz.y+z.y*dz.x); z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+k; m=dot(z,z); tr=min(tr,abs(length(z-.35)-.28)); t2=min(t2,min(abs(z.x),abs(z.y))); if(m>256.) break; i+=1.; }
-  if(m>256.){ float sm=i-log2(log2(m)*.125), d=.5*sqrt(m)*log(m)/max(length(dz),1e-6), g=.0070/(d+.0045); g*=sqrt(min(g,1.5)); return pal(sm*.045+uT*.018)*g*(.75+.5*uAud.y)*uGlow+vec3(1)*pow(min(g,1.6),4.)*.05+rim(u,p)*.7; }
-  return pal(tr*.9+uT*.02+.3)*(.004/(tr*tr*1.2+.006)*.12+.0014/(t2+.004))*.6*uGlow+rim(u,p)*.7; }
-// a solid fractal of nested spheres, seen where the scanned surface cuts through it: tracery that slides as the slice moves
-vec3 infinite(vec2 u,vec2 p,vec3 n,float h){ vec2 q=turn(.35*sin(uT*.017))*(p-uHub)*(1.75+.25*sin(uT*.031))/uScale; vec3 z=vec3(q+n.xy*.10,.38+.26*sin(uT*.045)+h*.34);
-  vec3 k=vec3(.66+.14*sin(uT*.023),.66+.14*sin(uT*.019+2.),.40+.08*sin(uT*.029+4.)); float sc=1.,px=1.1/uRes.y*1.75; vec3 c=vec3(0); float r=length(p-uHub);
-  for(int j=0;j<7;j++){ float f=float(j),r2=max(dot(z,z),1e-3); z=abs(z)/r2-k; sc/=r2; float d=min(abs(z.x),abs(z.y))/max(sc,.25); float wide=.0042*exp(-f*.30);
-    float g=wide/(d+px*.6); g*=min(g,1.4); float beat=mix(uAud.x,uAud.z,f/6.); float w=.5+.5*sin(r*6.-uT*.5+f*1.1+h*2.); c+=pal(f*.17+uT*.018+r*.25)*g*(.10+.75*w*w+.55*beat)*exp(-f*.16)*smoothstep(26.,5.,sc*px*22.); }
-  return c*uGlow*1.1+rim(u,p)*.6; }
-vec3 raw(int i,vec2 u,vec2 p,vec3 n,float h){ if(i==0) return undertow(u,n); if(i==1) return slick(u,p,n,h); if(i==2) return cortex(u,p,h); if(i==3) return tide(u,p,h); if(i==4) return lichen(u,n,h); if(i==5) return bubbles(u,p); if(i==7) return vespers(u,p,n,h); if(i==15) return afterglow(u,p); if(i==16) return filigree(u,p,n,h); if(i==17) return infinite(u,p,n,h); return video(u); }
-vec3 scene(int i,vec2 u,vec2 p,vec3 n,float h){ vec3 c=raw(i,u,p,n,h); return i<5?hush(c,p,h,u):c; }
-${TOUCH}
-void main(){ vec2 q=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes; vec4 w=uIdent>.5?vec4(q,1,1):warpAt(q); vec2 u=(w.xy-.5)/uZoom+.5+uNudge;
-  vec2 p=(u-.5)*vec2(uAsp,1.); float h=H(u); vec3 n=normalAt(u); vec2 at=u,p0=p,D=vec2(0); vec4 hd=vec4(0);
-  if(uHandOn>.01){ hd=texture(uHand,u); D=carried(p,hd); p+=D; u=p/vec2(uAsp,1.)+.5; }   // a hand has moved the light: read it where it came from. The stone stays where it is
-  // every layer is light, so layers simply add. New ones seep in along the relief.
-  vec3 c=vec3(0); float seep=-1.;
-  for(int i=0;i<18;i++){ if(uLay[i]*uIn[i]<.001||(i>7&&i<15)||(i==6&&uPic>.5)) continue; float k=1.; if(uIn[i]<1.){ if(seep<0.) seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[i]*1.24-.12); } if(k>.001) c+=scene(i,u,p,n,h)*uLay[i]*k; }
+void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd; float h=s.h; vec3 n=s.n;
+  vec3 c=vec3(0); if(uSumOn>.5) c=texelFetch(uSum,ivec2(gl_FragCoord.xy),0).rgb;   // every layer is light, so layers simply add
   if(uPic>.5) c+=texture(uVid,u).rgb;   // clouds, made ready beforehand
   if(uFigOn>.001){ vec2 g=uHandOn>.01?p0+D*uBend:p; c+=figs(g/vec2(uAsp,1.)+.5,g,n,h)*uFigOn; }   // what is alive keeps more of its shape than what is only drawn
   if(uHandOn>.01){ vec4 l=hand(at,p0,n,D,hd); c=c*l.a+l.rgb; }
-  vec4 skin=texture(uTint,at); float m=skin.a; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,w.z);
+  vec4 skin=texture(uTint,at); float m=skin.a; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,s.on);
   vec3 alb=pow(skin.rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
   c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
 
@@ -289,13 +298,15 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,d=uSt*1.5,D=uSt*5.; vec4 S=texture(uSurf
   float k=1.; if(uIn<1.){ float e=fbm(vec3(u*vec2(uAsp,1.)*2.2,uT*.02))*.75+.25*S.g; k=smoothstep(e-.12,e+.12,uIn*1.24-.12); }
   c*=uK*k; if(uKv>.001) c+=lin(texture(uVid,fit(u,uVidAsp)).rgb)*uKv; o=vec4(c,1); }`;
 
-const LAYERS = SCENES.length;
+const LAYERS = SCENES.length, DAY = NOISE + PAL + DAWN, FIRST = [PATTERN, FLOW, RD, FINAL, TRAIL, SMOKE, AURA, ECHO].map(q => [q]);
+// the programs that each layer needs besides
+const NEEDS = i => i >= 26 ? SHOW[i - 26].kind.early || [] : i === ASCENT ? [[DAY]] : i === CLOUDS ? [[MIST], [CLOUD]] : LIGHT[i] ? [[LIGHT[i]]] : [];
 const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6, weave: 7 };
 
 export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {
     this.canvas = canvas; this.gl = new GL(canvas); this.s = { ...DEFAULTS, ...state };
-    const G = this.gl; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA), echo: G.prog(ECHO) }; this.skyK = 0; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256).fill(128); this.waveT = G.tex({ w: 256, h: 1, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
+    const G = this.gl; G.early(FIRST); this.fit = new Set(); this.patient = true; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA), echo: G.prog(ECHO) }; this.skyK = 0; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256).fill(128); this.waveT = G.tex({ w: 256, h: 1, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
     this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.lay = new Float32Array(LAYERS); this.inn = new Float32Array(LAYERS); this.figOn = 0; this.order = []; this.hold = 0; this.snap();
     this.music = { level: .4, bass: .2, mid: .2, high: .2, kick: 0, hits: 0, snaps: 0 }; this.cams = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.camK = 0; this.geo = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.vid = G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); this.vidAsp = 1.6;
@@ -366,7 +377,7 @@ export class Engine {
   snap() { this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
   fade(dt) {
     const L = this.s.layers;
-    for (let i = 0; i < LAYERS; i++) { const on = L[i] > 0; this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
+    for (let i = 0; i < LAYERS; i++) { const on = L[i] > 0 && this.has(i); this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
   }
   // drift: the layer that has been up longest gives way to another of its kind
   wander() {
@@ -405,7 +416,11 @@ export class Engine {
     for (let i = 0; i < 256; i++) { const x = i / 255 * Math.PI, v = M.wave ? M.wave[i] * r * (.4 + .6 * M.level) : Math.sin(x * 3 + t * .5) * Math.sin(t * .19) * .24 + Math.sin(x * 7 - t * .33) * .14 * Math.sin(t * .13 + 1) + Math.sin(x * 13 + t * .21) * .09; const to = 128 + 127 * Math.max(-1, Math.min(1, v)); B[i] += (to - B[i]) * .5; }
     const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, B);
   }
-  uses(i) { return this.inn[i] > 0; }
+  uses(i) { return this.inn[i] > 0 && this.has(i); }
+  // A layer comes in once its programs are there. Making them takes Windows a second or two the first time, and meanwhile everything else goes on. (patient: false, and it waits for them on the spot)
+  has(i) { if (this.fit.has(i)) return true; if (this.patient && !this.gl.ready(NEEDS(i))) return false; this.fit.add(i); return true; }
+  // the others, while there is time
+  prepare() { if (this.prepared) return; this.prepared = true; this.gl.warm([...ORDER.filter(i => i !== 6).flatMap(NEEDS), ...Stage.early, ...Hand.early]); }
   // over: lights that lie on top of everything, wherever the projector reaches: the phones' laser dots. Never while the wall is being read
   tick(dt) { this.scene(dt = Math.min(dt, .05)); if (this.over && this.mode !== 'pattern') this.over.draw(this, dt); }
   scene(dt) {
@@ -451,19 +466,22 @@ export class Engine {
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
     let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (this.guest || SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
-    const { width: w, height: h } = this.canvas;
-    G.draw(this.P.fin, null, w, h, {
+    const { width: w, height: h } = this.canvas, U = {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.guest ? this.stage.c : cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
       uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
-    });
+    };
+    // the washes and the fractals first, each on top of the others
+    const L = Object.keys(RAW).map(Number).filter(i => this.lay[i] * this.inn[i] >= .001 && !(i === 6 && cloudy) && this.has(i)); U.uSumOn = L.length ? 1 : 0; U.uSum = this.none;
+    if (L.length) { if (this.sum?.w !== w || this.sum.h !== h) { G.free(this.sum); this.sum = G.target({ w, h, ifmt: 'RGBA16F', filter: 'NEAREST' }); } const g = G.g; U.uSum = this.none; L.forEach((i, k) => { if (k === 1) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } G.draw(this.P['light' + i] ||= G.prog(LIGHT[i]), this.sum, w, h, U); }); g.disable(g.BLEND); U.uSum = this.sum; } else if (this.sum) { G.free(this.sum); this.sum = null; }
+    G.draw(this.P.fin, null, w, h, U);
   }
   // The light of Ascent, laid over the clouds if there are any
   daybreak(sm, over) {
     const G = this.gl, g = G.g, s = this.s, S = this.surface, D = this.dawn; this.pane(); if (this.inkT?.w !== D.w || this.inkT?.h !== D.h) { G.free(this.inkT); this.inkT = G.tex({ w: D.w, h: D.h, data: D.bytes }); } else { g.bindTexture(g.TEXTURE_2D, this.inkT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, D.w, D.h, g.RGBA, g.UNSIGNED_BYTE, D.bytes); }
     if (over) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); }
-    G.draw(this.P.dawn ||= G.prog(NOISE + PAL + DAWN), this.cl, this.cl.w, this.cl.h, { ...D.uniforms(), uSurf: this.surf, uField: this.inkT, uVid: this.vid, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uHub: this.hub, uT: this.t, uAsp: this.asp, uRelief: sm.uRelief, uPal: sm.uPal, uHush: s.hush, uReveal: s.reveal, uK: this.lay[ASCENT], uIn: this.inn[ASCENT], uKv: !over && this.uses(6) ? this.lay[6] * this.inn[6] : 0, uVidAsp: this.vidAsp });
+    G.draw(this.P.dawn ||= G.prog(DAY), this.cl, this.cl.w, this.cl.h, { ...D.uniforms(), uSurf: this.surf, uField: this.inkT, uVid: this.vid, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uHub: this.hub, uT: this.t, uAsp: this.asp, uRelief: sm.uRelief, uPal: sm.uPal, uHush: s.hush, uReveal: s.reveal, uK: this.lay[ASCENT], uIn: this.inn[ASCENT], uKv: !over && this.uses(6) ? this.lay[6] * this.inn[6] : 0, uVidAsp: this.vidAsp });
     if (over) g.disable(g.BLEND); return true;
   }
   // the big scenes, laid over whatever is already there

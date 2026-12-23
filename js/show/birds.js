@@ -56,6 +56,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); float T=texture(uThing,u).r, li
 const LINE_V = `layout(location=0) in vec4 aL; uniform float uAsp; out vec2 q; void main(){ q=aL.zw; gl_Position=vec4(aL.x*2./uAsp,aL.y*2.,0,1); }`, LINE_F = `in vec2 q; uniform vec3 uCol; out vec4 o; void main(){ o=vec4(uCol*q.y*exp(-q.x*q.x*4.),1); }`;
 
 export class Birds {
+  static early = [[FS, VS], [TRAIL], [DOWN], [BLUR], [SKY], [LINE_F, LINE_V]];
   constructor(s) {
     this.s = s; const { G, g, S } = s, asp = this.asp = s.e.asp; this.look(); const n = this.n = Math.round(MAX * clamp(this.room / .8, .45, 1));
     for (const [k, w] of Object.entries({ P: 3, H: 3, U: 3, V: 1, V0: 1, B: 1, NZ: 3, CEN: 1, PH: 1, WB: 1, FL: 1, FT: 1, FD: 1, FO: 1, SC: 1, ESC: 1, ESS: 1, ESA: 1, TT: 1, TD: 1, TA: 1, TH: 1, AGE: 1, YAW: 1, HY: 1, HT: 1, HN: 1, GL: 1, TS: 1, LV: 1, SEED: 1 })) this[k] = F32(n * w); this.Pn = F32(n * 3); this.Hn = F32(n * 3); this.e0 = F32(n); this.e1 = F32(n); this.e2 = F32(n); this.FS = new Uint8Array(n); this.FB = new Uint8Array(n); this.MO = new Uint8Array(n); this.SL = new Int16Array(n).fill(-1); this.CI = new Int32Array(n * 3); this.BH = new Int32Array(n); this.item = new Int32Array(n); this.start = new Int32Array(HS + 1); this.fill = new Int32Array(HS); this.kd = F32(K); this.kj = new Int32Array(K);

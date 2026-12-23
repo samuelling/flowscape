@@ -30,6 +30,7 @@ void main(){ ivec2 t=ivec2(gl_FragCoord.xy); vec4 a=texelFetch(uPA,t,0),b=texelF
   { vec4 c=texelFetch(uCell,clamp(ivec2(p),ivec2(0),uN-1),0); if(c.a>.05) b.rgb=mix(b.rgb,c.rgb/c.a,1.-exp(-uDt*uMix)); } float q=length(v); if(q>620.) v*=620./q; o0=vec4(p,v); o1=b; }`;
 
 export class Fluid {
+  static early = [[GIVE_F, GIVE_V], [PUSH], [TOO], [EVEN], [FLOW], [MOVE]];
   // ground: what is solid; box: the part of the picture that is lit; rows: how fine
   constructor(s, ground, box, { rows = 196, drops = 256 } = {}) {
     this.s = s; const { G, g } = s, [x0, y0, x1, y1] = box; this.top = y0 - .055; const low = Math.min(.5, y1) + .035, per = this.per = Math.min(rows / Math.max(.2, low - this.top) * 1.0, 330), w = this.w = Math.min(640, Math.ceil((x1 - x0 + .05) * per)), h = this.h = Math.ceil((low - this.top) * per); this.x0 = (x0 + x1) / 2 - w / per / 2; this.N = [w, h]; this.n = SIZE * drops; this.rows = drops; this.cur = 0; this.lid = (y0 - this.top) * per | 0;

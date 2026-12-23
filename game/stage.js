@@ -18,6 +18,8 @@ export class Stage {
   // a set of darkroom trays: one for the screen, and a second for the wall when a projector is on
   pipe(W, H, samples = this.samples) { const hdr = rt(W, H, { samples, depthBuffer: true }), mips = []; let a = W >> 1, b = H >> 1; for (let i = 0; i < 6 && Math.min(a, b) > 6; i++) { mips.push(rt(a, b)); a >>= 1; b >>= 1; } return { W, H, hdr, mips, free() { hdr.dispose(); mips.forEach(m => m.dispose()); } }; }
   size(w, h, pr = this.pr) { this.pr = pr; const W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)); if (this.W === W && this.H === H) return; this.W = W; this.H = H; this.gl.setSize(W, H, false); this.main?.free(); this.main = this.pipe(W, H); this.cam.aspect = W / H; this.cam.updateProjectionMatrix(); }
+  // Every program is asked for at once, and the page stays awake until they are there. On Windows that takes a few seconds the first time
+  async ready() { const gl = this.gl, all = [gl.compileAsync(this.scene, this.cam)]; for (const m of [this.down, this.up, this.fin]) { this.q.material = m; all.push(gl.compileAsync(this.qs, FLAT)); } await Promise.all(all); }
   blit(m, to) { this.q.material = m; this.gl.setRenderTarget(to); this.gl.render(this.qs, FLAT); }
   render(t, cam = this.cam, { pipe = this.main, tilt = 1 } = {}) {
     const gl = this.gl, { hdr, mips: M } = pipe; gl.setRenderTarget(hdr); gl.clear(); gl.render(this.scene, cam); const D = this.down.uniforms, U = this.up.uniforms; let src = hdr; gl.autoClear = false;

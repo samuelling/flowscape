@@ -57,6 +57,7 @@ vec4 hand(vec2 u,vec2 p,vec3 n,vec2 D,vec4 hd){ float under=1.; vec4 s=texture(u
 
 const R = Math.random;
 export class Hand {
+  static early = [[PUSH], [WELL], [LEVEL], [EVEN], [CARRY]];
   constructor(e) { this.e = e; this.x = this.y = this.tx = this.ty = 0; this.k = 0; this.rest = 9; this.quiet = 99; this.held = 0; this.grip = 0; this.rings = []; this.wells = []; this.hue = R(); this.trip = 0; this.flash = 0; this.z = 1; this.bump = 0; this.clear = true; this.lamp = [0, 0, 0, 0]; }
   // what a pointer did there, 0..1 across and down the scan's picture. at: it is somewhere new, and drew nothing on the way
   feel(what, u, v) {

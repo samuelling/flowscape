@@ -12,6 +12,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); vec3 P=at3(p,k
   // the glow around it, and its light on the wall itself
   float g=b; c+=hot(.5)*(.05/(g*g*.10+1.))*(.4+.5*uFlare); vec3 L=uQ-P; float r2=dot(L,L); vec3 n=facing(u,k,1.6); float ringy=.35+.65*abs(dot(normalize(L),A)); c+=(1.-gone)*hot(.42)*max(0.,dot(n,L/sqrt(r2)))*ringy*(.011+.020*uFlare)*(.85+.25*vn(vec3(uT*2.,1.,1.)))/(r2+.05)*smoothstep(3.,8.,b); o=vec4(c*uK,1); }`;
 export class Hole {
+  static early = [[FS]];
   constructor(s) { this.s = s; this.flare = 0; this.grow = 0; this.t = Math.random() * 30; this.off = .62; this.at = s.e.hub.slice(); this.to = null; }
   go(x, y, size) { this.flare = Math.max(this.flare, size >= 1 ? 1.4 : .7); if (size < 1) this.to = { x, y, t: 7 }; }
   step(dt, real, M) { const { s } = this, t = this.t += dt, [hx, hy] = s.e.hub, [x0, y0, x1, y1] = s.box; this.flare *= Math.exp(-dt * .75); this.grow += ((.0195 + .009 * s.wind) - this.grow) * Math.min(1, dt * .8); let x = hx + (x1 - x0) * .17 * Math.sin(t * .11), y = hy + (y1 - y0) * .09 * Math.sin(t * .17 + 1); if (this.to) { x = this.to.x; y = this.to.y; if ((this.to.t -= dt) < 0) this.to = null; } this.at[0] += (x - this.at[0]) * Math.min(1, dt * .8); this.at[1] += (y - this.at[1]) * Math.min(1, dt * .8); }
