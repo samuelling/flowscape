@@ -112,12 +112,8 @@ body.padded :is(button,input,select,summary,a,[role=slider]):focus{outline:3px s
 #ambit .el b{display:block;font:400 21px/1 'Bagel Fat One',system-ui}#ambit .el span{font:600 12px/1.2 Figtree,system-ui;color:var(--paper)}#ambit .el:hover{background:rgb(12 9 34/.92)}#ambit .el[aria-pressed=true]{background:rgb(var(--c));color:#0c0922}#ambit .el[aria-pressed=true] span{color:#0c0922}
 #puck{position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;padding:0;border:0;border-radius:50%;background:radial-gradient(circle,#fff 40%,#dfe6ff 62%,#b9c4ee);box-shadow:0 0 20px rgb(220 230 255/.6),0 2px 5px rgb(0 0 0/.5);cursor:inherit}
 
-/* Matt's clouds */
-.kinds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -26px 10px;padding:0 26px;position:relative}.kinds::-webkit-scrollbar{display:none}.kinds button{flex:none;min-height:40px;border:0;border-radius:15px 12px 16px 11px;background:none;color:var(--soft);font:600 14px Figtree,system-ui;padding:0 11px;cursor:pointer}.kinds button[aria-pressed=true]{background:var(--ink2);color:var(--paper)}
-.scenes.shots{gap:10px 8px}.scenes.shots button{min-height:0;background:none;padding:0;font-size:13px;line-height:1.2;text-align:left;border-radius:15px 12px 16px 11px;display:flex;flex-direction:column;gap:6px;justify-content:flex-start}.shots canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:inherit;background:var(--ink2);filter:brightness(.8)}.shots button:hover canvas{filter:none}.scenes.shots button[aria-pressed=true]{background:none;color:var(--hot)}.shots button[aria-pressed=true] canvas{box-shadow:0 0 0 3px var(--hot);filter:none}
 .mc{margin:2px 0 6px}.mc summary::before{content:"";width:7px;height:7px;border:solid;border-width:0 2.5px 2.5px 0;rotate:-45deg;margin:0 10px 0 3px;transition:rotate .2s}.mc[open] summary::before{rotate:45deg}.mc summary::-webkit-details-marker{display:none}.mc summary{list-style:none;min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px;color:var(--soft)}
 #card p a{color:var(--sea);font-weight:600}
-@media (max-width:640px){.kinds{margin:0 -20px 10px;padding:0 20px}}
 
 /* Ascent: the way up, and where it is on it */
 .scenes [data-ear=ascent]{grid-column:1/-1}

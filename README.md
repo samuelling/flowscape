@@ -66,13 +66,7 @@ The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Sec
 
 **The flock** (`js/show/birds.js`) flies by the model in [Splatterhaus](https://github.com/samuelling/splatterhouse): seven nearest neighbours, separation, alignment and cohesion, turning only by banking, turns and alarm passing from bird to bird as waves, a falcon, and wingbeats in bursts. New here: 720 birds in a sky that goes on behind the wall, closed outlines that hide whatever is behind them, rings round one thing at a time, and landing. Places to sit are found along level edges with nothing above them. A wall without any gets three wires. Hold a hand on the wall and they circle it; lift it and they scatter.
 
-No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before. Play opens a room at Sam's Invisible Hands relay, so that phones can find it; Exhibit and Stars do when you ask for a phone, or if one has been used in the last month.
-
-## Matt's clouds
-
-The Clouds shelf in Exhibit is [Mega-Clouds](https://crumplabsandbox.github.io/Mega-Clouds/) by Matt Crump: 144 skies, from raymarched cumulus to paper, ink and emoji. None of his code is copied here. `js/clouds.js` loads his engines from his own page as it is today, so new skies and fixes of his turn up by themselves, and runs them in a sealed frame that can't reach the camera, the scan or anything stored. The frame hands back one picture at a time.
-
-The picture arrives flat, and `overcast()` in `js/engine.js` makes it belong to the wall. Clouds slide round whatever stands out and lie in the hollows, so raised stone stands clear of all but the thickest of them and is lit instead by the part of the sky it faces. Mist runs along the edges and spills off the ledges. "Follow the wall" sets how much, and "Darkness" puts out the empty sky and leaves the cloud. His skies answer to a hand. When yours is on the wall they answer that, and otherwise the wall is the hand: on a beat, lightning is called down on an edge or a cloud puffs up there, and through his fluid clouds a finger runs along the ledges all the time.
+No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Play opens a room at Sam's Invisible Hands relay, so that phones can find it; Exhibit and Stars do when you ask for a phone, or if one has been used in the last month.
 
 ## The games
 
@@ -199,7 +193,6 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 - Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE.
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
-- [Mega-Clouds](https://github.com/CrumpLabSandbox/Mega-Clouds) by Matt Crump, loaded from his page.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - Music engines: see `js/scores/vendor/README.md`.
 
