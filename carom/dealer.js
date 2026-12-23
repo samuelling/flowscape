@@ -3,9 +3,10 @@
 import { Arena } from '../kessler/arena.js';
 import { Table, deal } from './table.js';
 import { Play, Pilot } from './world.js';
-const lay = function* (A, S, o) { let T = null; for (const x of deal(A, S, { Play, Pilot, ...o })) { T = x || T; yield null; } if (!T) T = [...deal(A, S, { Play, Pilot, ...o, tries: 1 })].pop(); return T?.dress(A, S); };
+// soon(): somebody is waiting, and the best so far will do
+const lay = function* (A, S, o, soon = () => false) { let T = null; for (const x of deal(A, S, { Play, Pilot, ...o })) { T = x || T; yield null; if (T && soon()) break; } if (!T) T = [...deal(A, S, { Play, Pilot, ...o, tries: 1 })].pop(); return T?.dress(A, S); };
 const inWorker = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
-if (inWorker) { let A, S; self.onmessage = ({ data: m }) => { if (m.A) { A = Object.assign(Object.create(Arena.prototype), m.A); S = m.S; return; } try { const g = lay(A, S, m.o); let r; do r = g.next(); while (!r.done); self.postMessage({ id: m.id, T: r.value ? { ...r.value } : null }); } catch (e) { self.postMessage({ id: m.id, no: String(e?.stack || e) }); } }; }
+if (inWorker) { let A, S, now = false; self.onmessage = async ({ data: m }) => { if (m.now) { now = true; return; } if (m.A) { A = Object.assign(Object.create(Arena.prototype), m.A); S = m.S; return; } now = false; try { const g = lay(A, S, m.o, () => now); let r; do { r = g.next(); await new Promise(k => setTimeout(k)); } while (!r.done); self.postMessage({ id: m.id, T: r.value ? { ...r.value } : null }); } catch (e) { self.postMessage({ id: m.id, no: String(e?.stack || e) }); } }; }
 
 export class Dealer {
   constructor(A, S) {
@@ -14,8 +15,8 @@ export class Dealer {
     this.ask();
   }
   // on the page, between frames
-  async here(o) { const g = lay(this.A, this.S, { ...o, tries: 3 }); let r; do { r = g.next(); await new Promise(k => setTimeout(k, 8)); if (this.dead) return null; } while (!r.done); return r.value; }
-  ask() { const o = { seed: this.n++, tries: 6, but: this.but.slice(-2) }; this.done = null; this.next = new Promise((ok, no) => { if (!this.w) return this.here(o).then(ok, no); const id = ++this.id; this.wait.set(id, { ok, no, o }); this.w.postMessage({ id, o }); }); this.next.then(T => { this.done = T; }, () => {}); }
-  async take() { const T = await this.next; if (T) this.but.push({ fx: T.fx, fy: T.fy }); this.ask(); return T; }
+  async here(o) { const g = lay(this.A, this.S, { ...o, tries: 3 }, () => this.now); let r; do { r = g.next(); await new Promise(k => setTimeout(k, 8)); if (this.dead) return null; } while (!r.done); return r.value; }
+  ask() { this.now = false; const o = { seed: this.n++, tries: 6, but: this.but.slice(-2) }; this.done = null; this.next = new Promise((ok, no) => { if (!this.w) return this.here(o).then(ok, no); const id = ++this.id; this.wait.set(id, { ok, no, o }); this.w.postMessage({ id, o }); }); this.next.then(T => { this.done = T; }, () => {}); }
+  async take() { this.now = true; this.w?.postMessage({ now: true }); const T = await this.next; if (T) this.but.push({ fx: T.fx, fy: T.fy }); this.ask(); return T; }
   close() { this.dead = true; this.w?.terminate(); this.w = null; this.wait.clear(); }
 }
