@@ -11,6 +11,7 @@ export const GAMES = [
   { id: 'carom', name: 'Carom', line: 'Pinball. What stands on your wall is what the ball hits. One to four players', img: 'img/game-carom.jpg', wall: true, theme: 3 },
   { id: 'moths', name: 'Moths', line: 'One holds a light, the others are moths in the dark. A phone each, or alone. One to eight players', img: 'img/game-moths.jpg', wall: true, theme: 1 },
   { id: 'wanderers', name: 'Wanderers', line: 'They walk along your real edges with their lanterns. Bridges, ladders and umbrellas bring them home. One player, or everybody together', img: 'img/game-wanderers.jpg', wall: true, theme: 2 },
+  { id: 'swing', name: 'Swing', line: 'One button. Hold, and her silk catches a real edge. Let go, and she flies. Through every hoop on the wall', img: 'img/game-swing.jpg', wall: true, theme: 3 },
   { id: 'sanguine', name: 'Sanguine', line: 'Draw one line, and she dances it with blades. One player', img: 'img/game-sanguine.jpg', theme: 4 },
 ];
 // a wall is worked out once, and again only if what is to be lit on it has changed

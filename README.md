@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -49,6 +49,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Moths, with the light | The light on the wall | A flash that lights all of it once | |
 | Moths, as a moth | The wall is drawn on the phone, with you on it. Touch where you want to fly | Let go to sit still | |
 | Wanderers | The wall is drawn on the phone. Touch the end of a ledge, and what fits there shows on both | Let go, and it is built. Tap it for it back | Bridge, Ladder, Umbrella, Sign, Open the door, Faster, Again |
+| Swing | The whole phone is one button | Hold: her silk catches an edge. Let go: she flies | Again |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -179,6 +180,22 @@ A small door opens somewhere on the wall, and one after another they come out wi
 | `wanderers/play.js` | Who points where, what fits there, stars, what each phone is told |
 | `wanderers/sound.js` | Small feet on wood and stone, and a note of the chord for everybody who gets home |
 | `join/wander.js` | The wall as a drawing on the phone, and the things to build with |
+
+### Swing
+
+An aerialist on a silk, and one button. Hold it, and the silk catches a real edge ahead of her: the corner of a frame, the end of a shelf, the fold between two walls. Let go on the way up, and she flies. Hoops with a skin like a soap bubble's hang from the real edges, and an act is over when she has been through all of them, in whatever order. Each one sends light round the outline beside it, so by the end the wall has drawn itself. The mouse, any key, any button on a controller, a finger or a whole phone will do.
+
+**What she can hold on to.** `Rig` in `swing/air.js` goes along every traced outline and keeps the corners, the ends and places along the edges, in that order of preference, plus points down the fold of a room's corner. A star hangs where there is nothing for a long way. Things that stand out are solid. A ledge doesn't stop her in passing, but it catches her when she comes down hard: she runs along it and leaps off the end. Below everything there is a net. `Flight.pick` chooses the hold, always ahead of her and above, and a small ring shows it before anybody presses.
+
+**The game flies first.** `compose` lets somebody who knows how fly forty times from real ledges, up and down over the whole wall, and hangs the hoops where the best of those flights went. Then three who are a little late and see only a second ahead try it. What they can't get through is taken away again, and how long they take is what the stars go by. Later acts have hoops that swing on their threads, wind, a moon under which she weighs half, and hoops that only show when she is near.
+
+| File | Job |
+| --- | --- |
+| `swing/air.js` | Holds, solid things, ledges and the net; how she flies (120 steps a second, the same for everybody); acts |
+| `swing/body.js` | Her body: bones on springs, hands that stay on the silk, ribbons that come after |
+| `swing/view.js` | Her, the silk, the skins of the hoops, and the light she leaves, which drifts off like smoke |
+| `swing/play.js`, `swing/sound.js` | Acts, stars and phones; cloth in the air, and a bell for every hoop on a note of the chord |
+| `join/swing.js` | The phone as one button |
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
