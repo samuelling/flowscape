@@ -51,7 +51,7 @@ const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2
 
 export const DEFAULTS = {
   layers: { 26: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
-  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
+  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, ring: true, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
 };
 
 const NOISE = `
