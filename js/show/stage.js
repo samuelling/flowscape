@@ -34,7 +34,7 @@ const SPARK_F = `in vec2 q; in vec4 c; out vec4 o; void main(){ float x=max(0.,a
 export class Stage {
   constructor(e) { this.e = e; this.G = e.gl; this.g = e.gl.g; this.P = {}; this.on = new Map(); this.q = 1; this.ms = 12; this.since = 26; this.wind = 0; this.ago = 99; this.vao = this.g.getParameter(this.g.VERTEX_ARRAY_BINDING); this.prog('copy', COPY); }
   close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); return null; }
-  prog(name, fs, vs) { return this.P[name] ||= this.G.prog(fs, vs); }
+  prog(name, fs, vs) { return (this.G.made ||= {})[name] ||= this.G.prog(fs, vs); }   // kept with the canvas, so coming back costs nothing
   // the wall, as this needs it
   meet() {
     const e = this.e, S = e.surface; if (this.S === S) return; for (const s of this.on.values()) s.free?.(); this.on.clear(); this.S = S; const G = this.G, n = S.mw * S.mh, w = new Uint8Array(n * 4), R = this.R = S.wall ? S.room : null;

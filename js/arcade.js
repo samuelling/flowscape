@@ -9,21 +9,23 @@ export const GAMES = [
   { id: 'kessler', name: 'Kessler', line: 'Fly through the wall. Whatever stands on it is solid. One to four players', img: 'img/game-kessler.jpg', wall: true },
   { id: 'sanguine', name: 'Sanguine', line: 'Draw one line, and she dances it with blades. One player', img: 'img/game-sanguine.jpg', theme: 4 },
 ];
+// a wall is worked out once, and again only if what is to be lit on it has changed
+const made = new WeakMap(), arenaOf = (s, hub) => { let q = made.get(s); if (!q || q.mask !== s.mask) made.set(s, q = { mask: s.mask, A: new Arena(s, new Contours(s), s.aspect, hub) }); return q.A; };
 const hyp = Math.hypot, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 export class Arcade {
   // photo: how much of the wall itself to show, where no real one is under the light
-  constructor(e, surface, { pad = null, photo = 0, best = 0, phones = true, gentle = false } = {}) {
-    Object.assign(this, { e, surface, photo, best, mode: 'menu', focus: 0, paused: false, rule: 'together', gentle, sound: null, host: null, record: false, t: 0, ask: phones, pics: {} }); this.onchange = this.onpick = this.onbest = null;
-    this.A = new Arena(surface, new Contours(surface), surface.aspect, e.hub || [0, 0]); this.players = new Players(this, pad); this.tiles = this.hang(); this.attract(); const me = this; e.s.layers = {}; e.begin(); e.order = []; e.host(function (stage) { me.V = new View(stage, me); me.pics = {}; me.V.t = 9; return me.V; }); this.look();
+  constructor(e, surface, { pad = null, photo = 0, best = 0, phones = true, gentle = false, bare = false } = {}) {
+    Object.assign(this, { e, surface, photo, best, mode: 'menu', focus: 0, paused: false, rule: 'together', gentle, bare, sound: null, host: null, record: false, t: 0, ask: phones, pics: {} }); this.onchange = this.onpick = this.onbest = null;
+    this.A = arenaOf(surface, e.hub || [0, 0]); this.players = new Players(this, pad); this.tiles = bare ? [] : this.hang(); this.attract(); const me = this; e.s.layers = {}; e.begin(); e.order = []; e.host(function (stage) { me.V = new View(stage, me); me.pics = {}; me.V.t = 9; return me.V; }); this.look();
   }
   get calm() { return this.mode === 'menu'; }
   get fight() { return this.W.state === 'wave' || this.W.state === 'round'; }
   // a place for every game: as large as the wall allows, clear of what stands there, and in a corner each on a wall of its own
   hang() { const A = this.A, F = A.folds.find(f => f.tall), at = y => F.a[0] + (F.b[0] - F.a[0]) * (y - F.a[1]) / ((F.b[1] - F.a[1]) || 1), out = [], n = GAMES.length; GAMES.forEach((g, i) => { const x = F ? at(0) + (i - (n - 1) / 2) * 2 * A.asp * .24 : (i - (n - 1) / 2) * A.asp * .44, side = F && n === 2 ? (X, Y) => (X < at(Y)) === (i === 0) : null; let b = A.box(1.6, x, 0, { pull: .10, most: .46, taken: out, wall: side }); if (!b || b.h < .15) b = A.box(1.6, x, 0, { pull: .05, most: .46, taken: out }); if (!b || b.h < .13) b = { x: clamp(x, -A.asp * .27, A.asp * .27), y: 0, w: .36, h: .225, bold: true }; out.push({ ...b, g, k: 0 }); }); return out; }
   // two ships that fly by themselves, for whoever is choosing
-  attract() { this.W = new World(this.A, { quiet: true }); this.W.join(0); this.W.join(1); this.W.begin(Math.random() * 3 | 0); this.W.lives = 99; }
-  look() { const t = GAMES[this.focus].theme; if (this.V && this.calm) this.V.goal = t ?? 0; }
+  attract() { this.W = new World(this.A, { quiet: true }); this.W.join(0); this.W.join(1); if (this.bare) { this.W.join(2); this.W.relics = { fork: 1, bank: 1 }; } this.W.begin(this.bare ? 1 + (Math.random() * 3 | 0) : Math.random() * 3 | 0); if (this.bare) this.W.relics = { fork: 1, bank: 1 }; this.W.lives = 99; }
+  look() { const t = this.bare ? Math.random() * 4 | 0 : GAMES[this.focus].theme; if (this.V && this.calm) this.V.goal = t ?? 0; }
   pick(i = this.focus) { this.focus = i; this.onpick?.(GAMES[i]); }
   select(i) { i = (i + GAMES.length) % GAMES.length; if (i === this.focus) return; this.focus = i; this.look(); this.sound?.hit('tap', { gain: .3, rate: 1.4 }); this.onchange?.(); }
 
@@ -50,6 +52,8 @@ export class Arcade {
     const c = this.players.read(dt); this.host?.tick(); if (W.state === 'over') { this.overT = (this.overT || 0) + dt; if (this.overT > 1.4 && [...c.values()].some(q => q.fire && (q.ax || q.ay || q.dash || q.fire))) { this.overT = 0; this.record = false; W.begin(0); this.V.overT = 0; this.onchange?.(); } } else this.overT = 0;
     if (!this.paused) W.step(Math.min(dt, .05), c); this.sound?.wind(this.paused ? 0 : clamp(W.ships.reduce((a, s) => a + (s.alive ? s.thrust || 0 : 0), 0) / 1.6)); if (this.host && (this.tellT = (this.tellT || 0) + dt) > .3) { this.tellT = 0; for (const [id, s] of this.players.seats) if (s.kind === 'phone') { const q = this.players.ship(s); if (q) this.host.say(id, { seat: s.slot, pips: q.pips, max: q.max, nova: Math.round(q.nova * 10) / 10, left: q.left, up: q.alive ? 1 : 0 }); } }
   }
+  // how to fly, a line at a time, for whatever people in the ring are holding
+  tip() { const P = this.players, K = new Set([...P.seats.values()].map(s => s.kind)), sony = P.pad?.sony !== false, L = []; if (K.has('pad')) L.push('Left stick flies, right stick shoots', `${sony ? 'R1' : 'RB'} dashes, through anything`, `Hold ${sony ? 'L2' : 'LT'} to throw a line`); if (K.has('desk')) { const twin = performance.now() - P.desk.keyed < 2e4; L.push(...(twin ? ['W A S D flies, the mouse shoots', 'Space dashes, through anything', 'Hold the right button to throw a line'] : P.desk.touch ? ['The ship flies to your finger', 'Tap to dash, through anything'] : ['The ship flies to where you point', 'Click to dash, through anything', 'Or fly with W A S D and shoot with the mouse'])); } if (K.has('phone')) L.push('Left thumb flies, right thumb shoots', 'Tap on the left to dash, through anything'); if (!L.length) return null; const n = this.t / 3.4, i = Math.floor(n) % L.length, f = n % 1; return { t: L[i], k: Math.min(1, f * 6, (1 - f) * 6), on: Math.min(1, f * 4) }; }
   heard(ev) {
     if (this.calm) return; this.sound?.hear(ev, this.W, this.A.asp); const P = this.players; let tell = false; for (const [k, a, b, c, d, , g] of ev) switch (k) {
       case 'hurt': P.feel(a.slot, .9, .7, 260); break; case 'down': P.feel(a.slot, 1, 1, 520); break; case 'dash': P.feel(a.slot, .1, .45, 60); break; case 'nova': P.feel(null, 1, .8, 480); break; case 'smash': P.feel(a.slot, .7, .5, 110); break; case 'knock': if (b > .5) P.feel(a.slot, .3, .1, 50); break; case 'rope': P.feel(a.slot, 0, .35, 40); break; case 'sling': P.feel(a.slot, .2, .5, 90); break; case 'burst': if (g) P.feel(g.slot, .12 * d, .10 * d, 60); break; case 'novaready': P.feel(a.slot, .1, .6, 160); break; case 'gem': P.feel(a.slot, 0, .10, 22); break; case 'revive': P.feel(a.slot, .3, .6, 260); break; case 'warden': P.feel(null, .8, .2, 700); break;
@@ -61,7 +65,7 @@ export class Arcade {
   pic(src) { const V = this.V, G = V.s.G; let p = this.pics[src]; if (p) return p; p = this.pics[src] = { x: null }; const im = new Image(); im.onload = () => { p.x = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); G.image(p.x, im); p.asp = im.width / im.height; }; im.src = new URL(src, new URL('..', import.meta.url)).href; return p; }
   paint(V, U, c) {
     const T = V.th, white = [.92, .95, 1]; if (!this.calm) { if (this.W.state === 'lobby' && this.host?.state === 'open') this.showCode(V, U, c); return; }
-    V.now(-0, 0, this.A.asp * 1.2, 1.2, .42, .01, U, c);   // the game behind the menu stays behind it
+    if (this.bare) return; V.now(0, 0, this.A.asp * 1.2, 1.2, .42, .01, U, c);   // the game behind the menu stays behind it
     for (const [i, t] of this.tiles.entries()) {
       const k = t.k, z = 1 + .035 * k, b = { x: t.x, y: t.y, w: t.w * z * .94, h: t.h * z * .94 }, p = this.pic(t.g.img), col = i === this.focus ? T.line : white; V.now(b.x, b.y, b.w + .06, b.h + .06, .8, .03, U, c);
       if (p.x) { const want = b.w / b.h, q = want > p.asp ? [1, p.asp / want] : [want / p.asp, 1], zoom = 1 - .06 * k - .02 * Math.sin(this.t * .3 + i), m = .04 * Math.sin(this.t * .17 + i * 2) * (1 - q[0] * zoom); V.picture(p.x, b, U, c, { k: 1, tint: [1, 1, 1].map(v => v * (.20 + .95 * k)), crop: [(1 - q[0] * zoom) / 2 + m, (1 - q[1] * zoom) / 2, q[0] * zoom, q[1] * zoom] }); }
