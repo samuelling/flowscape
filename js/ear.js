@@ -4,8 +4,10 @@ import { SCORES, isScore, open } from './scores/index.js';
 export { SCORES, isScore };
 
 export class Ear {
-  constructor() { this.kind = 'off'; this.m = { level: .4, bass: 0, mid: 0, high: 0, kick: 0, hits: 0, snaps: 0, code: null }; this.max = [.02, .02, .02, .02]; this.flux = [[], []]; this.last = [0, 0]; this.t = 0; this.nextK = 1; this.nextS = .5; }
-  async ctx() { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') await this.ac.resume(); if (!this.an) { this.an = this.ac.createAnalyser(); this.an.fftSize = 2048; this.an.smoothingTimeConstant = .35; this.bins = new Float32Array(1024); this.db = new Float32Array(1024); this.raw = new Float32Array(2048); this.prev = new Float32Array(1024); } return this.ac; }
+  constructor() { this.kind = 'off'; this.loud = 1; this.m = { level: .4, bass: 0, mid: 0, high: 0, kick: 0, hits: 0, snaps: 0, code: null }; this.max = [.02, .02, .02, .02]; this.flux = [[], []]; this.last = [0, 0]; this.t = 0; this.nextK = 1; this.nextS = .5; }
+  async ctx() { this.ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') await this.ac.resume(); if (!this.an) { this.out = this.ac.createGain(); this.out.gain.value = this.loud ** 2; this.out.connect(this.ac.destination); this.an = this.ac.createAnalyser(); this.an.fftSize = 2048; this.an.smoothingTimeConstant = .35; this.bins = new Float32Array(1024); this.db = new Float32Array(1024); this.raw = new Float32Array(2048); this.prev = new Float32Array(1024); } return this.ac; }
+  // how loud, 0 to 1. What the light hears stays the same
+  vol(v) { this.loud = v; if (this.out) this.out.gain.setTargetAtTime(v * v, this.ac.currentTime, .04); }
   // kind: off, mic, song, tab, code, or one of the scores
   async listen(kind, file, opts = {}) {
     const ac = kind === 'off' ? null : await this.ctx(); let stream = null;
@@ -13,9 +15,9 @@ export class Ear {
     if (kind === 'tab') { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false } }); if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); throw new Error('noaudio'); } }
     this.stop(); this.kind = kind; this.max = [.02, .02, .02, .02]; if (kind === 'off') return;
     if (stream) { this.stream = stream; this.src = ac.createMediaStreamSource(stream); this.src.connect(this.an); stream.getAudioTracks()[0].onended = () => { this.stop(); this.onend?.(); }; }
-    if (kind === 'song') { const a = this.audio = new Audio(URL.createObjectURL(file)); a.loop = true; this.src = ac.createMediaElementSource(a); this.src.connect(this.an); this.src.connect(ac.destination); await a.play(); }
-    if (kind === 'code') { this.src = ac.createGain(); this.src.connect(this.an); this.src.connect(ac.destination); this.m.code = new CodeRed(ac, this.src); }
-    if (isScore(kind)) { const src = this.src = ac.createGain(); src.connect(this.an); src.connect(ac.destination); const s = await open(kind, ac, src, { slow: true, seed: 1 + Math.floor(Math.random() * 1e6), ...opts }); if (this.src !== src) { s.close(); setTimeout(() => src.disconnect(), 2500); return; } this.score = s; s.scene('free'); }
+    if (kind === 'song') { const a = this.audio = new Audio(URL.createObjectURL(file)); a.loop = true; this.src = ac.createMediaElementSource(a); this.src.connect(this.an); this.src.connect(this.out); await a.play(); }
+    if (kind === 'code') { this.src = ac.createGain(); this.src.connect(this.an); this.src.connect(this.out); this.m.code = new CodeRed(ac, this.src); }
+    if (isScore(kind)) { const src = this.src = ac.createGain(); src.connect(this.an); src.connect(this.out); const s = await open(kind, ac, src, { slow: true, seed: 1 + Math.floor(Math.random() * 1e6), ...opts }); if (this.src !== src) { s.close(); setTimeout(() => src.disconnect(), 2500); return; } this.score = s; s.scene('free'); }
   }
   // Ascent hands over the page it is playing from, so nothing has to be guessed from the sound: every note, blow and change of chord lands on the wall as it is heard
   read(A, m) { for (const e of A.due) { if (e.k === 'arp' || e.k === 'bell') m.snaps++; else if (e.k === 'hit') { m.hits++; m.kick = Math.max(m.kick, e.of === 'big' ? 1 : .55); } else if (e.k === 'bass') { m.hits++; m.kick = Math.max(m.kick, .5); } else if (e.k === 'chord') { m.hits++; m.kick = Math.max(m.kick, e.first && e.of === 'arrive' ? 1 : .35); } } m.level = Math.max(m.level, .15 + .55 * Math.max(A.tension * .8, A.open)); }

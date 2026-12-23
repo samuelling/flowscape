@@ -13,11 +13,12 @@
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="paint"></canvas>
 <header><button id="home" class="mark" aria-label="FlowScape, back to start">FlowScape</button>
-<nav id="modes" aria-label="Modes" hidden><button data-mode="exhibit">Exhibit</button><button data-mode="play">Play</button><button data-mode="stars">Stars</button></nav><button id="shop" class="quiet" hidden>Workshop</button></header>
+<nav id="modes" aria-label="Modes" hidden><button data-mode="exhibit">Exhibit</button><button data-mode="play">Play</button><button data-mode="stars">Stars</button></nav><button id="pairb" class="quiet" aria-haspopup="dialog" hidden>Pair a phone</button><button id="shop" class="quiet" hidden>Workshop</button></header>
 <section id="menu" aria-label="What to project"><h1 class="vh">FlowScape: projections that know the shape of your wall</h1><button data-mode="exhibit">Exhibit</button><button data-mode="play">Play</button><button data-mode="stars">Stars</button><p id="menuline" aria-live="polite">Living light that grows along whatever you point it at.</p><p class="small">Made for a projector, a camera and a dark room. The demo rooms need none of them. <a href="setup/">How to set it up</a></p></section>
 <main id="card" hidden></main>
 <div id="dark" hidden><p id="darkmsg"></p><div class="bar"><i></i></div><button id="stopscan" class="quiet">Stop</button></div>
 <aside id="work" hidden><div class="wh"><h2>Workshop</h2><button id="workx" class="quiet">Close</button></div><div id="knobs"></div></aside>
+<dialog id="pair" aria-labelledby="pairt"><button id="pairx" class="quiet">Close</button><div id="pairin"></div></dialog>
 <input type="file" id="file" accept="video/*" hidden>
 <input type="file" id="song" accept="audio/*,video/*" hidden>
 <p id="toast" role="status"></p>

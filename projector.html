@@ -14,8 +14,10 @@ body.play{cursor:var(--hand,crosshair);touch-action:none} body.play.idle{cursor:
 <script type="module">
 import { Engine } from './js/engine.js';
 const c = document.getElementById('c'), host = window.opener;
-const size = () => { const k = Math.min(devicePixelRatio, 1920 / innerWidth); c.width = Math.max(320, Math.round(innerWidth * k)); c.height = Math.max(180, Math.round(innerHeight * k)); };
-size();
+// One pixel here has to be one pixel of the projector, or the stripes of a scan smear. Windows likes to enlarge a screen by a quarter or a half, and then only the browser itself knows how many real pixels that leaves, so it is asked.
+// Above 1920 across, fewer are drawn and each is enlarged. True if anything changed
+let real = null; const size = () => { const R = real && Math.abs(real[0] / devicePixelRatio - innerWidth) < 2 && Math.abs(real[1] / devicePixelRatio - innerHeight) < 2 ? real : [Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)], k = Math.min(1, 1920 / R[0]), w = Math.max(320, Math.round(R[0] * k)), h = Math.max(180, Math.round(R[1] * k)); if (c.width === w && c.height === h) return false; c.width = w; c.height = h; return true; };
+size(); try { new ResizeObserver(([e]) => { const d = e.devicePixelContentBoxSize?.[0]; if (!d) return; real = [d.inlineSize, d.blockSize]; if (size()) tell(); }).observe(c, { box: 'device-pixel-content-box' }); } catch { /* an older browser: worked out from the scale instead */ }
 const engine = new Engine(c); engine.pattern({ kind: 'aim' }); engine.start();
 const full = () => !!document.fullscreenElement || (Math.abs(innerWidth - screen.width) < 3 && Math.abs(innerHeight - screen.height) < 3);
 const tell = () => { const f = full(); document.body.classList.toggle('full', f); host?.gfLight?.({ w: c.width, h: c.height, full: f }); keep(f); };

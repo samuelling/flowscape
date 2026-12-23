@@ -15,6 +15,7 @@ header{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;align-items:ce
 #modes button{height:36px;border:0;border-radius:18px;background:none;color:var(--soft);font:600 15px Figtree,system-ui;padding:0 16px;cursor:pointer}#modes button:hover{color:var(--paper)}
 #modes button[aria-current]{background:var(--sun);color:var(--ink)}
 #shop{margin-left:0}
+#pairb.on::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--hot);margin-right:8px;vertical-align:.06em}#modes[hidden]+#pairb{margin-left:auto}
 #dots{display:flex;flex-wrap:wrap;gap:0 14px;margin:-6px 0 10px}
 #dots button{height:36px;border:0;background:none;color:var(--soft);font:600 14px Figtree,system-ui;padding:0;cursor:pointer}#dots button:hover:enabled{color:var(--paper)}
 #dots button[aria-current]{color:var(--hot)}
@@ -141,3 +142,15 @@ body[data-step=play] #stage{cursor:crosshair}body[data-kind=last] #stage{object-
 #laser{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}
 /* on this screen the card would hide the lights a phone has to be aimed at */
 .aiming #card,.aiming #modes{opacity:0;pointer-events:none;transition:opacity .3s}
+
+/* pairing a phone */
+#pair{border:0;padding:30px 34px 26px;margin:auto;width:min(860px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;scrollbar-width:none;background:var(--ink);color:var(--paper);border-radius:48px 36px 52px 34px/36px 50px 34px 48px}#pair::backdrop{background:#05030fd9}
+#pair[open]{animation:pairin .28s cubic-bezier(.2,.8,.2,1)}@keyframes pairin{from{opacity:0;transform:translateY(14px)}}
+#pairx{float:right;background:var(--ink2);margin:-6px -8px 0 12px}#pair h1{font-size:clamp(34px,4.6vw,52px);margin:0 0 10px}#pair p{margin:0 0 20px;max-width:60ch}
+#pair .how{display:grid;grid-template-columns:minmax(210px,300px) minmax(0,1fr);gap:34px;align-items:start;margin:0 0 16px}
+#pair .code canvas{display:block;width:100%;height:auto;image-rendering:pixelated;border-radius:26px 20px 28px 18px;background:#fff}#pair .code .state{margin:12px 0 0;max-width:none}
+#pair ol{list-style:none;margin:0;padding:0;counter-reset:n;display:grid;gap:16px}#pair li{line-height:1.42}#pair ol li{counter-increment:n;position:relative;padding-left:46px;color:var(--soft);font-size:15px;max-width:52ch}#pair ol li::before{content:counter(n);position:absolute;left:0;top:-2px;font:400 32px/1 'Bagel Fat One',system-ui;color:var(--hot)}#pair ol li>b:first-child{display:block;color:var(--paper);font-size:18px}#pair ol li b{color:var(--paper)}.six{font-size:19px;letter-spacing:.14em;white-space:nowrap}
+#pair .mc{margin:0;border-top:1px solid #2b2560}#pair .mc ul,#pair .mc dl{margin:0 0 16px;padding:0 0 0 20px;font-size:15px;color:var(--soft);max-width:66ch;display:grid;gap:8px}#pair .mc dl{padding-left:0;grid-template-columns:5.4em minmax(0,1fr);gap:8px 12px}#pair dt{color:var(--paper);font-weight:700}#pair dd{margin:0}#pair .link{padding:0;font-size:inherit}
+.state .link{padding:4px 0;font-size:inherit}
+@media (max-width:640px){#pairb{display:none}#pair .how{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#pair[open]{animation:none}}

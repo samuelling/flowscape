@@ -32,7 +32,7 @@ void main(){ vec2 p=(vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y)/uRes-.5)*vec2(uR
   o=vec4(min(c,vec3(1.)),clamp(a,0.,.9)); }`;
 
 export class Remote {
-  // o: { scene() → { ctx, key, asp, name, overhead, lands(x, y) }, point(what, x, y, how), word(what, user), changed(), code: { get, set }, kept: { get, set } }. key: what the light falls on, since a wall and a laptop are aimed at differently
+  // o: { scene() → { ctx, key, asp, name, overhead, lands(x, y) }, point(what, x, y, how), word(what, user), board: what a phone can change (js/board.js), changed(), code: { get, set }, kept: { get, set } }. key: what the light falls on, since a wall and a laptop are aimed at differently
   constructor(o) { this.o = o; this.U = new Map(); this.cals = new Map(o.kept?.get() || []); this.game = null; this.host = null; this.lead = null; this.down = null; this.t = 0; this.c = { ctx: 0, key: '', asp: 16 / 9 }; this.progs = new WeakMap(); this.last = performance.now(); }
 
   save() { this.o.kept?.set([...this.cals].slice(-8)); }   // so that a reload of this page is not a new beginning for the phones
@@ -44,18 +44,24 @@ export class Remote {
       state: () => this.o.changed(), taken: () => { this.host.close(); this.code = newCode(); this.join(); this.o.changed(); },   // another window of FlowScape was here first
       phone: id => { let n = 0; while ([...this.U.values()].some(u => u.n === n)) n++; if (n > 3) return -1; this.U.set(id, { id, n, seat: -1, bits: 0, seen: performance.now(), x: .5, y: .5, tx: .5, ty: .5, k: 0, press: 0, gone: 1, tail: [], step: 0, mark: 0, flash: 0, moved: 0, kind: '', path: [] }); this.o.changed(); return n; },
       met: id => this.tell(this.U.get(id)), gone: id => { const u = this.U.get(id); if (!u) return; this.letGo(u); this.U.delete(id); if (this.lead === u) { this.lead = null; this.o.point('out'); } this.game?.gone?.(id); this.o.changed(); },
-      sticks: (id, c) => { const u = this.U.get(id); if (!u) return; u.seen = performance.now(); u.kind = 'thumbs'; this.game?.sticks?.(id, c); }, aim: (id, a) => this.aim(this.U.get(id), a), word: (id, w) => this.word(this.U.get(id), WORDS[w]),
+      sticks: (id, c) => { const u = this.U.get(id); if (!u) return; u.seen = performance.now(); u.kind = 'thumbs'; this.game?.sticks?.(id, c); }, aim: (id, a) => this.aim(this.U.get(id), a), word: (id, w) => { this.word(this.U.get(id), WORDS[w]); this.news(); }, look: (id, s, v, open) => this.shows(this.U.get(id), s, v, open), set: (id, key, v, w) => { const u = this.U.get(id); if (u) u.seen = performance.now(); if (this.o.board?.set(key, v, w)) this.news(); },
     });
   }
   close() { this.host?.close(); this.host = null; this.U.clear(); this.lead = this.down = null; }
-  get state() { return this.host?.state || 'off'; } get count() { return this.U.size; }
+  // another code, and whoever had the old one is out
+  renew() { this.host?.close(); this.U.clear(); this.lead = this.down = null; this.code = newCode(); this.o.code.set(this.code); this.join(); this.o.changed(); }
+  get state() { return this.host?.state || 'off'; } get count() { return this.U.size; } get aiming() { return [...this.U.values()].some(u => u.step && u.kind === 'ray'); }
   say(id, m) { this.host?.say(id, m); }
   get url() { return this.code ? new URL('join/', document.baseURI).href.replace(/^http:\/\/localhost[^/]*\//, 'https://linglab.org/flowscape/') + '#' + this.code : ''; }
   // the code as a picture: one byte a square, light round it
   async qr() { const u = this.url; if (this.squares?.of === u) return this.squares; const { default: make } = await import('../kessler/vendor/qrcode.js'), q = make(0, 'M'); q.addData(u); q.make(); const n = q.getModuleCount(), c = document.createElement('canvas'), m = 3, x = c.getContext('2d'); c.width = c.height = n + m * 2; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) x.fillRect(b + m, a + m, 1, 1); return this.squares = { of: u, c }; }
 
   // what the phone should know: whose light it is, what is on the wall, how far the setting up has got (-1: nothing heard yet), and whatever the game adds
-  tell(u, more) { if (u) this.say(u.id, { n: u.n, ctx: this.c.ctx, cal: u.step || (u.held === undefined ? -1 : 0), miss: u.miss ? 1 : 0, seat: u.seat, ...(this.c.name ? { name: this.c.name } : {}), ...this.game?.tell?.(u), ...more }); }
+  tell(u, more) { const b = this.o.board; if (u) this.say(u.id, { ...(b ? { bs: b.s, bv: b.v } : {}), n: u.n, ctx: this.c.ctx, cal: u.step || (u.held === undefined ? -1 : 0), miss: u.miss ? 1 : 0, seat: u.seat, ...(this.c.name ? { name: this.c.name } : {}), ...this.game?.tell?.(u), ...more }); }
+  // What can be changed from the phone, and how it stands. Everybody hears of a new list; how things stand goes to those who have it in front of them. What gets lost they ask for again, saying what they have
+  news() { const b = this.o.board, n = b?.look(); if (n) for (const u of this.U.values()) if (n > 1 || u.kind === 'sheet') this.hand(u, n > 1); }
+  hand(u, all) { const t = performance.now(), slow = !this.host?.P.get(u.id)?.live; if (slow && t - (u.fed || 0) < 260) return; u.fed = t; this.host?.show(u.id, { ...this.o.board.tell(all), c: this.c.ctx }); }
+  shows(u, s, v, open) { if (!u) return; u.seen = performance.now(); if (open) { if (u.kind !== 'sheet') { this.letGo(u); u.kind = 'sheet'; } } else if (u.kind === 'sheet') u.kind = ''; const b = this.o.board; if (!b) return; if (s !== b.s) this.hand(u, true); else if (open && v !== b.v) this.hand(u, false); }
   word(u, w) {
     if (!u || !w) return; u.seen = performance.now(); if (w === 'again') { this.letGo(u); const m = this.cals.get(u.token); if (m) delete m[this.c.key]; u.miss = 0; u.step = 0; this.save(); return; }
     if (w === 'centre') { const c = this.cals.get(u.token)?.[this.c.key]; if (c && u.held) { const q = place(c, u.held); if (Math.abs(q[0]) < 8) { c.x -= q[0]; c.y -= q[1]; u.tx = u.ty = .5; u.gone = 0; this.save(); } } return; } this.o.word(w, u);
@@ -89,12 +95,12 @@ export class Remote {
   // ---- as time goes by. Whoever draws calls this, and nobody needs to be the only one
   step() {
     const t = performance.now(), dt = Math.min(.1, (t - this.last) / 1000); if (dt < .004) return; this.last = t; this.t += dt; this.host?.tick(); const c = this.o.scene(), old = this.c; this.c = c; if (c.ctx !== old.ctx || c.key !== old.key || c.name !== old.name) { if (c.ctx !== old.ctx || c.key !== old.key) for (const u of this.U.values()) { if (this.down === u) this.down = null; u.step = 0; u.seat = -1; } for (const u of this.U.values()) this.tell(u); }
-    if ((this.tellT = (this.tellT || 0) + dt) > .3) { this.tellT = 0; for (const u of this.U.values()) this.tell(u); }
+    if ((this.tellT = (this.tellT || 0) + dt) > .3) { this.tellT = 0; this.news(); for (const u of this.U.values()) this.tell(u); }
     const aims = c.ctx && c.ctx !== CTX.carom, slow = u => !this.host?.P.get(u.id)?.live;
     for (const u of this.U.values()) {
       const live = t - u.seen < 1300, here = aims && live && !u.step && (u.kind === 'ray' || u.kind === 'finger') && this.near(u) && t - u.moved < 7000; if (!live && this.down === u) this.letGo(u); u.here = here; u.k += ((here ? 1 : 0) - u.k) * (1 - Math.exp(-dt * (here ? 16 : 6)));
       const f = 1 - Math.exp(-dt / (slow(u) ? .055 : .013)), X = clamp(u.tx), Y = clamp(u.ty); if (u.k < .06) { u.x = X; u.y = Y; u.tail = []; } else if (this.down === u && u.path.length > 1) this.flow(u, dt); else { u.x += (X - u.x) * f; u.y += (Y - u.y) * f; }
-      u.press += ((u.bits & 1 && !u.step && here ? 1 : 0) - u.press) * (1 - Math.exp(-dt * 26)); u.gone = Math.min(1, u.gone + dt * 2.4); u.flash = Math.max(0, u.flash - dt * 2.2); u.mark += ((aims && live && u.step ? 1 : 0) - u.mark) * (1 - Math.exp(-dt * 9)); u.tail.unshift([(u.x - .5) * c.asp, u.y - .5, t]); while (u.tail.length > 10 || (u.tail.length > 1 && t - u.tail.at(-1)[2] > 170)) u.tail.pop();
+      u.press += ((u.bits & 1 && !u.step && here ? 1 : 0) - u.press) * (1 - Math.exp(-dt * 26)); u.gone = Math.min(1, u.gone + dt * 2.4); u.flash = Math.max(0, u.flash - dt * 2.2); u.mark += ((aims && live && u.step && u.kind === 'ray' ? 1 : 0) - u.mark) * (1 - Math.exp(-dt * 9)); u.tail.unshift([(u.x - .5) * c.asp, u.y - .5, t]); while (u.tail.length > 10 || (u.tail.length > 1 && t - u.tail.at(-1)[2] > 170)) u.tail.pop();
     }
     if (!aims) { if (this.lead) this.lead = null; return; } if (c.ctx === CTX.kessler) { this.lead = null; for (const u of this.U.values()) if (u.kind !== 'thumbs' && !u.step) this.game?.aim?.(u.id, u.here ? [u.x, u.y] : null, u.bits); return; }
     // one hand at a time: whoever pressed last, or else whoever is there

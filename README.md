@@ -12,9 +12,17 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 
 Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
-## A phone is a laser pointer
+## A phone is the remote, and a laser pointer
 
-Scan the square code (on the wall in the games menu, and on the card), tap Start, allow motion, and aim the phone at two lights, one after the other. From then on a point of light on the wall goes where the phone points, whatever is showing:
+**Pair a phone**, at the top right of every screen, shows a square code and the steps: scan it, tap Start, allow motion. From then on whatever the wall can do is on the phone, in tabs along the bottom:
+
+| | Tabs |
+| --- | --- |
+| Exhibit | **Scenes**, one at a time or layered, with Next scene and Set it off. **Look**: colors, brightness, pace, darkness, how often the big scenes go off, lights out. **Music**, with a volume |
+| Stars | **Sky**: now or tonight, how fast the night goes by, constellations, trails, the Moon. **Place**: the phone's own position and compass, ceiling or wall, how much sky. **Music** |
+| Play | **Games**: start one, and the phone turns into its controller |
+
+The first tab is always **Point**. Aim the phone at two lights, one after the other, and a point of light on the wall goes where it points:
 
 | On the wall | Aim | Press | Buttons |
 | --- | --- | --- | --- |
@@ -25,9 +33,11 @@ Scan the square code (on the wall in the games menu, and on the card), tap Start
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
-Up to four phones at once, each with a color of its own. **Center** puts a light that has drifted back in the middle. Without motion, a finger slides the light about instead. The code stays the same from day to day, so a phone that still has the page open finds its way back by itself.
+Up to four phones at once, each with a color of its own. **Center** puts a light that has drifted back in the middle. Without motion, a finger slides the light about instead. The code stays the same from day to day, so a phone that still has the page open finds its way back by itself, until somebody asks for a new code.
 
-`join/aim.js` turns the phone's own idea of how it is held into two arrows, along its top edge and out of its back: still when the hand is still, a touch ahead when it moves, and holding on for the moment the thumb comes down. `js/remote.js` keeps the link, finds two places where the projector's light really lands for the phone to be aimed at, works out from the two presses which arrow is the laser and what it means on a wall or a ceiling, and draws the lights. The phone and the computer find each other in a room of Sam's [Invisible Hands](https://github.com/samuelling/InvisibleHands) relay, and then talk directly over WebRTC (`kessler/wire.js`). The relay only passes on short labels and numbers, so the introduction goes through it in pieces. If a network won't let the two talk directly, everything goes through the relay as numbers instead, about twenty times a second. Nothing is stored there.
+The wall says what can be changed: `js/board.js` keeps one list of tabs, sliders and buttons, `tabs()` in `js/app.js` fills it in, and `join/sheet.js` draws it on the phone without knowing what any of it is for. So a setting that is added to `tabs()` is on every phone at once.
+
+`join/aim.js` turns the phone's own idea of how it is held into two arrows, along its top edge and out of its back: still when the hand is still, a touch ahead when it moves, and holding on for the moment the thumb comes down. `js/remote.js` keeps the link, finds two places where the projector's light really lands for the phone to be aimed at, works out from the two presses which arrow is the laser and what it means on a wall or a ceiling, and draws the lights. The phone and the computer find each other in a room of Sam's [Invisible Hands](https://github.com/samuelling/InvisibleHands) relay, and then talk directly over WebRTC (`kessler/wire.js`). The relay only passes on short labels and numbers, so the introduction goes through it in pieces. If a network won't let the two talk directly, everything goes through the relay instead, a little later. Nothing is stored there.
 
 ## The big scenes
 
@@ -48,8 +58,11 @@ The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Sec
 | Book of light | Pages turn through the air from wall to wall, the corner is the spine | A flurry of pages |
 | Event horizon | A black hole hangs in the room and bends the wall's own lines round itself | It flares |
 | Marbles | Hundreds of glass marbles drop in, bounce and roll off the tops of your things and pile up between them, ringing where they land | Gravity lets go of them. They fly up, find their seats in one great turning sunflower, and all come down at once |
+| Liquid light | Colored liquid pours in from the top, strikes your things, fills the hollows between them until they brim, and runs over: off the ends, over the front, and on to whatever is below | Down becomes up. It all runs to the ceiling, hangs there and under every shelf, and comes down as one |
 
 **What falls lands on the real tops.** `js/show/ground.js` gives every line traced on the wall a front: on one side of it the wall lies deeper, and that side is air. So a marble coming from above stops on a mantelpiece, rolls round a clock and is held between two candlesticks, while one that is still in front of it all drops past a bookcase and lands on a shelf further down. Gables against the sky count too; shadows, the fold of a corner and the end of the beam do not, and a bare wall gets a few ledges of light. `pit.js` moves the marbles: up to 780, four small steps a frame, with bounce, grip and spin, in about a thousandth of a second. `bells.js` rings recorded vibraphone bars on notes of whatever chord is playing.
+
+**The liquid is a real one.** `js/show/fluid.js` moves 65,536 drops on the graphics card, three steps a frame (FLIP, after Zhu and Bridson 2005): the drops carry the speed, and a grid of 240 rows sees to it that nothing is squeezed and nothing flows through the tops and sides that `ground.js` found. Edges that cut a cell in two count by how much of it they leave open (Batty, Bertails and Bridson 2007). Where it stands too deep behind a ledge, some of it goes over the front. `liquid.js` gives every drop a place on one road through the palette, in rainbow order and broken where the widest gap is, so two colors that meet always mix to a clean one between them and never to mud. How far it lies under its own surface, which the solver knows as pressure, shifts it further along that road, so pools go from blue to crimson at the bottom.
 
 **The flock** (`js/show/birds.js`) flies by the model in [Splatterhaus](https://github.com/samuelling/splatterhouse): seven nearest neighbours, separation, alignment and cohesion, turning only by banking, turns and alarm passing from bird to bird as waves, a falcon, and wingbeats in bursts. New here: 720 birds in a sky that goes on behind the wall, closed outlines that hide whatever is behind them, rings round one thing at a time, and landing. Places to sit are found along level edges with nothing above them. A wall without any gets three wires. Hold a hand on the wall and they circle it; lift it and they scatter.
 
