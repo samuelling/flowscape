@@ -4,20 +4,22 @@ import { TOUCH, Hand } from './hand.js';
 import { GL } from './gl.js';
 import { blur, findHero } from './decode.js';
 import { crisp } from './deep.js';
+import { Lay, LAY, contoursOf } from './lay.js';
+import { Packing } from './packing.js';
 import { Figures, KIND } from './figures.js';
 import './builds.js';
 import { Stage } from './show/stage.js';
 import { SHOW } from './show/index.js';
 
 export const SCENES = [
-  { id: 'undertow', name: 'Undertow', note: 'Dye that drifts around whatever sticks out' },
-  { id: 'slick', name: 'Oil slick', note: 'Thin-film colour, lit from a slowly circling lamp' },
-  { id: 'cortex', name: 'Cortex', note: 'Plane waves on V1, seen from the retina' },
-  { id: 'tide', name: 'Tide lines', note: 'Contours breathing in and out of the relief' },
-  { id: 'lichen', name: 'Lichen', note: 'Reaction and diffusion, creeping along edges' },
-  { id: 'bubbles', name: 'Bubble book', note: 'Little circles filling in from a corner' },
+  { id: 'undertow', name: 'Undertow', note: 'Dye bleeds out of every real edge, sinks, and slides off whatever is underneath' },
+  { id: 'slick', name: 'Oil slick', note: 'A film of oil on every shape. It sags down the face of each, under a slowly circling lamp' },
+  { id: 'cortex', name: 'Cortex', note: 'What vision makes up by itself: a tunnel in every shape, with its real outline as the mouth' },
+  { id: 'tide', name: 'Tide lines', note: 'Lines leave every outline and travel, one inside the other, and the beat runs through them' },
+  { id: 'lichen', name: 'Lichen', note: 'It takes hold on your edges, creeps outward, and glows with the sound' },
+  { id: 'bubbles', name: 'Bubble book', note: 'Every shape on the wall fills up with little circles' },
   { id: 'video', name: 'Your video', note: 'Any clip, wrapped onto the surface' },
-  { id: 'vespers', name: 'Vespers', note: 'Near dark, a halo, stars on the edges, then wisps' },
+  { id: 'vespers', name: 'Vespers', note: 'Near dark. A halo round one real thing, stars on the edges, then wisps' },
   { id: 'serpent', name: 'Serpents', note: 'Snakes that pour along the ledges and wind round the columns' },
   { id: 'ghosts', name: 'Ghosts', note: 'Soft blobs that hover off the edges, trail, and slip behind what stands out' },
   { id: 'ivy', name: 'Ivy', note: 'Creeps along the lines, flowers on the beat, then lets go' },
@@ -25,20 +27,29 @@ export const SCENES = [
   { id: 'shoal', name: 'Shoal', note: 'Fish that part round the relief and pass behind it' },
   { id: 'struck', name: 'Struck', note: 'Nothing until a note lands, then the edges ring' },
   { id: 'codered', name: 'Code Red', note: 'Ghosts with live cameras inside, and bells that strike the ledges' },
-  { id: 'afterglow', name: 'Afterglow', note: 'Rings of light that bend over the relief, echoing outward without end' },
-  { id: 'filigree', name: 'Filigree', note: 'A Julia set in glowing wire, bent by whatever sticks out' },
-  { id: 'infinite', name: 'Infinite stone', note: 'Your surface as a slice through a solid fractal' },
+  { id: 'afterglow', name: 'Afterglow', note: 'Every outline is a string. The music shakes it, and each beat leaves it as a ring' },
+  { id: 'filigree', name: 'Filigree', note: 'Lace sewn along every edge, in glowing wire' },
+  { id: 'infinite', name: 'Infinite stone', note: 'Circles fill every shape and touch its outline, with more circles in each of them, without end' },
   { id: 'opus', name: 'Opus', note: 'The whole piece: drawn, built, grown over, brought down, washed away, dark' },
   { id: 'pillars', name: 'Pillars', note: 'Every upright becomes a tower of light that climbs on the beat, sways, and comes crashing down' },
   { id: 'overgrowth', name: 'Overgrowth', note: 'Patterned skins that spread through each form, filling it before they spill over the edge' },
   { id: 'rosettes', name: 'Rosettes', note: 'Shapes that close on themselves fill with turning tracery, bent to their own outline' },
   { id: 'cascade', name: 'Cascade', note: 'Light poured from the tops, carried by the ledges, spilling at the ends' },
   { id: 'drafting', name: 'Drafting', note: 'The structure drawn again, construction lines and all' },
-  { id: 'megaclouds', name: 'Mega-Clouds', note: 'Clouds that lie in the hollows, slide round whatever stands out and spill off the ledges' },
+  { id: 'none', name: '', note: '' },   // a place that is no longer used
   { id: 'ascent', name: 'Ascent', note: 'Every note draws a little more of the wall. It climbs, closes to one point of light, and opens' },
   ...SHOW.map(({ id, name, note }) => ({ id, name, note })),
 ];
-export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], CLOUDS = 24, SHOWS = SHOW.map((_, i) => 26 + i), ORDER = [...SHOWS, ...BUILDS, ...FIGURES, ...FRACTALS, ...WASHES, CLOUDS];   // index into SCENES, as shown
+export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], SHOWS = SHOW.map((_, i) => 26 + i);   // index into SCENES, by how they are drawn
+// and on shelves, by what they do with the wall
+export const SHELVES = [
+  ['Openings', 'The wall gives way, along its own lines.', [26, 35, 32, 28, 36]],
+  ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22]],
+  ['Alive', 'They land, climb and hide on what is really there.', [37, 33, 12, 8, 11, 9, 10, 20, 4]],
+  ['Light', 'Light that knows the shape of things.', [27, 30, 7, 13, 15, 14]],
+  ['Drawn', 'Your own edges, drawn over and built on.', [18, 25, 19, 23, 21, 16]],
+  ['Trance', 'Patterns that grow out of every real outline.', [17, 2, 1, 0, 3, 5, 6]],
+], ORDER = SHELVES.flatMap(q => q[2]);
 export const PALETTES = {                                // Vespers reads these as: wash, wash, pearl, wisp, ember
   'Night chapel': ['#2408c8', '#5b1391', '#dbeaff', '#3fe58f', '#d3185f'],
   'Overhead projector': ['#f2356d', '#ff9a1f', '#fbe36a', '#14b8a6', '#5b2bd9'],
@@ -51,7 +62,7 @@ const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2
 
 export const DEFAULTS = {
   layers: { 26: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
-  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, ring: true, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
+  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, ring: true,
 };
 
 const NOISE = `
@@ -65,6 +76,7 @@ float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+v
 const PAL = `
 uniform vec3 uPal[5];
 vec3 pal(float t){ t=fract(t)*5.; int i=int(t); float f=smoothstep(0.,1.,fract(t)); return mix(uPal[i],uPal[(i+1)%5],f); }
+vec3 ripe(vec3 c){ float g=dot(c,vec3(.3,.55,.15)); return max(vec3(0),mix(vec3(g),c,1.55))*(1.+.35*exp(-g*4.)); }   // the same color, fuller
 `;
 
 // projector to camera. Where a deep scan found an edge, the four corners are not blended across it
@@ -85,21 +97,23 @@ void main(){ vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y); float v=0.;
     o=vec4(mix(vec3(1.,.45,.25),vec3(.2,.8,.75),r)*v+.03,1); return; }
   o=vec4(vec3(v),1); }`;
 
-const FLOW = NOISE + PAL + `
-uniform sampler2D uPrev,uSurf,uStir; uniform float uStirK; uniform vec2 uTx; uniform float uT,uDt,uAsp,uRelief,uEdges; out vec4 o;
-float psi(vec2 p){ return fbm(vec3(p*1.7,uT*.05))*1.1+.35*vn(vec3(p*5.,uT*.09+9.)); }
-void main(){ vec2 uv=gl_FragCoord.xy*uTx, p=(uv-.5)*vec2(uAsp,1.); float e=.004;
-  vec2 v=vec2(psi(p+vec2(0,e))-psi(p-vec2(0,e)),-(psi(p+vec2(e,0))-psi(p-vec2(e,0))))/(2.*e);
-  vec2 d=uTx*2.; float hx=texture(uSurf,uv+vec2(d.x,0)).r-texture(uSurf,uv-vec2(d.x,0)).r, hy=texture(uSurf,uv+vec2(0,d.y)).r-texture(uSurf,uv-vec2(0,d.y)).r;
-  vec2 g=vec2(hx,hy)*uRelief; vec2 slide=vec2(g.y,-g.x)*2.2+vec2(g.x,g.y)*.5;   // round the shapes, and a little downhill
-  v=v*.055+clamp(slide,-.25,.25)*.5+vec2(0,.012)+texture(uStir,uv).xy*uStirK;
-  vec3 c=texture(uPrev,uv-v*uDt/vec2(uAsp,1.)).rgb;
-  float inj=0.; vec3 add=vec3(0);
-  for(int i=0;i<6;i++){ float f=float(i); vec2 q=vec2(sin(uT*(.05+.013*f)+f*2.1)*uAsp*.48,cos(uT*(.043+.011*f)+f*1.3)*.46);
-    float w=exp(-dot(p-q,p-q)*(55.+25.*sin(uT*.1+f)))*.10; add+=pal(f*.2+uT*.012)*w; inj+=w; }
-  float ed=texture(uSurf,uv).g*uEdges*.05; add+=pal(uT*.02+uv.x*.6+uv.y*.3)*ed; inj+=ed;
-  inj*=min(uDt*60.,2.); add*=min(uDt*60.,2.);
-  c=mix(c,add/max(inj,1e-4),clamp(inj,0.,1.)); o=vec4(c,1); }`;
+const EASE = `
+float ramp(float r){ r=clamp(r,0.,1.); return r*r*r*(r*(r*6.-15.)+10.); }
+// Beats: every one leaves all the real edges at once and travels out over the wall
+uniform vec4 uBeat[8]; float pulse(float d,float speed){ float s=0.; for(int i=0;i<5;i++){ vec4 b=uBeat[i]; if(b.y<=0.) continue; float w=.010+.022*b.x,x=(d-b.x*speed)/w; s+=b.y*exp(-x*x)*exp(-b.x*1.7); } return s; }
+uniform sampler2D uWaveT; float waveOf(float x,int row){ return texture(uWaveT,vec2(abs(fract(x)*2.-1.),(float(row)+.5)/9.)).r*2.-1.; } float wave(float x){ return waveOf(x,0); }   // the music as it is just now, and under it as it was at each of those beats; there and back, so that it has no seam
+`;
+const FLOW = NOISE + PAL + LAY + EASE + `
+uniform sampler2D uPrev,uSurf,uStir; uniform float uStirK; uniform vec4 uAud; uniform vec2 uTx; uniform float uT,uDt,uAsp,uRelief,uEdges; out vec4 o;
+// the stream dies away toward an edge, so whatever is carried goes round things and never through them
+float psi(vec2 p){ float d=deep(p/vec2(uAsp,1.)+.5).x; return (fbm(vec3(p*1.9,uT*.05))*1.1+.35*vn(vec3(p*5.,uT*.09+9.))-.62)*ramp(d/.045); }
+void main(){ vec2 uv=gl_FragCoord.xy*uTx, p=(uv-.5)*vec2(uAsp,1.); float e=.004; vec4 S=deep(uv); Lie l=lie(uv);
+  vec2 v=vec2(psi(p+vec2(0,e))-psi(p-vec2(0,e)),-(psi(p+vec2(e,0))-psi(p-vec2(e,0))))/(2.*e)*(.055+.05*uAud.x)+vec2(0,.030);   // it sinks a little
+  v-=S.yz*min(dot(v,S.yz),0.)*(1.-ramp(S.x/.035)); v+=texture(uStir,uv).xy*uStirK;   // and what is under it holds it up, so it slides off along the top
+  vec3 c=texture(uPrev,uv-v*uDt/vec2(uAsp,1.)).rgb*exp(-uDt*(.26+.14*S.w));
+  // dye bleeds out of every real edge, most of all out of the undersides, in places that wander along it
+  float run=pow(.5+.5*sin(l.t*31.+uT*.33+l.id*40.),3.),hot=exp(-pow(S.x/.007,2.))*(.10+.9*run)*(.5+.7*uAud.w+1.6*pulse(0.,.0))*l.str*(.55+.45*smoothstep(-.2,.8,S.z));
+  vec3 add=pal(l.id*.9+l.t*.30+uT*.016); float k=clamp(hot*uDt*9.*(.4+uEdges),0.,1.); c=mix(c,add*1.15,k); o=vec4(c,1); }`;
 
 const RD = NOISE + `
 uniform sampler2D uPrev,uSurf; uniform vec2 uTx; uniform float uT,uSeed,uEdges; out vec4 o;
@@ -108,15 +122,16 @@ void main(){ vec2 uv=gl_FragCoord.xy*uTx; vec2 c=texture(uPrev,uv).rg, s=vec2(0)
   vec4 f=texture(uSurf,uv); float n=fbm(vec3(uv*3.,uT*.02));
   float F=mix(.030,.052,n)+.004*f.r, K=mix(.0595,.0635,n); float r=c.x*c.y*c.y;
   vec2 q=c+vec2(.2097*(s.x-c.x)-r+F*(1.-c.x), .105*(s.y-c.y)+r-(F+K)*c.y);
-  float sp=step(.9975,h21(floor(uv/uTx/5.)+uSeed*71.3));
-  if(uSeed>1.) q=vec2(1.,0.); if(uSeed>0.) q=mix(q,vec2(.5,.35),clamp(sp+step(.75,f.g)*step(.6,h21(floor(uv/uTx/4.)+uSeed))*uEdges*2.,0.,1.));
+  q.y*=1.+(h21(floor(gl_FragCoord.xy)*.713+fract(uT*3.71)*vec2(57.,31.))-.5)*.035;   // never quite even, so it doesn't grow in crystals
+  float at=smoothstep(.12,.40,f.g),sp=step(mix(.99985,.9930,at),h21(floor(uv/uTx/2.)+uSeed*71.3));   // it takes hold on what is real
+  if(uSeed>1.) q=vec2(1.,0.); if(uSeed>0.) q=mix(q,vec2(.5,.35),clamp(sp+step(.70,f.g)*smoothstep(.56,.60,vn(vec3(uv/uTx*.13,uSeed*9.)))*uEdges*2.,0.,1.));
   o=vec4(clamp(q,0.,1.),0,1); }`;
 
 // ---- what the projector shows. Every wash and every fractal has a program of its own, and all of them add up in one picture; the last program lays that under whatever is alive, and fits it to the stone.
 // They used to be one program. Windows took more than a minute to get that ready, and a Mac had to carry all of it about for the sake of one
-const BASE = NOISE + PAL + `
+const BASE = NOISE + PAL + LAY + EASE + `
 uniform sampler2D uWarp,uSurf,uDye,uRd,uBub,uVid; uniform vec2 uRes,uGrid,uCen,uNudge,uTx;   // sixteen pictures at once is all that many computers will read
-uniform float uLay[24],uIn[24],uCr,uFigOn,uPic; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform sampler2D uEcho; uniform vec4 uAud; uniform vec2 uEx,uHub;
+uniform float uLay[24],uIn[24],uCr,uFigOn,uPic; uniform sampler2D uAcc,uTrail; uniform vec4 uWisp[4]; uniform vec4 uPh; uniform float uHush,uStars,uGlow; uniform vec4 uAud; uniform vec2 uHub;
 uniform sampler2D uFig,uSmoke,uAura,uCams,uGeo; uniform vec4 uGrow[2]; uniform vec2 uGs; uniform vec4 uWave[6]; uniform float uWamp[6]; uniform float uSwell,uReveal,uCamOn,uKick;
 uniform float uT,uAsp,uScale,uRelief,uBright,uGamma,uComp,uZoom,uFeather,uOut,uVidAsp,uIdent; uniform sampler2D uTint,uSum; uniform float uSumOn; out vec4 o;
 ${WARP}
@@ -136,62 +151,78 @@ vec3 undertow(vec2 u,vec3 n){ vec3 c=texture(uDye,u).rgb; vec2 d=uTx*2.5; vec3 w
   float gx=dot(texture(uDye,u+vec2(d.x,0)).rgb-texture(uDye,u-vec2(d.x,0)).rgb,w), gy=dot(texture(uDye,u+vec2(0,d.y)).rgb-texture(uDye,u-vec2(0,d.y)).rgb,w);
   vec3 m=normalize(vec3(-gx*1.6,-gy*1.6,.18)+n*vec3(.5,.5,.2)); float s=pow(max(dot(m,normalize(vec3(.5*sin(uT*.1),-.6,.75))),0.),26.);
   return c*(.75+.45*m.z)+s*.22; }
-vec3 slick(vec2 u,vec2 p,vec3 n,float h){ vec2 q=p*uScale; float a=fbm(vec3(q*1.6,uT*.04)), b=fbm(vec3(q*1.6+4.,uT*.035)); float t=fbm(vec3(q*1.3+2.4*vec2(a,b),uT*.03));
-  float th=t*2.6+h*1.1+uT*.015; vec3 film=pal(th); float an=uT*.12; vec3 L=normalize(vec3(cos(an),sin(an)*.7,.55));
-  float l=max(dot(n,L),0.), sp=pow(max(dot(n,normalize(L+vec3(0,0,1))),0.),40.); float bands=.5+.5*cos(th*37.);
-  return film*(.25+1.05*l)*(.72+.28*bands)+sp*.35*pal(th+.4); }
-vec3 cortex(vec2 u,vec2 p,float h){ vec2 q=(p-uCen)*1.6/uScale; float r=length(q),th=atan(q.y,q.x);
-  vec2 w=vec2(log(r+.045),th); float m=uT*.022; float k=8.; vec2 c=w*k; c.x-=uT*.28; c.x+=h*2.2;
+// oil: each shape has a film of its own, which drains down it, hangs thick along its lower edges, and is lit by a lamp that goes round the room
+vec3 slick(vec2 u,vec2 p,vec3 n,float h){ Lie l=lie(u); vec2 q=p*uScale; float down=(p.y-l.c.y)/(l.R*2.+.08),a=fbm(vec3(q*vec2(2.6,1.2)+l.cid*23.,uT*.05)),b=fbm(vec3(q*vec2(2.1,1.)+4.+a*1.9,uT*.043)),sag=exp(-l.d*34.)*smoothstep(-.3,.7,-deep(u).z);
+  float th=l.cid*2.3+down*.42+a*.85+b*.75+l.x*.30+sag*.55+uT*.014+.10*uAud.x+pulse(l.d,.34)*.20; vec2 g=vec2(dFdx(th),dFdy(th))*uRes.y*.010; vec3 m=normalize(n+vec3(-g.x,g.y,0.)*.35);
+  float an=uT*.12; vec3 L=normalize(vec3(cos(an),sin(an)*.7,.55)); float lit=max(dot(m,L),0.),sp=pow(max(dot(m,normalize(L+vec3(0,0,1))),0.),46.),bands=.5+.5*cos(th*37.); vec3 film=pal(th*.9);
+  float gap=smoothstep(.0008,.0040,l.d),lip=exp(-pow((l.d-.0050)/.0026,2.))*l.str; return (film*(.12+1.05*lit)*(.40+.60*bands*bands)+sp*.55*pal(th+.4))*(.05+.95*exp(-l.d*(15.-6.*uAud.w)))*gap+mix(film,vec3(1),.35)*lip*(.30+.9*uAud.y); }
+// the shapes that vision makes up by itself, one set in every shape on the wall: its outline is the mouth of the tunnel
+vec3 cortex(vec2 u,vec2 p,float h){ Lie l=lie(u); float r=-log(1.-.968*l.x),th=atan(l.q.y,l.q.x),k=8.,m=uT*.022+l.cid*2.7; vec2 c=vec2(r*k*.62/uScale-uT*(.45+.25*l.cid)-pulse(l.d,.42)*1.4,th*k+l.cid*6.); 
   // three gratings on the cortical sheet; their mix wanders between tunnels, spirals, fans and honeycomb
   float a1=.5+.5*sin(m*6.2), a2=.5+.5*sin(m*4.7+2.), a3=.5+.5*sin(m*5.3+4.);
-  float g1=cos(c.x*1.7320508*1.1547), g2=cos(c.x+c.y), g3=cos(c.x-c.y), g4=cos(c.y*2.+uT*.11);
-  float s=(g1*a1+g2*a2+g3*a3+.6*g4*(1.-a1))/(a1+a2+a3+.6*(1.-a1)+.2);
-  float fine=smoothstep(.0,.09,r); float e=smoothstep(-.16,.16,s*fine);
-  vec3 A=pal(uT*.013+r*.35+.08*s),B=pal(uT*.013+r*.35+.52); return mix(B*.32,A*1.1,e)*(.8+.3*s); }
-vec3 tide(vec2 u,vec2 p,float h){ vec2 q=p*uScale; float f=h*1.3+.9*fbm(vec3(q*1.2+.6*fbm(vec3(q*2.,uT*.03)),uT*.025)); float x=f*7.-uT*.16; float d=fwidth(x);
-  float b=abs(fract(x)-.5)*2.; float ln=smoothstep(.62-d,.62+d,b); float br=.6+.4*sin(uT*.35+f*5.);
-  return pal(floor(x)*.17+uT*.01)*(.28+.25*b)*(1.-ln)+pal(floor(x)*.17+.3+uT*.01)*ln*(.55+.6*br); }
+  float g1=cos(c.x*1.7320508*1.1547), g2=cos(c.x+c.y), g3=cos(c.x-c.y), g4=cos(c.x*2.+.6*cos(c.y*.5));
+  float s=(g1*a1*1.2+g2*a2+g3*a3+.7*g4*(1.-a1))/(a1+a2+a3+.7*(1.-a1)+.2),w=clamp(fwidth(s)*1.2,.02,.6),e=smoothstep(-w,w,s);
+  vec3 A=pal(uT*.013+l.cid+r*.16+.08*s),B=pal(uT*.013+l.cid+r*.16+.52); return mix(B*.05,A*1.1,e)*(.75+.35*s+.5*uAud.x*e)*mix(1.,.06,smoothstep(.45,.95,l.x))*(.12+.88*exp(-l.d*7.))*mix(1.,.45,smoothstep(.16,.30,l.R))*smoothstep(.0008,.0030,l.d); }
+// the wall's own contour map: lines that leave every outline and travel, one inside the other, and pale as they go
+vec3 tide(vec2 u,vec2 p,float h){ Lie l=lie(u); float bend=.030*(fbm(vec3(p*2.6,uT*.05))-.47)*smoothstep(0.,.09,l.d),x=(l.d+bend)*17./uScale-uT*.30,w=max(fwidth((l.d+bend)*17./uScale),.012),q=fract(x),i=floor(x);
+  float body=pow(q,4.2)*smoothstep(1.,1.-w*1.6,q),lip=exp(-pow((1.-q)/max(.045,w*1.3),2.))*smoothstep(1.,1.-w,q),far=exp(-l.d*(8.4-3.4*uAud.w)),beat=pulse(l.d,.40);
+  vec3 a=ripe(pal(i*.17+uT*.010)),b=ripe(pal(i*.17+.30+uT*.010)); return (a*body*.42+mix(b,vec3(1),.22)*lip*(.65+.7*uAud.y))*far+(a*.35+b*.65)*beat*(.06+.95*body+.8*lip)+mix(b,vec3(1),.5)*exp(-pow(l.d/.0024,2.))*(.35+.8*uAud.x)*l.str; }
 vec3 lichen(vec2 u,vec3 n,float h){ vec2 c=texture(uRd,u).rg; float b=smoothstep(.12,.30,c.y); vec2 d=uTx; float gx=texture(uRd,u+vec2(d.x,0)).g-texture(uRd,u-vec2(d.x,0)).g, gy=texture(uRd,u+vec2(0,d.y)).g-texture(uRd,u-vec2(0,d.y)).g;
-  float l=.7+.9*dot(normalize(vec3(-gx,-gy,.12)),normalize(vec3(-.5,-.6,.6))); float t=u.x*.35+u.y*.25+h*.3+uT*.01; return mix(pal(t+.5)*.10,pal(t+c.y*.9)*l,b); }
-vec3 bubbles(vec2 u,vec2 p){ vec4 b=texture(uBub,u); return pal(p.x*.3+p.y*.25+uT*.012+b.g*.5)*b.r*1.15+pal(uT*.01+.55)*.035; }
+  float l=.7+.9*dot(normalize(vec3(-gx,-gy,.12)),normalize(vec3(-.5,-.6,.6))); float t=u.x*.35+u.y*.25+h*.3+uT*.01; Lie g=lie(u); float on=g.cid<.33?uAud.x:g.cid<.66?uAud.y:uAud.z; return mix(pal(t+.5)*.008,pal(t+c.y*.9)*l*(.62+.75*on+1.5*pulse(g.d,.36)),b); }
+vec3 bubbles(vec2 u,vec2 p){ vec4 b=texture(uBub,u); float k=b.g*3.,on=mix(mix(uAud.x,uAud.y,clamp(k,0.,1.)),uAud.z,clamp(k-1.,0.,1.)); Lie l=lie(u); return pal(l.cid*.6+b.g*.35+uT*.012)*b.r*(.55+1.1*on+1.2*pulse(l.d,.4)); }
 vec3 video(vec2 u){ vec2 s=uVidAsp>uAsp?vec2(uAsp/uVidAsp,1.):vec2(1.,uVidAsp/uAsp); return pow(texture(uVid,(u-.5)*s+.5).rgb,vec3(2.2)); }
 float stars(vec2 u,vec2 p){ float s=0.; for(int L=0;L<2;L++){ float k=L==0?30.:47.; vec2 g=p*k+float(L)*7.3,i=floor(g); float a=h21(i+3.1),b=h21(i+9.7),c=h21(i+5.5);
     vec2 q=(i+.22+.56*vec2(a,b)-float(L)*7.3)/k; vec2 su=q/vec2(uAsp,1.)+.5; float e=max(texture(uSurf,su).g,step(.93,c)*.8); if(e<.32) continue;
     vec2 d=(p-q)*k; float tw=pow(.5+.5*sin(uT*(.5+1.1*c)+a*40.),6.); float pt=exp(-dot(d,d)*260.)*1.5; vec2 ad=abs(d); float fl=(exp(-ad.x*60.-ad.y*7.)+exp(-ad.y*60.-ad.x*7.))*step(.7,b)*.8; s+=(pt*(.25+tw)+fl*tw)*smoothstep(.32,.75,e)*step(.6,c); } return s; }
 vec3 vespers(vec2 u,vec2 p,vec3 n,float h){ float lum=.45+.55*texture(uSurf,u).a; float low=smoothstep(-.35,.62,p.y+.12*fbm(vec3(p*2.,uT*.04)));
   vec3 cool=mix(uPal[0],uPal[3]*vec3(.10,.42,.75)+uPal[0]*.3,uPh.z*.55);
-  vec3 c=(cool*low*low*.34+uPal[1]*(.03+.055*(1.-low)))*lum*(.75+.5*n.z); 
+  vec4 Dp=deep(u); vec3 c=(cool*low*low*.16+uPal[1]*(.012+.03*(1.-low)))*lum*(.75+.5*n.z); c+=cool*exp(-pow(Dp.x/.016,2.))*max(0.,-Dp.z*.75+Dp.y*.35)*(.55+.8*uAud.w);   // dusk, and the last of it on every real top
+ 
   c+=uPal[4]*.05*smoothstep(.55,.8,fbm(vec3(p*3.,uT*.03+5.)));
   // the halo: pearl, with colour turning slowly round it
   vec4 A=texture(uAcc,u); vec2 q=p-(A.ba-.5)*vec2(uAsp,1.); float an=atan(q.y,q.x); float sw=.5+.5*sin(an*2.-uT*.33), s2=.5+.5*sin(an*3.+uT*.21+1.);
-  vec3 pearl=mix(uPal[2],mix(uPal[3],uPal[2],.55),sw*.55); pearl=mix(pearl,mix(uPal[1]*2.2,vec3(1.,.86,.62),s2),.28*s2);
+  sw=min(1.,sw+.5*uAud.x*(1.-sw)); vec3 pearl=mix(uPal[2],mix(uPal[3],uPal[2],.55),sw*.55); pearl=mix(pearl,mix(uPal[1]*2.2,vec3(1.,.86,.62),s2),.28*s2);
   float glint=pow(max(dot(n,normalize(vec3(cos(uT*.33),sin(uT*.33),.9))),0.),7.); c+=pearl*uPh.x*(A.r*(.42+.45*sw+.5*glint)+max(A.g-A.r,0.)*.11);
-  c+=mix(uPal[2],vec3(1),.4)*stars(u,p)*uPh.y*uStars;
+  c+=mix(uPal[2],vec3(1),.4)*stars(u,p)*uPh.y*uStars*(.75+1.1*uAud.z);
   // the wisps: pale heart, green tail, and light thrown on whatever is close by
   vec4 tr=texture(uTrail,u); vec3 gl=mix(uPal[3],uPal[2],.18); c+=gl*tr.g*.95+mix(uPal[2],vec3(1.,.95,.82),.6)*tr.r*1.35;
   for(int i=0;i<4;i++){ vec4 w=uWisp[i]; if(w.z<.002) continue; vec2 d=w.xy-p; float r2=dot(d,d); vec3 L=normalize(vec3(d,.13)); c+=mix(gl,uPal[0]*1.4+gl*.4,smoothstep(.0,.35,r2))*w.z*max(dot(normalize(n*vec3(1.5,1.5,1.)),L),0.)*(.020/(r2+.022))*.30*lum; }
   return c; }
-vec3 hush(vec3 c,vec2 p,float h,vec2 u){ float f=fbm(vec3(p*1.5,uT*.035+20.)); float k=smoothstep(.40,.66,f+.10*texture(uSurf,u).g); return mix(c,c*k*1.15+uPal[0]*.02,uHush); }
+// bright light keeps its color instead of running into white
+vec3 keep(vec3 c){ float m=max(c.r,max(c.g,c.b)); return m>1e-4?c*(1.-exp(-1.2*m))/m:c; }
+// what lies far from anything real goes dark, and the dark moves about
+vec3 hush(vec3 c,vec2 p,float h,vec2 u){ vec4 S=deep(u); float f=fbm(vec3(p*1.5,uT*.035+20.)),k=smoothstep(.30,.72,f*.80+.42*exp(-S.x*9.)); return mix(c,c*k*1.15,uHush); }
 // ---- fractals. A pulse travels outward along whatever has an edge.
 vec3 rim(vec2 u,vec2 p){ float e=smoothstep(.45,.95,texture(uSurf,u).g),r=length(p-uHub); return pal(uT*.02+r*.7+.45)*e*(.06+(.5+.6*uAud.x)*pow(.5+.5*sin(r*9.-uT*.9),6.)); }
-vec3 afterglow(vec2 u,vec2 p){ vec3 c=texture(uEcho,u).rgb,b=vec3(0); for(int k=0;k<12;k++){ float a=float(k)*2.39996,s=sqrt(float(k)+.6)*4.2; b+=texture(uEcho,u+vec2(cos(a),sin(a))*uEx*s).rgb; } return c*c*1.6+c*.15+b/12.*.55*uGlow+rim(u,p)*.35; }
+// Every outline is a string. The music shakes it, and each beat leaves it as a ring in the shape its sound had just then, which travels out over the wall
+vec3 afterglow(vec2 u,vec2 p){ Lie l=lie(u); float per=max(1.,floor(l.L*1.6/uScale+.5))/max(l.L,.05),x=l.t*per+l.id,room=l.str*min(1.,l.R*13.),A=(.0035+.036*uAud.w*uAud.w)*room,k=A*(wave(x+.004)-wave(x-.004))/.008*per,y=l.s*l.d-A*wave(x); vec3 ink=ripe(pal(l.id*.8+l.t*.22+uT*.021));
+  vec3 c=mix(ink,vec3(1),.40)*exp(-pow(y/(.0014*sqrt(1.+min(k*k,60.))),2.))*(.40+.9*uAud.w)+ink*.05*uAud.w*exp(-l.d*30.)*uGlow;
+  for(int i=0;i<8;i++){ vec4 b=uBeat[i]; if(b.y<=0.) continue; float R=b.x*(.070+.045*b.y),fade=b.y*exp(-b.x*.50)*smoothstep(0.,.12,b.x)*exp(-l.d*1.3); if(fade<.012||abs(l.d-R)>.07) continue; float a=(.006+.026*b.y)*room*exp(-b.x*.30),z=x+.013*b.x,q=a*(waveOf(z+.004,i+1)-waveOf(z-.004,i+1))/.008*per,e=l.d-R-a*waveOf(z,i+1),w=(.0012+.0009*b.x)*sqrt(1.+min(q*q,40.));
+    vec3 t=ripe(pal(l.id*.8+l.t*.22+uT*.021+b.x*.07)); c+=(mix(t,vec3(1),.18*exp(-b.x))*exp(-e*e/(w*w))+t*.10*exp(-abs(e)*70.)*uGlow)*fade*1.25; }
+  return c; }
 mat2 turn(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
-vec3 filigree(vec2 u,vec2 p,vec3 n,float h){ mat2 R=turn(uT*.021); vec2 q=R*(p-uHub)*(2.3+.5*sin(uT*.047)-.12*uAud.x)/uScale; q+=R*n.xy*.14+q*h*.16; float r0=dot(q,q); if(r0>2.4) q*=2.4/r0;   // turned inside out beyond its rim, so it covers everything
- 
-  float a=uT*.031; vec2 k=.7885*vec2(cos(a+2.1),sin(a+2.1))+h*.028*vec2(cos(uT*.09),sin(uT*.07)); vec2 z=q,dz=vec2(1,0); float m=dot(z,z),i=0.,tr=9.,t2=9.;
-  for(int j=0;j<72;j++){ dz=2.*vec2(z.x*dz.x-z.y*dz.y,z.x*dz.y+z.y*dz.x); z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+k; m=dot(z,z); tr=min(tr,abs(length(z-.35)-.28)); t2=min(t2,min(abs(z.x),abs(z.y))); if(m>256.) break; i+=1.; }
-  if(m>256.){ float sm=i-log2(log2(m)*.125), d=.5*sqrt(m)*log(m)/max(length(dz),1e-6), g=.0070/(d+.0045); g*=sqrt(min(g,1.5)); return pal(sm*.045+uT*.018)*g*(.75+.5*uAud.y)*uGlow+vec3(1)*pow(min(g,1.6),4.)*.05+rim(u,p)*.7; }
-  return pal(tr*.9+uT*.02+.3)*(.004/(tr*tr*1.2+.006)*.12+.0014/(t2+.004))*.6*uGlow+rim(u,p)*.7; }
-// a solid fractal of nested spheres, seen where the scanned surface cuts through it: tracery that slides as the slice moves
-vec3 infinite(vec2 u,vec2 p,vec3 n,float h){ vec2 q=turn(.35*sin(uT*.017))*(p-uHub)*(1.75+.25*sin(uT*.031))/uScale; vec3 z=vec3(q+n.xy*.10,.38+.26*sin(uT*.045)+h*.34);
-  vec3 k=vec3(.66+.14*sin(uT*.023),.66+.14*sin(uT*.019+2.),.40+.08*sin(uT*.029+4.)); float sc=1.,px=1.1/uRes.y*1.75; vec3 c=vec3(0); float r=length(p-uHub);
-  for(int j=0;j<7;j++){ float f=float(j),r2=max(dot(z,z),1e-3); z=abs(z)/r2-k; sc/=r2; float d=min(abs(z.x),abs(z.y))/max(sc,.25); float wide=.0042*exp(-f*.30);
-    float g=wide/(d+px*.6); g*=min(g,1.4); float beat=mix(uAud.x,uAud.z,f/6.); float w=.5+.5*sin(r*6.-uT*.5+f*1.1+h*2.); c+=pal(f*.17+uT*.018+r*.25)*g*(.10+.75*w*w+.55*beat)*exp(-f*.16)*smoothstep(26.,5.,sc*px*22.); }
-  return c*uGlow*1.1+rim(u,p)*.6; }
+// Lace: a Julia set sewn along every edge. The edge is rolled up into a cosine, so that the stitches repeat along it and run out into thin air
+vec3 filigree(vec2 u,vec2 p,vec3 n,float h){ Lie l=lie(u); float per=6.2831853*max(1.,floor(l.L*6.5/uScale+.5))/max(l.L,.05),wide=per*(.50-.13*uAud.x); vec2 y=vec2(l.t*per+uT*.05*(l.id>.5?1.:-1.),l.d*wide); if(y.y>3.4) return vec3(0.);
+  float ch=cosh(y.y),sh=sinh(y.y); vec2 z=.92*vec2(cos(y.x)*ch,-sin(y.x)*sh),dz=vec2(.92*per*max(.35,length(vec2(sin(y.x)*ch,cos(y.x)*sh))),0.);
+  float a=1.35+.62*sin(uT*.037+l.id*6.)+.9*step(.5,l.id); vec2 k=1.018*(.5*vec2(cos(a),sin(a))-.25*vec2(cos(2.*a),sin(2.*a)))+.004*vec2(cos(uT*.31),sin(uT*.27))*(1.+2.*uAud.y); float m=dot(z,z),i=0.,tr=9.,t2=9.;
+  for(int j=0;j<56;j++){ dz=2.*vec2(z.x*dz.x-z.y*dz.y,z.x*dz.y+z.y*dz.x); z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+k; m=dot(z,z); tr=min(tr,abs(length(z-.35)-.28)); t2=min(t2,min(abs(z.x),abs(z.y))); if(m>256.) break; i+=1.; }
+  float run=.45+.55*pow(.5+.5*sin(l.t*9.-uT*1.1+l.id*20.),2.),thread=exp(-pow(l.d/.0016,2.))*l.str; vec3 seam=mix(pal(l.id+uT*.018),vec3(1),.35)*thread*(.35+.6*uAud.w);
+  if(m>256.){ float sm=i-log2(log2(m)*.125), d=.5*sqrt(m)*log(m)/max(length(dz),1e-6), g=.0021/(d+.00125); g*=sqrt(min(g,1.5)); return seam+(ripe(pal(sm*.05+l.id+uT*.018))*g*1.15+vec3(1)*pow(min(g,1.6),4.)*.07)*(.75+.8*uAud.y+1.4*pulse(l.d,.16))*run*exp(-y.y*.38)*uGlow; }
+  return seam+ripe(pal(tr*.9+l.id+uT*.02+.3))*(.004/(tr*tr*1.2+.006)*.16+.0016/(t2+.004))*(.5+.8*uAud.x)*run*uGlow; }
+// Circles that fill every shape and touch its outline (js/packing.js), and in each of them more circles, without end. A Möbius map slides those about: the rim stays where it is and everything inside flows
+uniform sampler2D uPack; uniform float uPackT;
+vec3 infinite(vec2 u,vec2 p,vec3 n,float h){ ivec2 m=ivec2(uLayS)-1,b=ivec2(floor(u*uLayS-.5)); vec4 C=vec4(0); float in1=1e3; for(int k=0;k<4;k++){ vec4 A=texelFetch(uPack,clamp(b+ivec2(k&1,k>>1),ivec2(0),m),0); if(A.z<=0.) continue; float e=length(p-A.xy)-A.z; if(e<in1){ in1=e; C=A; } } if(C.z<=0.) return vec3(0);
+  float sd=fract(C.w),age=uPackT-floor(C.w)/16.,grow=age<=0.?0.:1.-exp(-age*3.2)*cos(age*9.),big=smoothstep(.012,.10,C.z),on=mix(mix(uAud.z,uAud.y,smoothstep(.0,.5,big)),uAud.x,smoothstep(.5,1.,big)),R=C.z*grow*(.955+.045*on); vec2 q=(p-C.xy)/max(R,1e-4); float r0=length(q),px=1.2/uRes.y/max(R,1e-4); if(r0>1.+px*3.) return vec3(0);
+  vec4 K=texelFetch(uLayC,clamp(ivec2((C.xy/vec2(uLayS.x/uLayS.y,1.)+.5)*uLayS),ivec2(0),m),0); vec3 ink=ripe(pal(K.w+sd*.22+uT*.010)); float edge=(1.-r0)*R,rim=exp(-pow((edge-.0012)/.0013,2.)); vec3 c=mix(ink,vec3(1),.25)*rim*(.55+.9*on); if(r0>=.999) return c*uGlow;
+  vec2 z=q; float a=uT*(.16+.10*sd)*(sd>.5?1.:-1.)+sd*40.,sc=1.,j=0.; vec2 w=(.46+.18*on)*vec2(cos(a),sin(a*1.27)); { vec2 t=z-w,d=vec2(1.-w.x*z.x-w.y*z.y,w.y*z.x-w.x*z.y); float e=dot(d,d); z=vec2(t.x*d.x+t.y*d.y,t.y*d.x-t.x*d.y)/e; sc=(1.-dot(w,w))/e; } z=turn(a*.7)*z;
+  for(int i=0;i<14;i++){ float r=dot(z,z); if(r<.0717968){ float k=.0717968/max(r,1e-9); z*=k; sc*=k; j+=1.; continue; } bool hit=false; for(int g=0;g<3;g++){ float f=.5235988+2.0943951*float(g); vec2 o2=2.*vec2(cos(f),sin(f)),v=z-o2; float e=dot(v,v); if(e<3.){ float k=3./e; z=o2+v*k; sc*=k; j+=1.; hit=true; break; } } if(!hit) break; }
+  float dd=9.,g=0.; vec2 best=vec2(9.); for(int i=0;i<3;i++){ float f=1.5707963+2.0943951*float(i); vec2 v=z-.5358984*vec2(cos(f),sin(f)); float d=length(v); if(d<dd){ dd=d; best=v/.4641016; g=float(i); } }
+  float rr=length(best),wide=R/max(sc,1e-3)*.4641016,e2=(1.-rr)*wide,sz=smoothstep(.0016,.0085,wide); vec3 tone=ripe(pal(K.w+sd*.22+g*.17+j*.09+uT*.010)); float beat=mix(mix(uAud.x,uAud.y,step(.5,g)),uAud.z,step(1.5,g)),nz=sqrt(max(0.,1.-rr*rr)); vec3 N=normalize(vec3(best,nz+.2)); vec2 L=vec2(cos(uT*.2+sd*6.),-.9);
+  c+=(tone*exp(-pow((e2-.0010)/.0012,2.))*(.40+.8*beat)+tone*pow(max(0.,dot(N,normalize(vec3(L,.7)))),3.)*(.04+.55*beat*beat)+vec3(1)*pow(max(0.,dot(N,normalize(vec3(L,1.1)))),40.)*(.10+.6*beat)*smoothstep(.004,.02,wide))*sz; Lie l=lie(u); return c*(1.+1.3*pulse(l.d,.34))*uGlow; }
 `;
 const RAW = { 0: 'undertow(u,n)', 1: 'slick(u,p,n,h)', 2: 'cortex(u,p,h)', 3: 'tide(u,p,h)', 4: 'lichen(u,n,h)', 5: 'bubbles(u,p)', 6: 'video(u)', 7: 'vespers(u,p,n,h)', 15: 'afterglow(u,p)', 16: 'filigree(u,p,n,h)', 17: 'infinite(u,p,n,h)' };
 // one of them. A new one seeps in along the relief
-const light = i => LIGHTS + `void main(){ Spot s=spot(); vec2 u=s.u,p=s.p; float h=s.h,k=1.; vec3 n=s.n; if(uIn[${i}]<1.){ float seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[${i}]*1.24-.12); } vec3 c=${RAW[i]}; ${i < 5 ? 'c=hush(c,p,h,u);' : ''} o=vec4(c*uLay[${i}]*k,1.); }`;
+const light = i => LIGHTS + `void main(){ Spot s=spot(); vec2 u=s.u,p=s.p; float h=s.h,k=1.; vec3 n=s.n; if(uIn[${i}]<1.){ float seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[${i}]*1.24-.12); } vec3 c=${RAW[i]}; ${i < 5 ? 'c=hush(c,p,h,u);' : ''} ${i === 6 ? '' : 'c=keep(c);'} o=vec4(c*uLay[${i}]*k,1.); }`;
 const LIGHT = Object.fromEntries(Object.keys(RAW).map(i => [i, light(+i)]));
 const FINAL = BASE + `
 // A skin that grows. Each cell waits for the front to reach its own centre, then opens; uGrow is front, back, weight, seed
@@ -226,26 +257,6 @@ void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd
   vec3 alb=pow(skin.rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
   c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
 
-// The old visualizer trick: redraw the last frame slightly moved. Here the relief decides which way it moves.
-const ECHO = NOISE + PAL + `
-uniform sampler2D uPrev,uSurf,uWaveT,uStir; uniform float uStirK; uniform vec2 uTx,uSd,uHub; uniform vec4 uAud; uniform float uT,uDt,uAsp,uRelief,uEdges,uScale; out vec4 o;
-float H(vec2 u){ return texture(uSurf,u).r*uRelief; }
-void main(){ vec2 uv=gl_FragCoord.xy*uTx,p=(uv-.5)*vec2(uAsp,1.),q=p-uHub; float r=length(q),an=atan(q.y,q.x),h=H(uv);
-  vec2 g=vec2(H(uv+vec2(uSd.x*2.,0))-H(uv-vec2(uSd.x*2.,0)),H(uv+vec2(0,uSd.y*2.))-H(uv-vec2(0,uSd.y*2.))); vec2 gn=g/max(length(g),.05);
-  vec2 v=q*(.20+.16*uAud.x+.06*sin(uT*.13))+vec2(-q.y,q.x)*.22*sin(uT*.07+r*3.);            // fall outward, turn
-  v+=-gn*.030*(1.+.8*uAud.x)+vec2(-gn.y,gn.x)*.040*sin(uT*.11+1.);                          // peel off the contours, run along them
-  v+=.018*vec2(sin(p.y*9.+uT*.31),cos(p.x*8.-uT*.27))+texture(uStir,uv).xy*uStirK;
-  vec3 c=texture(uPrev,uv-v*uDt/vec2(uAsp,1.)).rgb; c=mix(c,c.gbr,uDt*.10)*exp(-uDt*4.2);
-  // and several shrunken copies of itself: the surface's own outline, nested inside itself without end
-  for(int k=0;k<4;k++){ float b=float(k)*1.5708+uT*.045,S=2.25+.25*sin(uT*.06+float(k)); vec2 o2=vec2(cos(b)*.62,sin(b)*.34),t=q-o2; float ca=cos(b*.5+uT*.03),sa=sin(b*.5+uT*.03); t=mat2(ca,-sa,sa,ca)*t*S+gn*.012; vec2 s2=(t+uHub)/vec2(uAsp,1.)+.5; vec2 in2=smoothstep(vec2(0),vec2(.05),s2)*smoothstep(vec2(0),vec2(.05),1.-s2);
-    vec3 e2=texture(uPrev,s2).rgb; float l2=max(e2.r,max(e2.g,e2.b)); vec3 tn=pal(uT*.02+.19*float(k)+r*.3); tn/=max(max(tn.r,max(tn.g,tn.b)),.05); c=max(c,mix(e2,tn*l2,.30)*max(0.,.93-.07/max(l2,.07))*in2.x*in2.y); }
-  float w=texture(uWaveT,vec2(abs(an)/3.14159,.5)).r*2.-1.;
-  float x=r*2.4*uScale+h*1.7+.30*fbm(vec3(p*2.,uT*.05))-uT*.10; float ring=.6*exp(-pow((fract(x)-.5)/max(fwidth(x),1e-4)*.8,2.));
-  float R=.20+.04*sin(uT*.17)+.10*w+h*.05; float wav=exp(-pow((r-R)/uTx.y*.6,2.));
-  float e=texture(uSurf,uv).g; float run=pow(.5+.5*sin(r*11.-uT*1.1+an*2.),10.);
-  vec3 add=pal(uT*.021+r*.55)*ring*(.30+.55*uAud.y)+mix(pal(uT*.03+.4),vec3(1),.12)*wav*(.5+.5*uAud.w)+pal(uT*.017+r*.8+.2)*smoothstep(.45,.95,e)*(.18+run)*uEdges*(.9+.9*uAud.x);
-  o=vec4(min(max(c,add),vec3(2.)),1); }`;
-
 const TRAIL = NOISE + `
 uniform sampler2D uPrev,uStir; uniform float uStirK; uniform vec2 uTx; uniform vec4 uSeg[4]; uniform vec4 uAmt; uniform float uT,uDt,uAsp; out vec4 o;
 float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; float h=clamp(dot(p-a,d)/max(dot(d,d),1e-7),0.,1.); vec2 q=p-a-d*h; return dot(q,q); }
@@ -271,50 +282,28 @@ uniform sampler2D uPrev,uSrc,uFig; uniform vec2 uTx; uniform float uDt; out vec4
 void main(){ vec2 uv=gl_FragCoord.xy*uTx; vec3 c=vec3(0),s=vec3(0); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ float w=(x==0?2.:1.)*(y==0?2.:1.)/16.; c+=texture(uPrev,uv+vec2(x,y)*uTx*1.6).rgb*w; }
   for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec2 q=uv+(vec2(x,y)-1.5)*uTx*.25; vec3 f=texture(uFig,q).rgb; s+=texture(uSrc,q).rgb*.55+f*f; } o=vec4(mix(c,s/16.*3.2,1.-exp(-uDt*5.)),1); }`;
 
-// ---- Matt Crump's Mega-Clouds, brought to the wall. His picture arrives flat; here it is made to belong to the surface.
-// Mist: whatever cloud touches an edge is carried along it and spills over, a little behind the picture itself.
-const MIST = NOISE + `
-uniform sampler2D uPrev,uSky,uSurf,uStir; uniform float uStirK; uniform vec2 uTx; uniform float uT,uDt,uAsp,uSkyAsp,uRelief,uHush,uWrap; out vec4 o;
-vec2 fit(vec2 u){ return (u-.5)*(uSkyAsp>uAsp?vec2(uAsp/uSkyAsp,1.):vec2(1.,uSkyAsp/uAsp))+.5; }
-void main(){ vec2 uv=gl_FragCoord.xy*uTx,p=(uv-.5)*vec2(uAsp,1.),d=uTx*2.; float e=.01;
-  vec2 g=vec2(texture(uSurf,uv+vec2(d.x,0)).r-texture(uSurf,uv-vec2(d.x,0)).r,texture(uSurf,uv+vec2(0,d.y)).r-texture(uSurf,uv-vec2(0,d.y)).r)*uRelief; float m=length(g);
-  #define N(q) vn(vec3((q)*3.6,uT*.13))
-  vec2 v=vec2(N(p+vec2(0,e))-N(p-vec2(0,e)),N(p-vec2(e,0))-N(p+vec2(e,0)))/(2.*e)*.016+vec2(.010,.016);       // drifting, and a little heavy
-  if(m>.004){ vec2 t=vec2(-g.y,g.x)/m; t*=t.y<0.?-1.:1.; float k=min(1.,m*8.); v=mix(v,t*(abs(dot(v,t))+.020)-g/m*.006,k); }   // along an edge and down it, never through
-  v+=texture(uStir,uv).xy*uStirK; vec3 c=texture(uPrev,uv-v*uDt/vec2(uAsp,1.)).rgb*exp(-uDt*.55); vec3 s=pow(textureLod(uSky,fit(uv),2.).rgb,vec3(2.2)); vec3 w=vec3(.2126,.7152,.0722); float l=dot(s,w),a=dot(pow(textureLod(uSky,vec2(.5),12.).rgb,vec3(2.2)),w);
-  float k=mix(1.,smoothstep(a*.75,a*1.7+.03,l),max(1.-pow(1.-uHush,2.2),.35))*smoothstep(.10,.75,texture(uSurf,uv).g+m*3.); o=vec4(max(c,s*k*.85),1); }`;
-const CLOUD = NOISE + `
-uniform sampler2D uSky,uSurf,uMist,uVid; uniform vec2 uTx,uSt; uniform float uT,uAsp,uSkyAsp,uVidAsp,uRelief,uHush,uWrap,uK,uKv,uIn; uniform vec4 uAud; out vec4 o; const vec3 W=vec3(.2126,.7152,.0722);
-vec2 fit(vec2 u,float a){ return (u-.5)*(a>uAsp?vec2(uAsp/a,1.):vec2(1.,a/uAsp))+.5; }
-vec3 lin(vec3 c){ return pow(c,vec3(2.2)); } float H(vec2 u){ return texture(uSurf,u).r*uRelief; } float far(vec2 u){ return dot(lin(textureLod(uSky,u,5.).rgb),W); }
-void main(){ vec2 u=gl_FragCoord.xy*uTx,d=uSt*1.5,D=uSt*5.; vec4 S=texture(uSurf,u); float h=clamp(S.r*uRelief,-.6,1.5),ed=smoothstep(.15,.9,S.g);
-  vec3 n=normalize(vec3(H(u-vec2(d.x,0))-H(u+vec2(d.x,0)),H(u-vec2(0,d.y))-H(u+vec2(0,d.y)),.09)), b=normalize(vec3(H(u-vec2(D.x,0))-H(u+vec2(D.x,0)),H(u-vec2(0,D.y))-H(u+vec2(0,D.y)),.22));
-  vec2 su=fit(u+(b.xy*.040+n.xy*.008-(u-.5)*h*.075)*uWrap,uSkyAsp); vec3 c=lin(texture(uSky,su).rgb); float l=dot(c,W), a=dot(lin(textureLod(uSky,vec2(.5),12.).rgb),W);   // what stands out carries the clouds with it, and they slide round its shoulders
-  float dk=1.-pow(1.-uHush,2.2), key=mix(1.,smoothstep(a*.62,a*1.55+.03,l),dk);                          // the empty sky goes dark, and what is left is cloud
-  float tide=l/(a*2.+.03)*.55+.30+.22*(fbm(vec3(u*vec2(uAsp,1.)*3.,uT*.05))-.5)*2.+.12*uAud.x-h*.80; float in_=mix(1.,smoothstep(-.16,.30,tide),uWrap);   // it lies in the hollows, and whatever is raised stands clear of all but the thickest of it
-  vec2 q=fit(u,uSkyAsp); vec3 sky=lin(textureLod(uSky,q+n.xy*.16,4.6).rgb); vec2 g=vec2(far(q+vec2(.07,0))-far(q-vec2(.07,0)),far(q+vec2(0,.10))-far(q-vec2(0,.10)))/(a+.05); vec3 L=normalize(vec3(g*.9+vec2(0.,-.25),.55)); float s=max(0.,dot(n,L));   // bare stone is lit by the sky that is passing
-  vec3 bare=sky*(s*s*s*.55+ed*ed*(.75+.8*uAud.x)); vec3 mist=texture(uMist,u).rgb;
-  c=c*key*in_+(bare*(1.-.6*in_)+mist*(.70-.40*in_))*uWrap; c*=1.18*(1.+.35*uAud.x);
-  float k=1.; if(uIn<1.){ float e=fbm(vec3(u*vec2(uAsp,1.)*2.2,uT*.02))*.75+.25*S.g; k=smoothstep(e-.12,e+.12,uIn*1.24-.12); }
-  c*=uK*k; if(uKv>.001) c+=lin(texture(uVid,fit(u,uVidAsp)).rgb)*uKv; o=vec4(c,1); }`;
-
-const LAYERS = SCENES.length, DAY = NOISE + PAL + DAWN, FIRST = [PATTERN, FLOW, RD, FINAL, TRAIL, SMOKE, AURA, ECHO].map(q => [q]);
+const LAYERS = SCENES.length, DAY = NOISE + PAL + DAWN, FIRST = [PATTERN, FLOW, RD, FINAL, TRAIL, SMOKE, AURA].map(q => [q]);
+// Where nothing round stands out, the light gathers round the largest thing that closes on itself: a picture, a clock, a panel
+function heroOf(s) {
+  const { mw: w, mh: h } = s, out = new Uint8Array(w * h); let best = null; for (const c of contoursOf(s).curves) { const P = c.P, m = P.length; if (m < 24 || (!c.closed && Math.hypot(P[0][0] - P[m - 1][0], P[0][1] - P[m - 1][1]) > c.len * .2)) continue; let a = 0, x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; for (let i = 0; i < m; i++) { const p = P[i], q = P[(i + 1) % m]; a += p[0] * q[1] - q[0] * p[1]; x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } a = Math.abs(a) / 2 / (w * h); const f = (x1 - x0) / (y1 - y0 + 1), v = Math.sqrt(a) * Math.min(f, 1 / f) ** .5; if (a < .004 || a > .22) continue; if (!best || v > best.v) best = { v, P }; }
+  if (!best) return out; const P = best.P, m = P.length; for (let y = 0; y < h; y++) { const X = []; for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % m]; if ((a[1] > y + .5) !== (b[1] > y + .5)) X.push(a[0] + (y + .5 - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } X.sort((a, b) => a - b); for (let i = 0; i + 1 < X.length; i += 2) for (let x = Math.max(0, Math.ceil(X[i] - .5)); x < Math.min(w, X[i + 1] - .5); x++) out[y * w + x] = 255; } return out;
+}
 // the programs that each layer needs besides
-const NEEDS = i => i >= 26 ? SHOW[i - 26].kind.early || [] : i === ASCENT ? [[DAY]] : i === CLOUDS ? [[MIST], [CLOUD]] : LIGHT[i] ? [[LIGHT[i]]] : [];
+const NEEDS = i => i >= 26 ? SHOW[i - 26].kind.early || [] : i === ASCENT ? [[DAY]] : LIGHT[i] ? [[LIGHT[i]]] : [];
 const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6, weave: 7 };
 
 export class Engine {
   constructor(canvas, { simW = 480, bubW = 1024, state = {} } = {}) {
     this.canvas = canvas; this.gl = new GL(canvas); this.s = { ...DEFAULTS, ...state };
-    const G = this.gl; G.early(FIRST); this.fit = new Set(); this.patient = true; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA), echo: G.prog(ECHO) }; this.skyK = 0; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256).fill(128); this.waveT = G.tex({ w: 256, h: 1, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
+    const G = this.gl; G.early(FIRST); this.fit = new Set(); this.patient = true; this.P = { pat: G.prog(PATTERN), flow: G.prog(FLOW), rd: G.prog(RD), fin: G.prog(FINAL), tr: G.prog(TRAIL), smoke: G.prog(SMOKE), aura: G.prog(AURA) }; this.skyK = 0; this.aud = [0, 0, 0, 0]; this.waveB = new Uint8Array(256 * 9).fill(128); this.waveT = G.tex({ w: 256, h: 9, ifmt: 'R8', data: this.waveB }); this.cycle = 0; this.wisps = [0, 1, 2, 3].map(i => ({ i, x: 0, y: 0, px: 0, py: 0, a: 0 }));
     this.simW = simW; this.bubW = bubW; this.t = 40 + Math.random() * 200; this.mode = 'idle'; this.lay = new Float32Array(LAYERS); this.inn = new Float32Array(LAYERS); this.figOn = 0; this.order = []; this.hold = 0; this.snap();
-    this.music = { level: .4, bass: .2, mid: .2, high: .2, kick: 0, hits: 0, snaps: 0 }; this.cams = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.camK = 0; this.geo = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
+    this.music = { level: .4, bass: .2, mid: .2, high: .2, kick: 0, hits: 0, snaps: 0 }; this.beats = new Float32Array(32); this.clock = 0; this.cams = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.camK = 0; this.geo = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.vid = G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); this.vidAsp = 1.6;
     this.none = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); this.setSurface(plainSurface()); this.ident = true;
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    this.hand?.free(); this.hand = null; if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['surf', 'photo', 'tint', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'e0', 'e1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
+    this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['surf', 'photo', 'tint', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
     const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo }); if (f.tint) this.tint = G.tex({ w: f.mw, h: f.mh, data: f.tint });
     this.maskTex(s); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
@@ -322,11 +311,22 @@ export class Engine {
     for (const k of ['d0', 'd1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });
     for (const k of ['t0', 't1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' });
     for (const k of ['s0', 's1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' }); this.aw = 120; this.ah = Math.round(120 / s.aspect); for (const k of ['a0', 'a1']) this[k] = G.target({ w: this.aw, h: this.ah, ifmt: 'RGBA16F' });
-    this.ew = Math.round(w * 2.4); this.eh = Math.round(h * 2.4); this.figs = null; this.fig = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
-    if (!s.halo) s.halo = findHero(s); this.setHalo(s.halo); const fold = s.creases?.filter(c => c.tall && !c.cut).sort((a, b) => b.P.length - a.P.length)[0]; if (fold && !s.picked) { const p = fold.P[fold.P.length * .42 | 0]; this.hub = [(p[0] / s.mw - .5) * s.aspect, p[1] / s.mh - .5]; }   // in a corner, everything that has a middle has it on the fold
+    this.figs = null; this.fig = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
+    if (!s.halo) s.halo = findHero(s); if (!s.halo.some(v => v)) s.halo = heroOf(s); this.setHalo(s.halo); const fold = s.creases?.filter(c => c.tall && !c.cut).sort((a, b) => b.P.length - a.P.length)[0]; if (fold && !s.picked) { const p = fold.P[fold.P.length * .42 | 0]; this.hub = [(p[0] / s.mw - .5) * s.aspect, p[1] / s.mh - .5]; }   // in a corner, everything that has a middle has it on the fold
     for (const k of ['r0', 'r1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });
     this.rdSeed = 2; this.dyeWarm = 0; this.bubbles = new Bubbles(this.bubW, Math.round(this.bubW / s.aspect), s); this.bub = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.centre();
+  }
+  // the lie of the wall (js/lay.js), worked out when a scene first asks for it
+  lie() {
+    const s = this.surface, L = this.lying; if (L?.s === s && L.m === s.mask) return L.U; const G = this.gl, T = (A, d) => G.tex({ w: A.w, h: A.h, ifmt: 'RGBA32F', data: d, filter: 'NEAREST' }); this.flat(); const A = new Lay(s);
+    const U = { uLayA: T(A, A.near), uLayB: T(A, A.edge), uLayC: T(A, A.cell), uLayD: G.tex({ w: A.w, h: A.h, ifmt: 'RGBA16F', data: A.soft }), uLayS: [A.w, A.h] }; this.lying = { s, m: s.mask, A, U }; return U;
+  }
+  flat() { if (this.lying) for (const k of ['uLayA', 'uLayB', 'uLayC', 'uLayD']) this.gl.free(this.lying.U[k]); this.lying = null; }
+  // the last eight beats: how long ago, how hard, and the shape the sound had. Where the music has none, one comes by itself now and then
+  beat(dt, M) {
+    const B = this.beats, W = this.waveB; for (let i = 0; i < 8; i++) { B[i * 4] += dt; if (B[i * 4] > 7) B[i * 4 + 1] = 0; } this.clock += dt; const gap = this.clock - (this.lastBeat ?? -9), hit = M.hits !== this.hitN && this.hitN !== undefined; this.hitN = M.hits;
+    if ((hit && gap > .16) || gap > 3.4) { this.lastBeat = this.clock; B.copyWithin(4, 0, 28); W.copyWithin(512, 256, 256 * 8); W.copyWithin(256, 0, 256); B[0] = 0; B[1] = (hit ? Math.min(1, .25 + .85 * M.kick) : .35) * Math.min(1.2, this.s.react + .15); B[2] = B[3] = 0; }
   }
   // skin: the wall's own color, with what is to be lit in its fourth channel, so that the picture has one less to read
   maskTex(s) { const G = this.gl, f = s.fine || s, w = f.mw, h = f.mh, m = s.fine ? crisp(s, s.mask) : s.mask, d = Uint8Array.from(f.tint || f.photo); for (let j = 0; j < w * h; j++) d[j * 4 + 3] = m[j]; G.free(this.mask); G.free(this.skin); this.mask = G.tex({ w, h, ifmt: 'R8', data: m }); this.skin = G.tex({ w, h, data: d }); }
@@ -381,7 +381,7 @@ export class Engine {
   }
   // drift: the layer that has been up longest gives way to another of its kind
   wander() {
-    const old = this.order[0]; if (old === undefined) return; if (old === CLOUDS) return this.onwander?.(); const kind = [SHOWS, BUILDS.slice(1), FIGURES.filter(i => i !== 14), FRACTALS, WASHES.filter(i => i !== 6)].find(k => k.includes(old)) || FIGURES.slice(0, 6), pick = kind.filter(i => !(this.s.layers[i] > 0)); if (!pick.length) return;
+    const old = this.order[0]; if (old === undefined) return; const shelf = (SHELVES.find(q => q[2].includes(old)) || SHELVES[0])[2], pick = shelf.filter(i => ![6, 14, 18].includes(i) && !(this.s.layers[i] > 0)); if (!pick.length) return;   // another one from the same shelf
     const n = pick[Math.floor(Math.random() * pick.length)], L = { ...this.s.layers }; L[n] = L[old]; delete L[old]; this.set({ layers: L }); this.onscene?.(L);
   }
   setVideo(el) { this.video = el; }
@@ -414,7 +414,7 @@ export class Engine {
     const M = this.music, t = this.t, r = this.s.react, B = this.waveB, want = [Math.max(M.bass, M.kick * .8), M.mid, M.high, M.level];
     for (let i = 0; i < 4; i++) { const d = want[i] * r - this.aud[i]; this.aud[i] += d * (1 - Math.exp(-dt * (d > 0 ? 9 : 2.2))); }
     for (let i = 0; i < 256; i++) { const x = i / 255 * Math.PI, v = M.wave ? M.wave[i] * r * (.4 + .6 * M.level) : Math.sin(x * 3 + t * .5) * Math.sin(t * .19) * .24 + Math.sin(x * 7 - t * .33) * .14 * Math.sin(t * .13 + 1) + Math.sin(x * 13 + t * .21) * .09; const to = 128 + 127 * Math.max(-1, Math.min(1, v)); B[i] += (to - B[i]) * .5; }
-    const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, B);
+    const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 9, g.RED, g.UNSIGNED_BYTE, B);
   }
   uses(i) { return this.inn[i] > 0 && this.has(i); }
   // A layer comes in once its programs are there. Making them takes Windows a second or two the first time, and meanwhile everything else goes on. (patient: false, and it waits for them on the spot)
@@ -429,7 +429,7 @@ export class Engine {
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
     this.fade(dt);
     if (s.drift && !this.guest && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
-    const pal = new Float32Array(PALETTES[s.palette].flatMap(hex)), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal }, H = this.hand?.step(dt, sm) ? this.hand : null; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
+    const pal = new Float32Array(PALETTES[s.palette].flatMap(hex)), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal }, H = this.hand?.step(dt, sm) ? this.hand : null; const lay = Object.keys(RAW).some(i => this.uses(+i)) ? this.lie() : null; if (lay) Object.assign(sm, lay); sm.uBeat = this.beats; sm.uAud = this.aud; sm.uWaveT = this.waveT; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
     if (this.uses(0)) {
       const n = this.dyeWarm < 1 ? 60 : 1; this.dyeWarm = 1;
       for (let i = 0; i < n; i++) { if (n > 1) sm.uT = this.t - (n - i) * .12; G.draw(this.P.flow, this.d1, this.sw, this.sh, { ...sm, uPrev: this.d0, uDt: n > 1 ? .12 : st }); [this.d0, this.d1] = [this.d1, this.d0]; }
@@ -438,17 +438,14 @@ export class Engine {
       if (this.rdSeed > 1) this.rdAge = 0; const n = (this.rdAge += 1) < 90 ? 36 : Math.round(7 * Math.min(2, Math.max(.3, s.speed)));
       for (let i = 0; i < n; i++) { let seed = 0; if (this.rdSeed > 1) seed = this.rdSeed; else if (i === 0 && Math.random() < .004) seed = Math.random() * .9 + .05; G.draw(this.P.rd, this.r1, this.sw, this.sh, { ...sm, uPrev: this.r0, uSeed: seed }); this.rdSeed = 0; [this.r0, this.r1] = [this.r1, this.r0]; }
     }
-    if (this.uses(5)) { this.bubbles.step(st); G.image(this.bub, this.bubbles.c); this.bub.w = 2; }
+    if (this.uses(5)) { const B = this.bubbles, A = this.lying.A; if (B.lie !== A) { B.lie = A; B.from = A.cells.filter(c => c.R > .02).sort((a, b) => b.a - a.a).slice(0, 9).map(c => [(c.x / this.asp + .5) * B.c.width, (c.y + .5) * B.c.height]); } this.bubbles.step(st); G.image(this.bub, this.bubbles.c); this.bub.w = 2; }
+    if (this.uses(17)) { const P = this.pack?.L === this.lying.A ? this.pack : (this.pack = new Packing(this.lying.A, S.mask, 1 + Math.floor(Math.random() * 1e6))); if (this.music.arc?.open > .8 && P.full && P.t - P.born > 12) P.again(); P.step(st); if (P.fresh) { P.fresh = false; const g = G.g, A = this.lying.A; if (this.packT?.w !== A.w || this.packT.h !== A.h) { G.free(this.packT); this.packT = G.tex({ w: A.w, h: A.h, ifmt: 'RGBA32F', data: P.data, filter: 'NEAREST' }); } else { g.bindTexture(g.TEXTURE_2D, this.packT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, A.w, A.h, g.RGBA, g.FLOAT, P.data); } } }
     if (this.uses(7)) {
       this.vespers(st); const W = this.wisps;
       G.draw(this.P.tr, this.t1, this.sw, this.sh, { uStir, uStirK, uPrev: this.t0, uTx: tx, uT: this.t, uDt: st, uAsp: this.asp, uSeg: new Float32Array(W.flatMap(w => [w.px, w.py, w.x, w.y])), uAmt: W.map(w => w.a) }); [this.t0, this.t1] = [this.t1, this.t0];
     }
-    this.music = this.ear?.step(dt) || this.music; const M = this.music; let W6 = [], swell = -1, grow = [];
-    if (FRACTALS.some(i => this.uses(i))) this.hear(dt);
-    if (this.uses(15)) {
-      if (!this.e0) for (const k of ['e0', 'e1']) this[k] = G.target({ w: this.ew, h: this.eh, ifmt: 'RGBA16F' });
-      G.draw(this.P.echo, this.e1, this.ew, this.eh, { ...sm, uTx: [1 / this.ew, 1 / this.eh], uSd: [1 / S.mw, 1 / S.mh], uPrev: this.e0, uWaveT: this.waveT, uHub: this.hub, uAud: this.aud, uDt: st, uScale: s.scale }); [this.e0, this.e1] = [this.e1, this.e0];
-    }
+    this.music = this.ear?.step(dt) || this.music; const M = this.music; let W6 = [], swell = -1, grow = []; this.beat(dt, M);
+    if (lay) this.hear(dt);
     if (this.uses(ASCENT)) { if (this.dawn?.s !== S || this.dawn.hub !== this.hub) this.dawn = new Dawn(S, this.hub, this.asp); this.dawn.step(st, M); } else this.dawn = null; if (this.figs) this.figs.dawn = this.dawn;
     const on = {}; let fsum = 0; for (const i of [...FIGURES, ...BUILDS]) { const w = this.lay[i] * this.inn[i]; if (w > .001) { on[i] = w; fsum += w; } }
     const lines = H && (this.figs ? this.figs.sparks.length : H.k > .2);   // sparks from the hand are drawn with the figures, whether or not there are any
@@ -465,11 +462,11 @@ export class Engine {
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
-    let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (this.guest || SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
+    let cloudy = false; if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (this.guest || SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
     const { width: w, height: h } = this.canvas, U = {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.guest ? this.stage.c : cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
-      uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
+      uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uHub: this.hub, uAud: this.aud, uBeat: this.beats, uWaveT: this.waveT, uPack: this.packT || this.none, uPackT: this.pack ? this.pack.t - this.pack.born : 0, ...(lay || {}),
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
     };
     // the washes and the fractals first, each on top of the others
@@ -485,25 +482,12 @@ export class Engine {
     if (over) g.disable(g.BLEND); return true;
   }
   // the big scenes, laid over whatever is already there
-  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!FRACTALS.some(i => this.uses(i))) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); return true; }
+  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!sm.uLayA) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); return true; }
   // hand the whole wall to somebody else: a class like those in js/show, which is told of every frame and draws it. Nothing takes it back
   host(guest) { if (this.stage) this.stage = this.stage.close(); this.guest = guest; if (guest) this.mode = 'play'; }
   // let everything loose, wherever it has got to
   go(x, y, size) { this.stage?.go(x, y, size); }
   pane() { if (this.cl) return; const G = this.gl, S = this.surface, w = Math.min(1280, Math.max(960, S.fine?.mw || S.mw)), h = Math.round(w / this.asp); this.cl = G.target({ w, h, ifmt: 'RGBA16F' }); }
-  // one frame of Matt's clouds: ask for it, take in the last one, and fit it to the wall
-  overcast(dt, st, sm) {
-    const G = this.gl, g = G.g, s = this.s, K = this.clouds, S = this.surface, q = s.cloud || {}, base = K.find(q.id)?.p, M = this.music;
-    if (q.id && q.id !== K.want) { this.skyK = Math.max(0, this.skyK - dt * 2.4); if (this.skyK <= 0 || !K.pic) K.show(q.id); } else if (K.id === K.want && K.pic) this.skyK = Math.min(1, this.skyK + dt * 1.3);
-    if (!FRACTALS.some(i => this.uses(i))) this.hear(dt);
-    if (base) { const p = { ...base, ...q.p }; p.coverage = Math.min(1, p.coverage + .10 * this.aud[3]); if (this.ledgeOf !== S) { this.ledges = ledgesOf(S); this.ledgeOf = S; } const h = this.hand, at = (x, y) => [Math.max(0, Math.min(1, x / this.asp + .5)), Math.max(0, Math.min(1, y + .5))]; K.guest = h && h.k > .15 ? { x: at(h.x, h.y)[0], y: at(h.x, h.y)[1], down: !!h.held } : null; if (h?.opened) { K.taps.push(at(...h.opened)); h.opened = null; } K.step(dt, st, this.asp, p, M, this.ledges); }
-    if (!K.pic) return false; if (this.skyPic !== K.pic) { this.skyPic = K.pic; this.skyT ||= G.tex({ w: 1, h: 1, data: new Uint8Array([0, 0, 0, 255]) }); G.image(this.skyT, K.pic); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, K.soft ? g.LINEAR : g.NEAREST); this.skyAsp = K.pic.width / K.pic.height; }
-    this.pane(); if (!this.m0) { for (const k of ['m0', 'm1']) this[k] = G.target({ w: this.sw, h: this.sh, ifmt: 'RGBA16F' }); }
-    const U = { uSky: this.skyT, uSurf: this.surf, uT: this.t, uAsp: this.asp, uSkyAsp: this.skyAsp, uRelief: sm.uRelief, uHush: s.hush, uWrap: q.wrap ?? .8 };
-    G.draw(this.P.mist ||= G.prog(MIST), this.m1, this.sw, this.sh, { ...U, uStir: sm.uStir, uStirK: sm.uStirK, uPrev: this.m0, uTx: [1 / this.sw, 1 / this.sh], uDt: st }); [this.m0, this.m1] = [this.m1, this.m0];
-    G.draw(this.P.cloud ||= G.prog(CLOUD), this.cl, this.cl.w, this.cl.h, { ...U, uMist: this.m0, uVid: this.vid, uVidAsp: this.vidAsp, uKv: this.uses(6) ? this.lay[6] * this.inn[6] : 0, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uK: this.lay[CLOUDS] * this.skyK * this.skyK * (3 - 2 * this.skyK), uIn: this.inn[CLOUDS], uAud: this.aud });
-    return true;
-  }
   start(maxFps = 60) {
     const w = this.canvas.ownerDocument.defaultView; let last = performance.now(); this.running = true;
     const f = () => { if (!this.running) return; w.requestAnimationFrame(f); const n = performance.now(), d = n - last; if (d < 1000 / maxFps - 4) return; last = n; this.tick(d / 1000); this.after?.(); };
@@ -513,7 +497,6 @@ export class Engine {
 }
 
 // places on the wall where something might strike: points along its strongest edges, left to right and top to bottom in 0..1
-function ledgesOf(s) { const o = [], { mw, mh, surf, mask } = s; for (let y = 4; y < mh - 4; y += 3) for (let x = 4; x < mw - 4; x += 3) { const j = y * mw + x; if (mask[j] > 127 && surf[j * 4 + 1] > .62) o.push([(x + .5) / mw, (y + .5) / mh]); } return o.length ? o : [[.5, .4]]; }
 
 // A blank wall with a few gentle swells, for the opening screen
 function plainSurface(mw = 240, mh = 135) {
@@ -528,7 +511,9 @@ function plainSurface(mw = 240, mh = 135) {
 
 // Little pencil circles, each a different size, packing outwards from a corner
 class Bubbles {
-  constructor(w, h, s) { this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.x = this.c.getContext('2d'); this.s = s; this.reset(); }
+  constructor(w, h, s) { this.c = document.createElement('canvas'); this.c.width = w; this.c.height = h; this.x = this.c.getContext('2d'); this.s = s; this.lie = null; this.reset(); }
+  // how much room there is at a point before the next real edge
+  room(X, Y) { const A = this.lie; if (!A) return 99; const x = Math.min(A.w - 1, X / this.c.width * A.w | 0), y = Math.min(A.h - 1, Y / this.c.height * A.h | 0); return A.d[y * A.w + x] * this.c.height - 1.5; }
   reset() { const { x, c } = this; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height); this.list = []; this.live = []; this.debt = 0; this.R = 40; this.miss = 0; this.done = 0; this.corner = [Math.random() < .5 ? 0 : 1, Math.random() < .5 ? 0 : 1]; this.origin(); }
   origin() { // the corner of whatever is being lit, not of the camera frame
     const { mask, mw, mh } = this.s; let b = 1e9, at = [0, 0]; const [cx, cy] = this.corner;
@@ -539,12 +524,12 @@ class Bubbles {
   step(dt) {
     const { x, c } = this;
     if (this.done) { this.done += dt; if (this.done > 12) { x.fillStyle = 'rgba(0,0,0,.02)'; x.fillRect(0, 0, c.width, c.height); if (this.done > 20) this.reset(); } return; }
-    this.debt += dt * (16 + this.list.length * .05);
+    this.debt += dt * (110 + this.list.length * .16);
     while (this.debt > 1) {
       this.debt--;
       for (let k = 0; k < 40; k++) {
-        const a = Math.random() * 6.283, d = this.R * Math.sqrt(Math.random()), X = this.at[0] + Math.cos(a) * d, Y = this.at[1] + Math.sin(a) * d; if (!this.lit(X, Y)) continue;
-        let r = 5 + Math.random() ** 2 * 17; for (const q of this.list) { const g = Math.hypot(q.X - X, q.Y - Y) - q.r - 1.5; if (g < r) { r = g; if (r < 4) break; } }
+        const a = Math.random() * 6.283, d = this.R * Math.sqrt(Math.random()), from = this.from?.length && Math.random() < .8 ? this.from[Math.random() * this.from.length | 0] : this.at, X = from[0] + Math.cos(a) * d, Y = from[1] + Math.sin(a) * d; if (!this.lit(X, Y)) continue;
+        let r = Math.min(5 + Math.random() ** 2 * 17, this.room(X, Y)); if (r < 4) continue; for (const q of this.list) { const g = Math.hypot(q.X - X, q.Y - Y) - q.r - 1.5; if (g < r) { r = g; if (r < 4) break; } }
         if (r >= 4) { const q = { X, Y, r, p: 0, a: Math.random() * 6.283, v: 2.5 + Math.random() * 2, g: Math.random() * 255 | 0 }; this.list.push(q); this.live.push(q); this.miss = 0; break; }
         if (k === 39) this.miss++;
       }

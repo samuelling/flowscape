@@ -1,4 +1,4 @@
-import { Engine, SCENES, ORDER, SHOWS, BUILDS, FIGURES, FRACTALS, WASHES, ASCENT, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, SHELVES, SHOWS, BUILDS, FIGURES, FRACTALS, ASCENT, PALETTES, DEFAULTS } from './engine.js';
 import { describe, flatten, refold } from './planes.js';
 import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
@@ -373,7 +373,7 @@ const VIEW = {
   flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(nameOf).join(' + ') : `${L.length} layers of light`,
     `${dimmed()}<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>${L.length ? STIR() : ''}${phoneBox()}${has(SHOWS) ? `<div class="row burst"><button class="go" data-a="burst">Set it off</button></div><p class="small after">It also breaks loose by itself, and on the music’s big moments. Press and hold on the wall to set off one spot.${pad.live ? ` ${pad.sign('square')} does it too.` : ''}</p>` : ''}`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
-    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}${!i && !store.get('spectacle', false) && shelf() ? ' fresh' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
+    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div><p class="small shelf">${SETS[shelf()][2]}</p><div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
     slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', has(SHOWS) ? slider('every', 'Seconds between', 12, 120, 2) : '', has([RING]) ? `<label class="ck"><input type="checkbox" data-k="ring" data-src="look" ${look.ring !== false ? 'checked' : ''}>Marbles ring where they land</label>` : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
   stars: () => { const d = new Date((E?.sky?.clock ?? Date.now()) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16); return h(`The sky over ${sky.place}`, dimmed(), `<p id="skysay" aria-live="off">${skyLine()}</p>`, `<p class="small">Point at a star and it tells you its name. Press, flick and let go for a shooting star.</p>${phoneBox()}`,
@@ -415,7 +415,7 @@ const bearing = a => ['north', 'north-east', 'east', 'south-east', 'south', 'sou
 const skySlide = (k, n, a, b, st) => `<label class="sl"><span>${n}</span><input type="range" id="sky-${k}" data-skyk="${k}" min="${a}" max="${b}" step="${st}" value="${sky[k]}"><output>${skyOut(k)}</output></label>`, skyOut = k => ({ limit: v => v < 4.4 ? 'City' : v < 5.8 ? 'Town' : v < 6.7 ? 'Country' : 'Desert', stone: v => v < .08 ? 'Clear' : v > .85 ? 'Gaps' : Math.round(v * 100) + '%', fov: v => Math.round(v) + '°', tilt: v => Math.round(v) + '°' })[k](sky[k]);
 const layerRow = i => `<div class="lay"><label class="sl"><span>${nameOf(i)}</span><input type="range" id="lay-${i}" data-layer="${i}" min=".05" max="1" step=".05" value="${look.layers[i]}" aria-label="${nameOf(i)} level"></label><button data-only="${i}" aria-label="Only ${nameOf(i)}">Only</button></div>`;
 const nameOf = i => SCENES[i].name, noteOf = i => SCENES[i].note + '.';
-const SETS = [['Spectacle', SHOWS], ['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES]], shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
+const SETS = SHELVES.map(([name, line, k]) => [name, k, line]), shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
@@ -499,7 +499,7 @@ document.addEventListener('click', e => {
   else if (d.when) night(d.when === 'tonight');
   else if (d.rate) run(+d.rate); else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) widen(d.fov); else if (d.tool) { S.tool = d.tool; render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
-  else if (d.shelf) { S.shelf = +d.shelf; if (!S.shelf) store.set('spectacle', true); render(); }
+  else if (d.shelf) { S.shelf = +d.shelf; render(); }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
   else if (d.game) { arcade?.pick(+d.game); } else if (d.rule) { arcade?.setRule(d.rule); if (d.rule === 'versus' && arcade.players.seats.size < 2) arcade.players.bots(1); render(); } else if (d.bots) { const P = arcade?.players; if (P) P.bots([...P.seats.values()].filter(q => q.kind === 'bot').length + +d.bots); render(); } else if (d.kscore) { store.set('kscore', d.kscore); arcade?.sound?.choose(d.kscore); if (arcade?.sound) arcade.sound.id = d.kscore; render(); }
   else if (d.ear) hear(d.ear);

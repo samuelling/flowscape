@@ -41,21 +41,23 @@ The wall says what can be changed: `js/board.js` keeps one list of tabs, sliders
 
 ## The big scenes
 
-The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Seconds between"), on the arrival in Ascent, with **Set it off** (Enter, or Square on a controller), or in one spot when you press and hold on the wall.
+Exhibit keeps its scenes on six shelves, by what they do with the wall (`SHELVES` in `js/engine.js`): **Openings** (it gives way along its own lines), **Falling** (what comes down lands on your ledges), **Alive** (creatures that land, climb and hide), **Light**, **Drawn** (your own edges, built on) and **Trance** (patterns that grow out of every outline).
+
+The big ones below each gather, then break loose: by itself ("Seconds between"), on the arrival in Ascent, with **Set it off** (Enter, or Square on a controller), or in one spot when you press and hold on the wall.
 
 | Scene | What happens | When it breaks loose |
 | --- | --- | --- |
 | Breach | The wall, lit as itself, cracks along its own lines | It bursts out into the room, hangs there, and flies back together |
 | Lanterns | Three pierced lanterns turn in the room and throw their patterns on every wall | They fly together and flash |
-| Basalt | The wall is hundreds of black six-sided columns that rise and sink in waves, with light seeping between them | The middle caves in and the light comes through in beams |
-| High water | The room fills from the foot of the wall, and a whale swims past behind it | The whale leaps, lands, and the wave puts the whole room under water |
+| Basalt | The wall is hundreds of black six-sided columns, split along every real outline with something burning underneath. Each shape between the outlines rises and sinks as one, and your things stay whole, dark blocks | The middle caves in and the light comes through in beams |
+| High water | The room fills from the foot of the wall. Your things stand in it, break the waves and send them back; real edges glimmer below the surface, and a whale swims past | The whale leaps, lands, and the wave puts the whole room under water |
 | Kindling | Real fire (a gas, solved each frame) on the edges that are there | Everything catches |
-| Molten gold | Gold pours down, stops on every real ledge until it runs over, and sets on whatever is there | The skin tears open and flies off as gold leaf, which settles on the ledges |
-| Beyond | The wall is gone: a cathedral stands in still water, open to the sky, with small lights drifting to its great window | You go through the window, out over a night sea, and it all rises again around you |
+| Molten gold | Gold comes down in threads, stops on every real ledge until it runs over, runs along the edges as a seam and fills every closed shape from the bottom up, like a mold | All of it tears off as gold leaf, which settles on the ledges |
+| Beyond | The wall turns to glass, first inside every real shape, then outward from its edges, until its own lines are the lead between the panes. Behind it a cathedral stands in still water, with small lights drifting to its great window | You go through the window, out over a night sea, and it all rises again around you |
 | Murmuration | A flock flies round the things on the wall and behind them, under a rising moon, and lands along the ledges that are there | A falcon comes through, and everything that was sitting bursts into the air |
 | Fireflies | 22,500 points draw every edge | The drawing takes off and flies |
 | Storm | A thunderhead builds, rain breaks on the real ledges, and lightning strikes what stands highest | The cloud opens and a shaft of gold light comes down through the rain |
-| Book of light | Pages turn through the air from wall to wall, the corner is the spine | A flurry of pages |
+| Hidden doors | Every frame, panel, pane and door on the wall swings open on its real edges: onto a hall of frames without end, a garden at night, a room of candles, the sea, the works of a clock or the sky. A bare wall is given a few | All of them open in a wave, then close one by one |
 | Event horizon | A black hole hangs in the room and bends the wall's own lines round itself | It flares |
 | Marbles | Hundreds of glass marbles drop in, bounce and roll off the tops of your things and pile up between them, ringing where they land | Gravity lets go of them. They fly up, find their seats in one great turning sunflower, and all come down at once |
 | Liquid light | Colored liquid pours in from the top, strikes your things, fills the hollows between them until they brim, and runs over: off the ends, over the front, and on to whatever is below | Down becomes up. It all runs to the ceiling, hangs there and under every shelf, and comes down as one |
@@ -210,9 +212,9 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 8. **Contours.** `js/contours.js` traces the relief into lines: ledges and outlines ("curves"), and the middles of columns, rails and rims ("limbs"), found by standing on one edge and looking across the raised side for the other. `journey()` strings them into a path that crawls along curves and winds round limbs, hidden on the far side.
 9. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main color and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
 10. **Structure.** `js/structure.js` reads the traced lines as a building: towers (pairs of uprights with something raised between them, followed down to their footing), ledges, closed forms, and a growth field whose arrival times are slowed by edges. `js/builds.js` animates them: Pillars, Overgrowth, Rosettes, Cascade, Drafting, and Opus, a piece of about 90 seconds that runs through all of them. The overgrowth patterns are in `growth()` in the engine. See `test/structure.html`.
-11. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats.
+11. **Music.** `js/ear.js` turns a microphone, file, tab or Code Red into bass, mid, high, level and beats. Every scene in Exhibit follows them, mostly shape by shape: each lantern, stone, pane and tunnel listens to one part of the sound, and beats leave the real edges and travel (`EASE` in the engine).
 
-12. **Fractals.** Afterglow redraws its own last frame slightly moved, like the old music visualizers, but the relief steers the movement and bends the rings. Filigree is a Julia set whose plane is pushed around by the surface normals. Infinite stone runs a solid Apollonian fractal and shows where the scanned surface cuts through it.
+12. **The lie of the wall.** `js/lay.js` works out, for every point, which real edge is nearest, how far off it is and how far along that edge, and which of the shapes between the edges the point is in: a door panel, a clock face, the gap beside a vase. (Water is poured from the deepest places outward, so a gap in a traced outline doesn't let one shape run into the next.) Every wash and fractal, and several of the big scenes, are laid out in those terms, so they can't help fitting: tunnels open inside each panel (Cortex), lines and beats leave every outline (Tide lines), every outline is a string that the music shakes (Afterglow), lace is sewn along the edges (Filigree), and circles fill each shape and touch its outline (Infinite stone, packed by `js/packing.js`). `js/show/doors.js` finds what could be a door the same way: closed outlines of any form, and the largest box in every shape whose sides run along real edges, moved out onto them however they lean.
 
 13. **Layers.** Any number of scenes run together, each with its own level (`layers: { sceneId: 0..1 }`), summed as light in linear space with a soft ceiling that keeps the hue.
 
