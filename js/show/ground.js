@@ -43,9 +43,9 @@ export class Ground {
   prune() {
     // A flat line high up that goes nearly all the way across is where the light ends, not something to land on
     const [x0, y0, x1, y1] = this.box; this.runs = this.runs.filter(r => { let a = 9, b = -9, y = 0; for (const p of r.Q) { a = Math.min(a, p[0]); b = Math.max(b, p[0]); y += p[1]; } y /= r.Q.length; return !(b - a > (x1 - x0) * .72 && y < y0 + (y1 - y0) * .17); });
-    // An upright line in the middle of nowhere stops nothing. It counts where it rises from a top, or hangs from one, or stands well out
+    // An upright line in the middle of nowhere stops nothing. It counts where it hangs from a top, as the side of whatever that is the top of, or where it stands well out
     const tops = [], tall = r => { let u = 0, l = 0; for (let i = 0; i + 1 < r.Q.length; i++) { const [, ny, q] = Ground.front(r.Q[i], r.Q[i + 1]); l += q; if (Math.abs(ny) > .5) u += q; } return u < l * .12; }; for (const r of this.runs) if (!tall(r)) for (let i = 0; i + 1 < r.Q.length; i++) if (Ground.front(r.Q[i], r.Q[i + 1])[1] < -.5) tops.push(r.Q[i], r.Q[i + 1]);
-    const by = p => tops.some(q => Math.abs(q[0] - p[0]) < .034 && Math.abs(q[1] - p[1]) < .034); this.runs = this.runs.filter(r => !tall(r) || by(r.Q[0]) || by(r.Q[r.Q.length - 1]) || r.k > .12);
+    const by = r => { const a = r.Q[0], b = r.Q[r.Q.length - 1], p = a[1] < b[1] ? a : b; return tops.some(q => Math.abs(q[0] - p[0]) < .034 && Math.abs(q[1] - p[1]) < .08); }; this.runs = this.runs.filter(r => !tall(r) || by(r) || r.k > .3);
     let t = 0; for (const r of this.runs) for (let i = 0; i + 1 < r.Q.length; i++) { const [, ny, l] = Ground.front(r.Q[i], r.Q[i + 1]); if (ny < -.55 && r.Q[i][1] > y0 + (y1 - y0) * .10 && r.Q[i][1] < y1 - .04) t += l; } this.tops = t;
   }
   // a wall with next to nothing on it gets a few ledges made of light
