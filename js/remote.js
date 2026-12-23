@@ -1,9 +1,10 @@
 // A phone in the hand is a laser pointer. There is one room at the relay for the whole of FlowScape: whoever scans its code has a point of light that goes where they aim, whatever is on the wall just then. In a game they may hold something else instead: a ship, or a flipper.
 // The phone only says which way it points. What that means on the wall is worked out here, once for each phone, from two presses at two lights.
 import { Host, newCode } from '../kessler/wire.js';
-export const TINTS = ['#59ffb7', '#ff8033', '#8c9eff', '#ff66d9'];
+export const TINTS = ['#59ffb7', '#ff8033', '#8c9eff', '#ff66d9', '#ffe14d', '#4fd8ff', '#ff5a5a', '#c7ff5a'];
 // what is on the wall, as the phone knows it, and the words it can say. Both lists are in join/index.html too
-export const CTX = { none: 0, games: 1, sanguine: 2, exhibit: 3, stars: 4, kessler: 5, carom: 6 };
+export const CTX = { none: 0, games: 1, sanguine: 2, exhibit: 3, stars: 4, kessler: 5, carom: 6, moths: 7, wanderers: 8, swing: 9 };
+const OWN = new Set([5, 7, 8, 9]);   // games that hear from every phone by itself, instead of from whoever leads
 export const WORDS = [null, 'centre', 'back', 'way', 'next', 'burst', 'leave', 'exhibit', 'play', 'stars', 'again', 'pause', 'last'];
 const MARKS = [[.15, .22], [.85, .78], [.5, .5]], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), turn = a => Math.atan2(Math.sin(a), Math.cos(a)), rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 1.6);
 
@@ -42,7 +43,7 @@ export class Remote {
   join() {
     this.host = new Host(this.code, {
       state: () => this.o.changed(), taken: () => { this.host.close(); this.code = newCode(); this.join(); this.o.changed(); },   // another window of FlowScape was here first
-      phone: id => { let n = 0; while ([...this.U.values()].some(u => u.n === n)) n++; if (n > 3) return -1; this.U.set(id, { id, n, seat: -1, bits: 0, seen: performance.now(), x: .5, y: .5, tx: .5, ty: .5, k: 0, press: 0, gone: 1, tail: [], step: 0, mark: 0, flash: 0, moved: 0, kind: '', path: [] }); this.o.changed(); return n; },
+      phone: id => { let n = 0; while ([...this.U.values()].some(u => u.n === n)) n++; if (n >= TINTS.length) return -1; this.U.set(id, { id, n, seat: -1, bits: 0, seen: performance.now(), x: .5, y: .5, tx: .5, ty: .5, k: 0, press: 0, gone: 1, tail: [], step: 0, mark: 0, flash: 0, moved: 0, kind: '', path: [] }); this.o.changed(); return n; },
       met: id => this.tell(this.U.get(id)), gone: id => { const u = this.U.get(id); if (!u) return; this.letGo(u); this.U.delete(id); if (this.lead === u) { this.lead = null; this.o.point('out'); } this.game?.gone?.(id); this.o.changed(); },
       sticks: (id, c) => { const u = this.U.get(id); if (!u) return; u.seen = performance.now(); u.kind = 'thumbs'; this.game?.sticks?.(id, c); }, aim: (id, a) => this.aim(this.U.get(id), a), word: (id, w) => { this.word(this.U.get(id), WORDS[w]); this.news(); }, look: (id, s, v, open) => this.shows(this.U.get(id), s, v, open), set: (id, key, v, w) => { const u = this.U.get(id); if (u) u.seen = performance.now(); if (this.o.board?.set(key, v, w)) this.news(); },
     });
@@ -69,14 +70,14 @@ export class Remote {
 
   // ---- where it points
   aim(u, a) {
-    if (!u) return; const c = this.c, t = performance.now(), was = u.bits; u.seen = t; if (u.token !== a.token) { u.token = a.token; u.step = 0; } u.bits = a.bits; u.kind = a.held ? 'ray' : 'finger'; u.held = a.held; if (!c.ctx || c.ctx === CTX.carom) return; const press = a.bits & 1 && !(was & 1), lift = was & 1 && !(a.bits & 1);
+    if (!u) return; const c = this.c, t = performance.now(), was = u.bits; u.seen = t; if (OWN.has(c.ctx) && this.game?.raw?.(u.id, a)) { u.kind = a.held ? 'ray' : 'finger'; u.held = a.held ?? u.held ?? null; u.bits = a.bits; u.step = 0; u.moved = 0; return; } if (u.token !== a.token) { u.token = a.token; u.step = 0; } u.bits = a.bits; u.kind = a.held ? 'ray' : 'finger'; u.held = a.held; if (!c.ctx || c.ctx === CTX.carom) return; const press = a.bits & 1 && !(was & 1), lift = was & 1 && !(a.bits & 1);
     if (a.held) {
       if (a.bits & 4 && u.step !== 3) { this.letGo(u); u.stale = new Set(Object.keys(this.cals.get(u.token) || {})); if (u.step === 2) { u.step = 1; this.tell(u); } }   // it was away, and counts its turns from somewhere new: once more at the middle
       const k = this.cals.get(u.token)?.[c.key]; if (u.step || !k || u.stale?.has(c.key)) { if (!u.step) { u.step = k && !k.c ? 3 : 1; this.tell(u); } if (press && a.bits & 8) this.mark(u); return; }
       const q = place(k, u.held); u.tx = q[0] / c.asp + .5; u.ty = q[1] + .5;
     } else { u.step = 0; [u.tx, u.ty] = a.at; }
     if (Math.abs(u.tx - (u.mx ?? 9)) + Math.abs(u.ty - (u.my ?? 9)) > .006 || press) { u.mx = u.tx; u.my = u.ty; u.moved = t; }
-    if (c.ctx === CTX.kessler) return; if (press && (!this.down || this.down === u) && this.near(u)) { if (this.lead && this.lead !== u) this.o.point('out'); this.lead = this.down = u; u.path = []; this.at(u); this.o.point('down', u.x, u.y, this.how(u)); } if (this.down === u && !press) u.path.push([u.tx, u.ty]); if (lift && this.down === u) { this.flow(u, .001); this.at(u); this.o.point('move', u.x, u.y, this.how(u)); this.down = null; this.o.point('up', u.x, u.y, this.how(u)); u.gone = 0; }
+    if (OWN.has(c.ctx)) return; if (press && (!this.down || this.down === u) && this.near(u)) { if (this.lead && this.lead !== u) this.o.point('out'); this.lead = this.down = u; u.path = []; this.at(u); this.o.point('down', u.x, u.y, this.how(u)); } if (this.down === u && !press) u.path.push([u.tx, u.ty]); if (lift && this.down === u) { this.flow(u, .001); this.at(u); this.o.point('move', u.x, u.y, this.how(u)); this.down = null; this.o.point('up', u.x, u.y, this.how(u)); u.gone = 0; }
   }
   // While it draws, every place it has been counts, however seldom the wall is drawn. dt: how long they took
   flow(u, dt) { const P = u.path.splice(0), f = 1 - Math.exp(-dt / Math.max(1, P.length) / .013); for (const [x, y] of P) { u.x += (clamp(x) - u.x) * f; u.y += (clamp(y) - u.y) * f; this.o.point('move', u.x, u.y, this.how(u)); } return P.length; }
@@ -102,7 +103,7 @@ export class Remote {
       const f = 1 - Math.exp(-dt / (slow(u) ? .055 : .013)), X = clamp(u.tx), Y = clamp(u.ty); if (u.k < .06) { u.x = X; u.y = Y; u.tail = []; } else if (this.down === u && u.path.length > 1) this.flow(u, dt); else { u.x += (X - u.x) * f; u.y += (Y - u.y) * f; }
       u.press += ((u.bits & 1 && !u.step && here ? 1 : 0) - u.press) * (1 - Math.exp(-dt * 26)); u.gone = Math.min(1, u.gone + dt * 2.4); u.flash = Math.max(0, u.flash - dt * 2.2); u.mark += ((aims && live && u.step && u.kind === 'ray' ? 1 : 0) - u.mark) * (1 - Math.exp(-dt * 9)); u.tail.unshift([(u.x - .5) * c.asp, u.y - .5, t]); while (u.tail.length > 10 || (u.tail.length > 1 && t - u.tail.at(-1)[2] > 170)) u.tail.pop();
     }
-    if (!aims) { if (this.lead) this.lead = null; return; } if (c.ctx === CTX.kessler) { this.lead = null; for (const u of this.U.values()) if (u.kind !== 'thumbs' && !u.step) this.game?.aim?.(u.id, u.here ? [u.x, u.y] : null, u.bits); return; }
+    if (!aims) { if (this.lead) this.lead = null; return; } if (OWN.has(c.ctx)) { this.lead = null; for (const u of this.U.values()) if (u.kind !== 'thumbs' && !u.step) this.game?.aim?.(u.id, u.here ? [u.x, u.y] : null, u.bits); return; }
     // one hand at a time: whoever pressed last, or else whoever is there
     if (this.lead && !this.lead.here && this.down !== this.lead) { this.lead = null; this.o.point('out'); } this.lead ||= [...this.U.values()].find(u => u.here) || null; const L = this.lead; if (L && (Math.abs(L.x - (L.sx ?? 9)) + Math.abs(L.y - (L.sy ?? 9)) > .0007 || this.down === L)) { L.sx = L.x; L.sy = L.y; this.o.point('move', L.x, L.y, this.how(L)); }
   }
@@ -113,7 +114,7 @@ export class Remote {
     const X0 = clamp(Math.floor((x0 / asp + .5) * W), 0, W), X1 = clamp(Math.ceil((x1 / asp + .5) * W), 0, W), Y0 = clamp(Math.floor((.5 - y1) * H), 0, H), Y1 = clamp(Math.ceil((.5 - y0) * H), 0, H); if (X1 <= X0 || Y1 <= Y0) continue;
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.enable(g.SCISSOR_TEST); g.scissor(X0, Y0, X1 - X0, Y1 - Y0); G.draw(P, null, W, H, { uRes: [W, H], uPt: new Float32Array(L.pts.flat()), uMark: q, uCol: L.rgb, uK: L.k, uT: this.t % 100, uPress: u.press, uGone: u.gone }); g.disable(g.SCISSOR_TEST); g.disable(g.BLEND);
   } }
-  look(u, asp) { const c = this.c, k = u.k * (c.ctx === CTX.exhibit ? .62 : 1); if (k < .004 && u.mark < .004) return null; const T = performance.now(), pts = u.tail.map(([x, y, t]) => [x, y, clamp(1 - (T - t) / 170), 0]); if (!pts.length) pts.push([0, 0, 0, 0]); while (pts.length < 10) pts.push([...pts.at(-1).slice(0, 2), 0, 0]); const s = u.step || u.lastStep || 1; if (u.step) u.lastStep = u.step; const m = this.marks()[s - 1]; return { k, pts, rgb: rgb(TINTS[(u.seat >= 0 ? u.seat : u.n) % 4]), hex: TINTS[(u.seat >= 0 ? u.seat : u.n) % 4], mark: [(m[0] - .5) * asp, m[1] - .5, u.mark, u.flash > 0 ? 1 - u.flash : 0] }; }
+  look(u, asp) { const c = this.c, k = c.ctx === CTX.moths ? 0 : u.k * (c.ctx === CTX.exhibit ? .62 : 1); if (k < .004 && u.mark < .004) return null; const T = performance.now(), pts = u.tail.map(([x, y, t]) => [x, y, clamp(1 - (T - t) / 170), 0]); if (!pts.length) pts.push([0, 0, 0, 0]); while (pts.length < 10) pts.push([...pts.at(-1).slice(0, 2), 0, 0]); const s = u.step || u.lastStep || 1; if (u.step) u.lastStep = u.step; const m = this.marks()[s - 1]; return { k, pts, rgb: rgb(TINTS[(u.seat >= 0 ? u.seat : u.n) % 8]), hex: TINTS[(u.seat >= 0 ? u.seat : u.n) % 8], mark: [(m[0] - .5) * asp, m[1] - .5, u.mark, u.flash > 0 ? 1 - u.flash : 0] }; }
   // the same for a game that has this screen to itself: x is a canvas over it
   paint(x, W, H) {
     x.clearRect(0, 0, W, H); if (this.c.key !== 'screen') return; const asp = W / H, X = p => (p / asp + .5) * W, Y = p => (p + .5) * H; x.lineCap = 'round'; for (const u of this.U.values()) {

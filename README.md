@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler, for one to four ships, and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -30,10 +30,12 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Sanguine | | Hold and draw her path, let go and she dances it | Take it back, Show a way |
 | Kessler | Your ship follows the light | Dash; hold for the nova | Hold: line, Two thumbs |
 | Carom | | Each half of the glass is a flipper. A push at the phone is a push at the table | Shove |
+| Moths, with the light | The light on the wall | A flash that lights all of it once | |
+| Moths, as a moth | The wall is drawn on the phone, with you on it. Touch where you want to fly | Let go to sit still | |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
-Up to four phones at once, each with a color of its own. **Center** puts a light that has drifted back in the middle. Without motion, a finger slides the light about instead. The code stays the same from day to day, so a phone that still has the page open finds its way back by itself, until somebody asks for a new code.
+Up to eight phones at once, each with a color of its own. (Kessler and Carom have four places.) **Center** puts a light that has drifted back in the middle. Without motion, a finger slides the light about instead. The code stays the same from day to day, so a phone that still has the page open finds its way back by itself, until somebody asks for a new code.
 
 The wall says what can be changed: `js/board.js` keeps one list of tabs, sliders and buttons, `tabs()` in `js/app.js` fills it in, and `join/sheet.js` draws it on the phone without knowing what any of it is for. So a setting that is added to `tabs()` is on every phone at once.
 
@@ -128,6 +130,24 @@ On a touch screen, touch the side of the flipper you want. "A flipper each" shar
 | `carom/view.js` | Bulbs, paint, steel. The bulbs really light the relief beside them, and the ball mirrors them |
 | `carom/play.js`, `carom/hands.js` | The game on this wall, and who holds which flipper |
 | `carom/sound.js`, `carom/assets/` | Recorded vibraphone, glockenspiel and tubular bells on notes of the chord the score is playing, and recorded switches, wood, rubber and steel (VCSL and FilmCow) |
+
+### Moths
+
+Hide and seek for one to eight. Flames burn on the real ledges of the wall. One player holds a light, the others are moths who want to put the flames out before dawn. Then somebody else takes the light. Alone, you hold it against the wall's own moths, who learn something new every night, or you are the moth and the light hunts by itself.
+
+**One lamp in one hand.** The light stands at a place in front of the wall and comes along when it is aimed to one side, so everything that is really there throws a shadow, and the shadows swing. `Relief` in `moths/night.js` turns the scan into heights: what stands out, what lines enclose, and a low ridge along every real edge, so that even a flat door has something to sit behind. The game and the picture walk the same way from a moth to the lamp to see whether anything is in between, so what looks dark is dark.
+
+**Nobody can see a moth that sits still.** In the dark only the powder off the wings of those in a hurry shows. Who is held in the light falls into it, sooner on the wing than sitting. Each phone draws the wall as its moth knows it, from a few hundred points of the real outlines, with the light that is looking for it, and nobody else sees that.
+
+| File | Job |
+| --- | --- |
+| `moths/night.js` | What the wall offers (heights, flames on real tops, hanging where there are none), the rules, the wall's own moths and the light that hunts by itself |
+| `moths/view.js` | The hand lamp with its shadows, flames, wings |
+| `moths/play.js` | Who sits where, what each phone is told, the card |
+| `moths/sound.js` | Wings (recorded cloth and paper, beaten as fast as wings beat), crickets that stop when the light comes near, a heartbeat when one of them is close to a flame |
+| `join/moth.js` | The wall on the phone of a moth |
+
+A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
 ## Sanguine
 
