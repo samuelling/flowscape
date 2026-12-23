@@ -36,7 +36,7 @@ export class Play {
 // The whole game. Every real thing on the wall wears a string of bulbs. Hit it and the bulbs near the ball light up; when half of them burn, the next good hit takes the ball for a ride round it, and that lights the rest.
 export const BALLS = 3;
 export class Carom extends Play {
-  constructor(T, o = {}) { super(T, o); this.men = new Map(); this.rule = 'together'; this.gentle = false; this.state = 'idle'; this.level = 1; this.st = 0; this.hold = new Map(); this.wipe(); this.team = this.fresh(); this.now = null; }
+  constructor(T, o = {}) { super(T, o); this.men = new Map(); this.rule = 'together'; this.gentle = false; this.state = 'idle'; this.level = 1; this.st = 0; this.hold = new Map(); this.wipe(); this.team = this.fresh(); this.now = null; this.since = 0; }
   fresh() { return { score: 0, left: BALLS, mult: 1, best: 0 }; }
   // the table as it was dealt, with everything dark
   wipe() { const T = this.T; for (const b of T.bulbs) { b.on = 0; b.t = -9; } for (const t of T.things) { t.on = 0; t.done = false; t.t = -9; t.hot = false; } for (const l of T.letters) { l.on = false; l.t = -9; } for (const l of T.ladders) for (const r of l.rungs) { r.on = false; r.t = -9; } for (const p of T.pops) p.t = -9; for (const q of T.slings) q.t = -9; this.blaze = 0; this.save = 0; this.tilted = 0; this.warn = []; this.chain = []; this.more = 0; this.list = T.things.filter(t => t.n > 2); }
@@ -51,7 +51,7 @@ export class Carom extends Play {
   role(slot) { return this.men.get(slot)?.role || (this.men.size ? 'wait' : 'both'); }
   grip() { let L = false, R2 = false; if (!this.tilted && (this.state !== 'over')) for (const [k, h] of this.hold) { const r = this.role(k); if (r === 'wait') continue; if (r === 'left') L ||= h.L || h.R; else if (r === 'right') R2 ||= h.L || h.R; else { L ||= h.L; R2 ||= h.R; } } if (!this.auto) for (const f of this.flips) f.down = f.s > 0 ? L : R2; }
   // ---- the course of a game ----
-  begin(level = 1) { this.level = level; this.wipe(); this.balls.length = 0; this.team = this.fresh(); for (const m of this.men.values()) Object.assign(m, this.fresh(), { keep: null }); this.now = this.rule === 'versus' ? this.order[0] ?? null : null; this.share(); this.say('begin', {}); this.serve(); }
+  begin(level = 1) { this.level = level; this.since = this.t; this.wipe(); this.balls.length = 0; this.team = this.fresh(); for (const m of this.men.values()) Object.assign(m, this.fresh(), { keep: null }); this.now = this.rule === 'versus' ? this.order[0] ?? null : null; this.share(); this.say('begin', {}); this.serve(); }
   to(s) { this.state = s; this.st = 0; }
   serve(quick) { this.to('aim'); this.quick = quick; this.spare = quick ? (this.spare || 0) + 1 : 0; this.hang(); this.say('serve', { again: !!quick }); }
   hang() { const h = this.T.hook, b = this.add(h.x, h.y + this.T.cord); b.held = { t: this.rnd() * 3, a: 0 }; return b; }
@@ -70,6 +70,7 @@ export class Carom extends Play {
   // the last ball has gone
   over1() { this.say('lost', {}); if (this.tilted) this.tilted = 0; const m = this.me; m.left--; this.to('gone'); }
   turn(left) {
+    this.since = this.t;
     if (this.rule === 'versus' && this.men.size > 1) { const O = this.order, m = this.men.get(this.now); if (m) m.keep = this.keep(); let i = O.findIndex(k => k > this.now); if (i < 0) i = 0; for (let k = 0; k < O.length; k++) { const q = O[(i + k) % O.length]; if (this.men.get(q).left > 0) { this.now = q; this.recall(this.men.get(q).keep); this.share(); if (O.length > 1) this.say('turn', { slot: q }); this.balls.length = 0; return this.serve(); } } return this.end(); }
     if (this.me.left > 0) { if (!left) this.serve(); } else this.end();
   }
@@ -111,11 +112,11 @@ export class Carom extends Play {
   nudge(dx) { if (this.state !== 'play' || this.tilted) return; this.warn.push(this.t); if (this.warn.length > 3) { this.tilted = 1; this.save = 0; this.say('tilt', {}); return; } for (const b of this.balls) if (!b.held && !b.ride) { b.vx += dx * .34; b.vy -= .24; } this.say('nudge', { dx, n: this.warn.length }); }
 }
 
-// somebody to play it: sees the ball, waits for it to be where it should be, and is as quick as a person
+// somebody to play it: sees the ball, waits for it to be where it should be, and is as quick as a person. The more tired, the more often it lets one go by
 export class Pilot {
-  constructor(P, { skill = .6, seed = 5 } = {}) { this.P = P; this.skill = skill; this.rnd = dice(seed); this.f = P.flips.map(() => ({ at: 0, off: 0, want: .7, id: -1, miss: false })); }
+  constructor(P, { skill = .6, seed = 5 } = {}) { this.P = P; this.skill = skill; this.tired = 0; this.rnd = dice(seed); this.f = P.flips.map(() => ({ at: 0, off: 0, want: .7, id: -1, miss: false })); }
   step() {
     const P = this.P, T = P.T; for (const f of P.flips) { const m = this.f[f.i], c = Math.cos(REST) * f.s, s = Math.sin(REST); if (f.down && P.t > m.off) f.down = false; if (f.down) continue; if (m.at && P.t >= m.at) { m.at = 0; f.down = true; m.off = P.t + .12 + .12 * this.rnd(); m.id = -1; continue; } if (m.at) continue;
-      for (const b of P.balls) { if (b.held) continue; const rx = b.x - f.x, ry = b.y - f.y, u = (rx * c + ry * s) / P.long, v = (rx * s * f.s * 1 - ry * Math.cos(REST)) - R - .010, vu = (b.vx * c + b.vy * s) / P.long; if (u < .1 || u > 1.12 || v > .06 || v < -.03) continue; if (m.id !== b.id) { m.id = b.id; m.want = .42 + .5 * this.rnd(); m.miss = this.rnd() < .10 * (1 - this.skill); } const down = b.vy > .5 && v > .006, soon = down ? v / b.vy : 0; if ((down && soon < .030 && u > .3) || (!down && v < .02 && (u + vu * .025 > m.want || u > .93))) { m.at = P.t + Math.max(0, m.miss ? .09 : (this.rnd() + this.rnd() - 1) * .045 * (1.4 - this.skill)); break; } } }
+      for (const b of P.balls) { if (b.held) continue; const rx = b.x - f.x, ry = b.y - f.y, u = (rx * c + ry * s) / P.long, v = (rx * s * f.s * 1 - ry * Math.cos(REST)) - R - .010, vu = (b.vx * c + b.vy * s) / P.long; if (u < .1 || u > 1.12 || v > .06 || v < -.03) { if (m.asleep && m.id === b.id) { m.id = -1; m.asleep = false; } continue; } if (m.id !== b.id) { m.id = b.id; m.want = .42 + .5 * this.rnd(); m.miss = this.rnd() < .10 * (1 - this.skill); m.asleep = this.tired > 0 && this.rnd() < this.tired; } if (m.asleep) continue; const down = b.vy > .5 && v > .006, soon = down ? v / b.vy : 0; if ((down && soon < .030 && u > .3) || (!down && v < .02 && (u + vu * .025 > m.want || u > .93))) { m.at = P.t + Math.max(0, m.miss ? .09 : (this.rnd() + this.rnd() - 1) * .045 * (1.4 - this.skill)); break; } } }
   }
 }
