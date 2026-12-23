@@ -25,10 +25,13 @@ The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Sec
 | Kindling | Real fire (a gas, solved each frame) on the edges that are there | Everything catches |
 | Quicksilver | Liquid metal in the hollows, with real ripples | A drop hits it |
 | Beyond | The wall is gone, and an endless hall stands behind it | Light runs down the hall |
-| Murmuration | 22,500 points draw every edge | The drawing takes off and flies |
+| Murmuration | A flock flies round the things on the wall and behind them, under a rising moon, and lands along the ledges that are there | A falcon comes through, and everything that was sitting bursts into the air |
+| Fireflies | 22,500 points draw every edge | The drawing takes off and flies |
 | Storm | Sparks crawl on the edges, lightning climbs the corner | Strike after strike, each throwing real shadows |
 | Book of light | Pages turn through the air from wall to wall, the corner is the spine | A flurry of pages |
 | Event horizon | A black hole hangs in the room and bends the wall's own lines round itself | It flares |
+
+**The flock** (`js/show/birds.js`) flies by the model in [Splatterhaus](https://github.com/samuelling/splatterhouse): seven nearest neighbours, separation, alignment and cohesion, turning only by banking, turns and alarm passing from bird to bird as waves, a falcon, and wingbeats in bursts. New here: 720 birds in a sky that goes on behind the wall, closed outlines that hide whatever is behind them, rings round one thing at a time, and landing. Places to sit are found along level edges with nothing above them. A wall without any gets three wires. Hold a hand on the wall and they circle it; lift it and they scatter.
 
 No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before. Kessler opens a room at Sam's Invisible Hands relay while it is on, so that phones can find it.
 
