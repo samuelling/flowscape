@@ -53,9 +53,10 @@ export class Carom extends Play {
   // ---- the course of a game ----
   begin(level = 1) { this.level = level; this.wipe(); this.balls.length = 0; this.team = this.fresh(); for (const m of this.men.values()) Object.assign(m, this.fresh(), { keep: null }); this.now = this.rule === 'versus' ? this.order[0] ?? null : null; this.share(); this.say('begin', {}); this.serve(); }
   to(s) { this.state = s; this.st = 0; }
-  serve(quick) { this.to('aim'); this.quick = quick; this.hang(); this.say('serve', { again: !!quick }); }
+  serve(quick) { this.to('aim'); this.quick = quick; this.spare = quick ? (this.spare || 0) + 1 : 0; this.hang(); this.say('serve', { again: !!quick }); }
   hang() { const h = this.T.hook, b = this.add(h.x, h.y + this.T.cord); b.held = { t: this.rnd() * 3, a: 0 }; return b; }
-  fire() { const b = this.balls.find(b => b.held); if (!b) return; const { a, w } = b.held; b.held = null; b.vx = Math.cos(a) * w * this.T.cord; b.vy = -Math.sin(a) * w * this.T.cord; if (this.state === 'aim') { this.to('play'); this.save = this.gentle ? 22 : 11; } this.say('fire', { x: b.x, y: b.y }); }
+  // a ball that is lost at once comes back, but not for ever
+  fire() { const b = this.balls.find(b => b.held); if (!b) return; const { a, w } = b.held; b.held = null; b.vx = Math.cos(a) * w * this.T.cord; b.vy = -Math.sin(a) * w * this.T.cord; if (this.state === 'aim') { this.to('play'); this.save = (this.gentle ? [22, 12, 6] : [11, 5, 0])[Math.min(2, this.spare)]; } this.say('fire', { x: b.x, y: b.y }); }
   // the next table on the same wall
   onto(T) { this.T = T; this.flips = [1, -1].map((s, i) => ({ i, s, x: T.fx - s * T.px, y: T.fy, a: REST, w: 0, down: false, was: false })); this.balls.length = 0; this.wipe(); }
   step(dt) {
