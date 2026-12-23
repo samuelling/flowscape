@@ -33,7 +33,7 @@ N = {r: names(r) for r in ('vsco', 'vcsl', 'filmcow', 'sonicpi')}
 def find(repo, rx): r = re.compile(rx, re.I); return sorted((p for p in N[repo] if r.search(p)), key=lambda p: [int(t) if t.isdigit() else t for t in re.split(r'(\d+)', p)])
 pool = ThreadPoolExecutor(6); get = lambda repo, ps: list(pool.map(lambda p: raw(repo, p), ps))
 
-which = sys.argv[3:] or ['band', 'foley']
+which = sys.argv[3:] or ['band', 'foley', 'table']
 if 'band' in which:                                                          # ---- the players
     B = Bank('band')
     def notes(key, sets, lo, hi, step, maxd, db, frange=(25, 2300), mono=0, **k):
@@ -70,4 +70,20 @@ if 'foley' in which:                                                         # -
     for r in ('church', 'recital'):
         f = f'/tmp/ir_{r}.f32'
         if os.path.exists(f): x = np.fromfile(f, np.float32).reshape(-1, 2); B.add('ir_' + r, x / np.abs(x).max() * .8)
+    B.save(128)
+if 'table' in which:                                                         # ---- the pinball: struck bars and bells for the chimes, and what coils, wood, rubber and steel do
+    B = Bank('table')
+    def bars(key, repo, rx, step, maxd, db):                                 # a struck bar is not harmonic and fools the pitch finder, so here the label counts (C3 is 60)
+        ps = find(repo, rx); got = []; keep = []
+        for p, x in zip(ps, get(repo, ps)): n, o = re.search(r'_([A-G]#?)(\d)_', p).groups(); got.append((12 * (int(o) + 2) + ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].index(n), trim(x, maxd=maxd, tail=-46, fade=maxd * .35)))
+        for g in sorted(got, key=lambda g: g[0]):
+            if not keep or g[0] - keep[-1][0] >= step: keep.append(g)
+        for m, y in keep: B.add(key, fit(y, db), m=m)
+        print(key, len(got), '->', ' '.join('%d %.2fs' % (g[0], len(g[1]) / SR) for g in keep), flush=True)
+    bars('bar', 'vcsl', r'Vibraphone/Hard Mallets/.*_v3_', 3, 1.9, -20); bars('glk', 'vcsl', r'Struck Idiophones/Glockenspiel/glock_medium_', 4, 1.5, -22); bars('tub', 'vcsl', r'Tubular Bells 1/chimes_.*_f+_', 2, 4.2, -20)
+    for key, repo, rx, n, maxd, db, k in [('coil', 'filmcow', r'/switch press (2|3|4|7)\.wav', 4, .30, -19, dict(one=True)), ('thump', 'filmcow', r'/table hit [12]\.wav', 2, .35, -19, {}), ('fall', 'filmcow', r'/(metal button (4|5|6)|clicky button (1|3|7))\.wav', 6, .22, -25, dict(one=True)), ('clack', 'filmcow', r'/lever big [1-3]\.wav', 3, .40, -20, {}), ('bat', 'filmcow', r'/bat hit (2|3|4|10|12|13|14|15)\.wav', 8, .42, -18, dict(one=True)), ('wood', 'filmcow', r'/glass set down on wood (1|2|3|4|7|8)\.wav', 6, .30, -22, {}), ('rail', 'filmcow', r'/metal hits metal (2|5|8|10|11|12)\.wav', 6, .85, -25, {}), ('desk', 'filmcow', r'/ding [12]\.wav', 2, 3.2, -22, {}), ('twang', 'filmcow', r'/thick paper twanging under tension [1-9]\.wav', 5, .40, -21, {}), ('wheel', 'vcsl', r'Ratchet[12]_(Crank|Slow)_.*rr1', 3, 1.1, -24, {}), ('crack', 'vcsl', r'Slapstick/slapstick_rr[123]', 3, .60, -17, {})]:
+        ps = find(repo, rx); ps = ps[::max(1, len(ps) // n)][:n]
+        for x in get(repo, ps): B.add(key, fit(trim(x, maxd=maxd, fade=min(.3, maxd * .3), **k), db))
+        print(key, len(ps), ' '.join('%.2fs' % m['d'] for m in B.map.get(key, [])), flush=True)
+    x = raw('filmcow', find('filmcow', r'/glass rolling 2\.wav')[0]); i, n, f = int(.25 * SR), int(2.2 * SR), int(.4 * SR); y = x[i:i + n + f].copy(); t = np.linspace(0, 1, f)[:, None]; y[:f] = y[:f] * np.sqrt(t) + y[n:n + f] * np.sqrt(1 - t); B.add('roll', fit(y[:n], -22), loop=1)
     B.save(128)

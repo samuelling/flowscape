@@ -43,7 +43,7 @@ The picture arrives flat, and `overcast()` in `js/engine.js` makes it belong to 
 
 ## The games
 
-Play opens on a menu that hangs on the wall itself. `js/arcade.js` looks for the largest free places between the things that are really there and hangs one game in each; in a corner, one on each wall. Choose with the mouse on the wall, a finger, a controller, or the card on the laptop.
+Play opens on a menu that hangs on the wall itself. `js/arcade.js` looks for free places between the things that are really there and hangs one game in each; in a corner, on both walls. Choose with the mouse on the wall, a finger, a controller, or the card on the laptop.
 
 A game is one entry in `GAMES` (`js/arcade.js`). One that is played in light on the wall gets the engine to itself through `Engine.host()`: a class with `step(st, dt, M)` and `draw(U, target)`, like the big scenes. One that takes over the screen, like Sanguine, is started by `dance()` in `js/app.js`.
 
@@ -72,6 +72,32 @@ Ten waves, with a Warden at the fifth and two at the tenth, then round again, ha
 | `kessler/players.js` | Controllers, keys, mouse, fingers and phones, each turned into the same few wishes, with a little help aiming |
 | `kessler/sound.js` | The recorded stone, glass and steel from Sanguine, and every hit rings a note of the chord the score is on |
 | `kessler/wire.js`, `join/` | Phones |
+| `kessler/brush.js`, `kessler/letters.js` | What every game on the wall draws with: strokes, letters, sparks, shade, and the skin that carries waves |
+
+### Carom
+
+Pinball for one to four. Every real thing on the wall wears a string of fairground bulbs and is ringed with stripes of paint, the way the big machines of 1970 were painted. Hit a thing and the bulbs near the ball come on; when half of them burn, the next good hit takes the ball for a ride right round its outline, and that lights the rest. A finished thing lets its paint run out over the wall until it meets the next one's. Two finished things bring a second ball. When everything is alight the whole wall flows, and then it is dealt again.
+
+C, A, R, O, M are lamps to roll over: all five raise what everything is worth. Where two walls meet there is a ladder, and every time the ball crosses the corner it lights a rung. A full ladder saves the next ball.
+
+| | Controller | Keys and mouse | Phone |
+| --- | --- | --- | --- |
+| Left flipper | L1 or L2 | ←, A, left Shift, or the left button | Left half |
+| Right flipper | R1, R2, ✕ or ○ | →, D, right Shift, or the right button | Right half |
+| Shove, not too often | Flick the left stick | Space | Shove |
+| Pause | Options | P or Escape | |
+
+On a touch screen, touch the side of the flipper you want. "A flipper each" shares the two flippers out between everybody; "Take turns" gives each player three balls of their own. The machine can play too.
+
+**How a wall becomes a table** (`carom/table.js`). Outlines that were traced all or most of the way round are islands, large ones are bodies, and other strong edges are ledges. The flippers go low, near the middle, on something flat and pale enough to see them on, and away from a dark floor. Two guides run down to them, through shadows if need be. A thing goes in only if the ball can still get everywhere and the flippers still see most of the wall; anything that would hold a ball like a cup is cut down until it doesn't. Free space gets round bumpers. Six tables are laid for each deal, a machine plays six balls on each, and the one that plays best is kept: how long a ball lasts, how much of the wall it sees, how evenly both flippers are used. All this happens in a worker, one table ahead of the game.
+
+| File | Job |
+| --- | --- |
+| `carom/table.js`, `carom/dealer.js` | Lays, tries out and deals tables |
+| `carom/world.js` | The ball (480 steps a second), the rules, and `Pilot`, which plays for the tests, the dealer and the machine players |
+| `carom/view.js` | Bulbs, paint, steel. The bulbs really light the relief beside them, and the ball mirrors them |
+| `carom/play.js`, `carom/hands.js` | The game on this wall, and who holds which flipper |
+| `carom/sound.js`, `carom/assets/` | Recorded vibraphone, glockenspiel and tubular bells on notes of the chord the score is playing, and recorded switches, wood, rubber and steel (VCSL and FilmCow) |
 
 **Phones.** A square code on the wall and on the card opens [linglab.org/flowscape/join](https://linglab.org/flowscape/join/), which turns a phone into two sticks and three buttons. The phone and the computer find each other in a room of Sam's [Invisible Hands](https://github.com/samuelling/InvisibleHands) relay, and then talk directly over WebRTC. The relay only passes on short labels and numbers, so the introduction goes through it in pieces. If a network won't let the two talk directly, the sticks go through the relay as numbers instead, about twenty times a second. Nothing is stored, and the code is new for every game.
 

@@ -2,8 +2,8 @@
 // Everything is drawn where the wall is, corner and all. The picture itself never shakes: it has to stay on the edges it was measured from.
 import { ROOM, NOISE } from '../js/show/stage.js';
 import { COLORS, KINDS, RELICS, SIZE, NAMES } from './world.js';
-import { write, wrap, icon, lengthOf } from './letters.js';
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), hyp = Math.hypot, R = (a, b) => a + Math.random() * (b - a), TAU = 6.283185, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), ease = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+import { wrap, icon, lengthOf } from './letters.js';
+import { Brush, QUAD, R, clamp, hyp, mix } from './brush.js';
 export const THEMES = [
   { deep: [.006, .010, .040], haze: [.040, .018, .15], grid: [.06, .22, .95], line: [.22, .80, 1], hot: [1, .32, .62] },
   { deep: [.020, .005, .032], haze: [.14, .015, .11], grid: [.70, .10, .75], line: [1, .36, .86], hot: [.28, .9, 1] },
@@ -13,9 +13,6 @@ export const THEMES = [
 ];
 const KEY = Object.keys(KINDS), THING = { crawler: 10, seeker: 11, saucer: 12, warden: 13, gem: 14, heart: 15, orb: 16, door: 17, lobby: 18, gift: 19, shock: 20, wisp: 21, sight: 22 };
 
-const WAVE = `uniform sampler2D uPrev,uSdf; uniform vec2 uTx; uniform float uAsp,uDamp; uniform vec4 uHit[8]; out vec4 o;
-void main(){ vec2 u=gl_FragCoord.xy*uTx,a=texture(uPrev,u).rg; if(texture(uSdf,u).r<0.){ o=vec4(0); return; } float L=0.; for(int i=0;i<4;i++){ vec2 v=u+uTx*(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*2.-5.)); L+=(texture(uSdf,v).r<0.?a.r:texture(uPrev,v).r)-a.r; }
-  a.g=(a.g+L*.25)*uDamp; a.r=(a.r+a.g)*.988; vec2 p=(u-.5)*vec2(uAsp,1.); for(int i=0;i<8;i++) if(uHit[i].z>0.){ float r=length(p-uHit[i].xy)/uHit[i].z; a.g+=uHit[i].w*exp(-r*r*3.); } o=vec4(clamp(a,-3.,3.),0,1); }`;
 
 const FIELD = NOISE + ROOM + `uniform sampler2D uSdf,uWave; uniform vec2 uWx; uniform vec4 uL[12]; uniform vec3 uLc[12]; uniform vec3 uDeep,uHaze,uGrid,uLine,uSun; uniform vec4 uPl,uFold[2]; uniform float uPhoto,uDim,uFk; out vec4 o;
 vec3 space(vec3 d){ float n=fbm(d*2.1+vec3(uT*.006,0.,3.)),m=fbm(d*4.7+n*1.7+9.); vec3 c=uDeep*(.35+.8*n)+uHaze*smoothstep(.44,.86,n*.6+m*.5)*.55; float s=0.;
@@ -39,7 +36,6 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); vec3 X=at3(p,k
   for(int i=0;i<2;i++){ vec4 F=uFold[i]; vec2 A=F.xy,B=F.zw-F.xy; float L=dot(B,B); if(L<=0.) continue; float t=clamp(dot(p-A,B)/L,0.,1.),r=length(p-A-B*t),z=vn(vec3(t*26.,uT*2.7,float(i)*7.)); c+=(mix(uLine,vec3(1),.55)*exp(-r*r/5e-6)*(.45+z)+uLine*.0022/(r+.006)*(.35+.9*z))*(.65+uFk)*open; }
   c+=skin*skin*uPhoto*lit; o=vec4(c*uDim*mix(.35,1.,lit),1); }`;
 
-const QUAD = ROOM + `uniform sampler2D uDat; uniform float uBig; out vec2 q; flat out vec4 A,B,C,D,E; void main(){ int i=gl_VertexID/6,v=gl_VertexID%6; ivec2 t=ivec2((i%64)*5,i/64); A=texelFetch(uDat,t,0); B=texelFetch(uDat,t+ivec2(1,0),0); C=texelFetch(uDat,t+ivec2(2,0),0); D=texelFetch(uDat,t+ivec2(3,0),0); E=texelFetch(uDat,t+ivec2(4,0),0); q=vec2(v==1||v==2||v==4?1.:-1.,v==2||v==4||v==5?1.:-1.)*uBig; vec2 p=A.xy+q*A.z; gl_Position=vec4(p.x*2./uAsp,p.y*2.,0,1); }`;
 // A stone is what is left between sixteen planes, so its faces are exact and nothing has to be marched
 const ROCK = NOISE + `in vec2 q; flat in vec4 A,B,C,D,E; uniform float uT; uniform vec3 uLine; out vec4 o;
 mat3 rot(vec3 a,float t){ float c=cos(t),s=sin(t),k=1.-c; return mat3(c+a.x*a.x*k,a.y*a.x*k+a.z*s,a.z*a.x*k-a.y*s,a.x*a.y*k-a.z*s,c+a.y*a.y*k,a.z*a.y*k+a.x*s,a.x*a.z*k+a.y*s,a.y*a.z*k-a.x*s,c+a.z*a.z*k); }
@@ -96,30 +92,18 @@ void main(){ int k=int(A.w+.5); float r=length(q),px=max(fwidth(q.x),1e-4);
   else if(k==21){ c+=mix(C.rgb,vec3(1.),.6)*(exp(-r*r*6.)*1.6+ring(r,1.,.10)*.4); }
   else if(k==22){ c+=C.rgb*(ring(r,1.,.10)*.7+exp(-r*r*30.)*1.2); }
   o=vec4(c,al); }`;
-const LINES = ROOM + `uniform sampler2D uSeg; out vec2 q; flat out vec4 c; flat out float L; void main(){ int i=gl_VertexID/6,v=gl_VertexID%6; ivec2 t=ivec2(i%256*2,i/256); vec4 a=texelFetch(uSeg,t,0); c=texelFetch(uSeg,t+ivec2(1,0),0); vec2 d=a.zw-a.xy; L=length(d); d=L>1e-6?d/L:vec2(1,0); float r=c.w*9.; vec2 e=vec2(v==1||v==2||v==4?1.:0.,v==2||v==4||v==5?1.:-1.); q=vec2(e.x*(L+2.*r)-r,e.y*r); vec2 p=a.xy+d*q.x+vec2(-d.y,d.x)*q.y; gl_Position=vec4(p.x*2./uAsp,p.y*2.,0,1); }`;
-const LINEF = `in vec2 q; flat in vec4 c; flat in float L; out vec4 o; void main(){ float x=q.x-clamp(q.x,0.,L),d2=x*x+q.y*q.y,w=c.w*c.w,m=max(c.r,max(c.g,c.b)); o=vec4(mix(c.rgb,vec3(m),.38)*exp(-d2/w*1.3)*1.7+c.rgb*max(0.,w/(d2+w*1.6)-.0122)*.50,0); }`;
-const PICT = ROOM + `uniform vec4 uBox; out vec2 q; void main(){ int v=gl_VertexID; q=vec2(v==1||v==2||v==4?1.:0.,v==2||v==4||v==5?1.:0.); vec2 p=uBox.xy+(q-.5)*uBox.zw; gl_Position=vec4(p.x*2./uAsp,p.y*2.,0,1); }`;
-const SHADEF = `in vec2 q; uniform vec4 uBox,uTint; out vec4 o; void main(){ vec2 d=abs(q-.5)*uBox.zw,h=uBox.zw*.5-uTint.x; float r=length(max(d-h,0.)); o=vec4(0,0,0,uTint.w*smoothstep(uTint.x,uTint.x*.1,r)); }`;
-const PICTF = `in vec2 q; uniform sampler2D uImg; uniform vec4 uTint,uCrop; out vec4 o; void main(){ vec3 c=pow(texture(uImg,uCrop.xy+q*uCrop.zw).rgb,vec3(2.2)); o=vec4(c*uTint.rgb*uTint.a,uTint.a); }`;
 
-export class View {
+export class View extends Brush {
   // game: { W (the world), step(dt, M), calm (no words, for the menu), photo (how much of the wall itself to show, on a screen), words }
   constructor(stage, game) {
-    this.s = stage; this.game = game; const { G } = stage, A = this.A = game.W.A; this.P = G.kessler ||= { wave: G.prog(WAVE), field: G.prog(FIELD), rock: G.prog(ROCK, QUAD), ship: G.prog(SHIP, QUAD), thing: G.prog(THINGS, QUAD), line: G.prog(LINEF, LINES), pict: G.prog(PICTF, PICT), shade: G.prog(SHADEF, PICT) };
-    const n = A.w * A.h, d = new Float32Array(n * 4); for (let j = 0; j < n; j++) { d[j * 4] = A.sdf[j]; d[j * 4 + 1] = A.lit[j]; } this.sdf = G.tex({ w: A.w, h: A.h, ifmt: 'RGBA16F', data: d }); this.wh = 168; this.ww = Math.round(168 * A.asp); this.w0 = G.target({ w: this.ww, h: this.wh, ifmt: 'RGBA16F' }); this.w1 = G.target({ w: this.ww, h: this.wh, ifmt: 'RGBA16F' });
-    this.dat = {}; this.L = new Float32Array(512 * 14 * 4); this.lt = G.tex({ w: 512, h: 14, ifmt: 'RGBA32F', filter: 'NEAREST' }); this.max = 1900; this.D = new Float32Array(4 * 512 * 8 + 4096); this.Q = []; this.lamps = []; this.hits = []; this.shocks = []; this.pops = []; this.fk = 0; this.t = 0; this.th = { ...THEMES[0] }; this.goal = 0; this.dim = 1; this.say = null; this.seed = Math.random() * 100;
+    super(stage, game, game.W.A); const { G } = stage, A = this.A; Object.assign(this.P, G.kessler ||= { field: G.prog(FIELD), rock: G.prog(ROCK, QUAD), ship: G.prog(SHIP, QUAD), thing: G.prog(THINGS, QUAD) });
+    const n = A.w * A.h, d = new Float32Array(n * 4); for (let j = 0; j < n; j++) { d[j * 4] = A.sdf[j]; d[j * 4 + 1] = A.lit[j]; } this.sdf = G.tex({ w: A.w, h: A.h, ifmt: 'RGBA16F', data: d });
+    this.fk = 0; this.th = { ...THEMES[0] }; this.goal = 0; this.dim = 1; this.say = null; this.seed = Math.random() * 100;
     const F = A.folds.filter(f => f.tall).slice(0, 2); this.fold = new Float32Array([0, 1].flatMap(i => F[i] ? [...F[i].a, ...F[i].b] : [0, 0, 0, 0])); const [hx, hy] = A.heart; this.planet(); const top = A.box(7, 0, -.42, { pull: .30, most: .10 }); this.room = { top, title: A.box(5.2, hx * .4, -.02, { pull: .16, taken: top ? [top] : [], gap: .004 }) };
   }
   planet() { const side = Math.random() < .5 ? -1 : 1, a = R(.38, .62) * side, b = R(.10, .34), m = Math.hypot(a, b, 1); this.pl = [a / m, b / m, 1 / m, R(3.2, 4.6)]; const s = [-side * R(.5, .9), -R(.4, .8), -R(.05, .5)], q = Math.hypot(...s); this.sun = s.map(v => v / q); }
-  free() { const { G } = this.s; for (const x of [this.sdf, this.w0, this.w1, this.lt, ...Object.values(this.dat).map(d => d.T), this.qr, ...Object.values(this.game.pics || {}).map(p => p.x)]) G.free(x); }
 
   // ---- what happens, as light
-  lamp(x, y, c, k, life = .35, z = .05) { this.lamps.push({ x, y, z, c, k, life, a: 0 }); }
-  push(x, y, r, k) { this.hits.push([x, y, r, k]); }
-  shock(x, y, r, c, life = .5, w = 1, k = 1) { this.shocks.push({ x, y, r, c, life, a: 0, w, k }); }
-  dust(o) { if (this.Q.length >= this.max) this.Q.splice(0, 40); this.Q.push({ x: 0, y: 0, vx: 0, vy: 0, a: 0, life: .7, r: .0032, c: [1, 1, 1], drag: 2.2, hop: .55, st: .030, ...o }); }
-  spray(x, y, n, c, v, { life = .7, r = .0032, dir = null, wide = TAU, st = .03, drag = 2.2, vx = 0, vy = 0 } = {}) { for (let i = 0; i < n; i++) { const a = dir === null ? Math.random() * TAU : dir + (Math.random() - .5) * wide, u = v * (.15 + Math.random() ** .7), w = Math.random(); this.dust({ x, y, vx: Math.cos(a) * u + vx, vy: Math.sin(a) * u + vy, life: life * R(.45, 1.15), r: r * R(.6, 1.4), c: mix(c, [1, 1, 1], w * w * .7), st, drag }); } }
-  pop(t, x, y, c, size = .020) { this.pops.push({ t, x, y, c, size, a: 0 }); if (this.pops.length > 14) this.pops.shift(); }
   on(e) {
     const [k, a, b, c, d, f, g] = e, W = this.game.W, my = s => COLORS[(s?.slot ?? 0) % 4]; switch (k) {
       case 'fire': this.lamp(a.x + Math.cos(a.a) * .02, a.y + Math.sin(a.a) * .02, my(a), .0011, .09, .02); break;
@@ -170,19 +154,12 @@ export class View {
 
   step(st, dt, M) {
     const g = this.game, W = g.W; g.step(dt, M); for (const e of W.ev) this.on(e); g.heard?.(W.ev); W.ev.length = 0; const d = g.paused ? 0 : Math.min(dt, .05) * W.slow; this.t += d; this.d = d; this.dt = dt; const A = this.A;
-    for (const q of this.Q) { q.a += d; const k = Math.exp(-q.drag * d); q.vx *= k; q.vy *= k; q.x += q.vx * d; q.y += q.vy * d; const s = A.at(q.x, q.y); if (s < .002) { const [nx, ny] = A.normal(q.x, q.y), v = q.vx * nx + q.vy * ny; q.x += nx * (.002 - s); q.y += ny * (.002 - s); if (v < 0) { q.vx -= nx * v * (1 + q.hop); q.vy -= ny * v * (1 + q.hop); } } } this.Q = this.Q.filter(q => q.a < q.life);
-    const old = L => { for (const q of L) q.a += d; return L.filter(q => q.a < q.life); }; this.lamps = old(this.lamps); this.shocks = old(this.shocks); for (const q of this.pops) { q.a += d; q.y -= d * .035; } this.pops = this.pops.filter(q => q.a < .9); this.fk *= Math.exp(-d * 3); if (this.chainT > 0) this.chainT -= d; if (this.say && (this.say.a += d) > this.say.life) this.say = null;
+    this.age(d, A); this.fk *= Math.exp(-d * 3); if (this.chainT > 0) this.chainT -= d; if (this.say && (this.say.a += d) > this.say.life) this.say = null;
     if (W.state === 'lobby') this.goal = 0; const T = THEMES[this.goal]; for (const k in T) this.th[k] = mix(this.th[k], T[k], Math.min(1, dt * 1.4)); if (this.next) { this.next = 0; this.planet(); this.dawn = 0; } this.dawn = Math.min(1, (this.dawn ?? 1) + dt * .5);
     // ships leave light behind them, and hunters do
     for (const s of W.ships) if (s.alive && s.thrust > .1 && Math.random() < d * 60) this.dust({ x: s.x - Math.cos(s.a) * .013, y: s.y - Math.sin(s.a) * .013, vx: -Math.cos(s.a) * .16 + s.vx * .3 + R(-.04, .04), vy: -Math.sin(s.a) * .16 + s.vy * .3 + R(-.04, .04), life: R(.25, .5), r: .0034, c: COLORS[s.slot % 4], st: .02 }); for (const r of W.rocks) if (r.kind === 'ember' && Math.random() < d * 9 * r.size) this.dust({ x: r.x + R(-r.r, r.r) * .6, y: r.y + R(-r.r, r.r) * .6, vx: R(-.04, .04), vy: R(-.09, .01), life: R(.4, .9), r: .0026, c: [1, .35, .08], st: .01 });
-    // the wave on the net
-    const { G } = this.s, H = this.hits.splice(0, 8).flat(); while (H.length < 32) H.push(0); const n = Math.max(1, Math.min(6, Math.round(d * 190))); if (d > 0) for (let i = 0; i < n; i++) { G.draw(this.P.wave, this.w1, this.ww, this.wh, { uPrev: this.w0, uSdf: this.sdf, uTx: [1 / this.ww, 1 / this.wh], uAsp: this.A.asp, uDamp: .988, uHit: i ? new Float32Array(32) : new Float32Array(H) }); [this.w0, this.w1] = [this.w1, this.w0]; }
+    this.sway(d);
   }
-  // a list of things of five times four numbers each, drawn as squares
-  batch(name, L, U, c, big) { if (!L.length) return; const { G, g } = this.s, n = L.length, h = Math.ceil(n / 64); let q = this.dat[name]; if (!q || q.h < h) { if (q) G.free(q.T); q = this.dat[name] = { h: Math.max(2, h), T: G.tex({ w: 320, h: Math.max(2, h), ifmt: 'RGBA32F', filter: 'NEAREST' }), D: new Float32Array(320 * Math.max(2, h) * 4) }; } let i = 0; for (const o of L) { for (let j = 0; j < 20; j++) q.D[i * 20 + j] = o[j] || 0; i++; } g.bindTexture(g.TEXTURE_2D, q.T.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 320, h, g.RGBA, g.FLOAT, q.D.subarray(0, 1280 * h)); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); G.bind(this.P[name], c, c.w, c.h, { ...U, uDat: q.T, uBig: big }); g.drawArrays(g.TRIANGLES, 0, n * 6); }
-  line(x0, y0, x1, y1, c, w, k = 1) { if (this.nl >= 256 * 14) return; const j = this.nl++ * 8, L = this.L; L[j] = x0; L[j + 1] = y0; L[j + 2] = x1; L[j + 3] = y1; L[j + 4] = c[0] * k; L[j + 5] = c[1] * k; L[j + 6] = c[2] * k; L[j + 7] = w; }
-  // a line of text that draws itself on, left to right, and goes out again
-  text(t, x, y, size, c, k = 1, on = 1, w = 0) { write(t, x, y, size, (a, b, X, Y, f) => { const e = clamp((on * 1.35 - f) * 5); if (e > 0) this.line(a, b, a + (X - a) * e, b + (Y - b) * e, c, w || Math.max(.0011, size * .045), k * (e < 1 ? 1.8 : 1)); }); }
 
   draw(U, c) {
     const { s } = this, { G, g } = s, g0 = this.game, W = g0.W, A = this.A, t = this.t, T = this.th, quiet = g0.calm; U = { ...U, uT: this.seed + this.t, uDeep: T.deep, uHaze: T.haze.map(v => v * this.dawn), uGrid: T.grid, uLine: T.line, uHot: T.hot }; const dim = this.dim * (g0.paused ? .35 : 1);
@@ -207,13 +184,8 @@ export class View {
     // shots and sparks
     { const D = this.D; let n = 0; const put = (x, y, vx, vy, c, k, r) => { const i = n++ * 8; D[i] = x; D[i + 1] = y; D[i + 2] = vx; D[i + 3] = vy; D[i + 4] = c[0] * k; D[i + 5] = c[1] * k; D[i + 6] = c[2] * k; D[i + 7] = Math.min(.99, r * 10); }; for (const b of W.shots) { const q = COLORS[(b.by?.slot ?? 0) % 4], k = Math.min(1, b.life * 7), z = b.n ? 1.35 : 1; put(b.x, b.y, b.vx * .011, b.vy * .011, mix(q, [1, 1, 1], .18), 1.5 * k * z, .0056 * z); put(b.x, b.y, b.vx * .006, b.vy * .006, [1, 1, 1], 1.6 * k, .0026); } for (const q of this.Q) { if (n >= 2040) break; const e = 1 - q.a / q.life; put(q.x, q.y, q.vx * q.st, q.vy * q.st, q.c, e * (1.05 + .5 * e), q.r); } s.sparks(D, n, c, U); }
     this.batch('thing', this.shocks.map(q => { const e = q.a / q.life; return [q.x, q.y, q.r, THING.shock, 1 - (1 - e) ** 2.4, q.w, 0, 0, ...q.c, q.k]; }), U, c, 1.15);
-    this.dark = []; if (!quiet) this.words(W, T, t); g0.paint?.(this, U, c); if (this.dark.length) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); for (const [x, y, w, h, soft, k] of this.dark) { G.bind(this.P.shade, c, c.w, c.h, { ...U, uBox: [x, y, w, h], uTint: [soft, 0, 0, k] }); g.drawArrays(g.TRIANGLES, 0, 6); } } if (this.nl) { const h = Math.ceil(this.nl / 256); g.bindTexture(g.TEXTURE_2D, this.lt.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 512, h, g.RGBA, g.FLOAT, this.L.subarray(0, 2048 * h)); s.add(); G.bind(this.P.line, c, c.w, c.h, { ...U, uSeg: this.lt }); g.drawArrays(g.TRIANGLES, 0, this.nl * 6); } s.plain();
+    this.dark = []; if (!quiet) this.words(W, T, t); g0.paint?.(this, U, c); this.flush(U, c);
   }
-  // take the light down behind something that is to be read
-  shade(x, y, w, h, k = .75, soft = .02) { this.dark.push([x, y, w + soft * 2, h + soft * 2, soft, k]); }
-  now(x, y, w, h, k, soft, U, c) { const { G, g } = this.s; g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); G.bind(this.P.shade, c, c.w, c.h, { ...U, uBox: [x, y, w, h], uTint: [soft, 0, 0, k] }); g.drawArrays(g.TRIANGLES, 0, 6); g.disable(g.BLEND); }
-  // a picture on the wall, in a box: { x, y, w, h }
-  picture(img, b, U, c, { tint = [1, 1, 1], k = 1, crop = [0, 0, 1, 1], over = true } = {}) { const { G, g } = this.s; g.enable(g.BLEND); g.blendFunc(g.ONE, over ? g.ONE_MINUS_SRC_ALPHA : g.ONE); G.bind(this.P.pict, c, c.w, c.h, { ...U, uImg: img, uBox: [b.x, b.y, b.w, b.h], uTint: [...tint, k], uCrop: crop }); g.drawArrays(g.TRIANGLES, 0, 6); s_plain(g); }
 
   // ---- what is written on the wall, where there is room for it
   words(W, T, t) {
@@ -228,4 +200,3 @@ export class View {
   }
   lobby(W, T, t) { const r = W.ring, white = [.92, .95, 1]; if (this.nameOf !== r) { this.nameOf = r; this.name = this.A.box(4.6, r.x, r.y - .1, { pull: .10, taken: [{ x: r.x, y: r.y + .02, w: Math.max(.26, r.r * 3.2), h: r.r * 3.4 }] }); } const title = this.name; if (title) { const z = Math.min(.14, title.h * .72, title.w / lengthOf('Kessler') * 6 * .96); this.text('Kessler', title.x, title.y, z, T.line, 1.25, clamp(this.t / 1.1)); } const n = W.ships.length, say = n ? (n > 1 ? 'Everyone into the ring' : 'Fly into the ring') : 'Press anything to join', dy = this.A.at(r.x, r.y + r.r * 1.45) > .008 ? 1 : -1; this.text(say, r.x, r.y + dy * r.r * 1.45, .0145, white, .75 + .2 * Math.sin(t * 3), 1); const q = this.game.tip?.(); if (q) this.text(q.t, r.x, r.y + dy * (r.r * 1.45 + .030), .0118, T.line, 1.05 * q.k, q.on); }
 }
-const s_plain = g => g.disable(g.BLEND);

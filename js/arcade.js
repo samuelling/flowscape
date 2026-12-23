@@ -1,12 +1,14 @@
 // What Play puts on the wall. First a menu: every game hangs in a free place between the things that are really there, one on each wall of a corner. Then, for a game that is flown on the wall itself, the game.
-// To add a game: one more entry in GAMES. If it runs on the wall like Kessler it is started here; if it takes over the screen like Sanguine, app.js starts it.
+// To add a game: one more entry in GAMES. If it runs on the wall like Kessler or Carom it is started here; if it takes over the screen like Sanguine, app.js starts it.
 import { Contours } from './contours.js';
 import { Arena } from '../kessler/arena.js';
 import { World, pilot, COLORS, NAMES } from '../kessler/world.js';
 import { View } from '../kessler/view.js';
 import { Players } from '../kessler/players.js';
+import { Dealer } from '../carom/dealer.js';
 export const GAMES = [
   { id: 'kessler', name: 'Kessler', line: 'Fly through the wall. Whatever stands on it is solid. One to four players', img: 'img/game-kessler.jpg', wall: true },
+  { id: 'carom', name: 'Carom', line: 'Pinball. What stands on your wall is what the ball hits. One to four players', img: 'img/game-carom.jpg', wall: true, theme: 3 },
   { id: 'sanguine', name: 'Sanguine', line: 'Draw one line, and she dances it with blades. One player', img: 'img/game-sanguine.jpg', theme: 4 },
 ];
 // a wall is worked out once, and again only if what is to be lit on it has changed
@@ -15,14 +17,19 @@ const hyp = Math.hypot, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 
 export class Arcade {
   // photo: how much of the wall itself to show, where no real one is under the light
-  constructor(e, surface, { pad = null, photo = 0, best = 0, phones = true, gentle = false, bare = false } = {}) {
-    Object.assign(this, { e, surface, photo, best, mode: 'menu', focus: 0, paused: false, rule: 'together', gentle, bare, sound: null, host: null, record: false, t: 0, ask: phones, pics: {} }); this.onchange = this.onpick = this.onbest = null;
-    this.A = arenaOf(surface, e.hub || [0, 0]); this.players = new Players(this, pad); this.tiles = bare ? [] : this.hang(); this.attract(); const me = this; e.s.layers = {}; e.begin(); e.order = []; e.host(function (stage) { me.V = new View(stage, me); me.pics = {}; me.V.t = 9; return me.V; }); this.look();
+  constructor(e, surface, { pad = null, photo = 0, best = 0, bests = {}, phones = true, gentle = false, bare = false } = {}) {
+    Object.assign(this, { e, surface, pad, photo, bests: { kessler: best, ...bests }, C: null, mode: 'menu', focus: 0, paused: false, rule: 'together', gentle, bare, sound: null, host: null, record: false, t: 0, ask: phones, pics: {} }); this.onchange = this.onpick = this.onbest = null;
+    this.A = arenaOf(surface, e.hub || [0, 0]); this.players = new Players(this, pad); this.tiles = bare ? [] : this.hang(); this.attract(); e.s.layers = {}; e.begin(); e.order = []; this.host_(); this.look(); if (!bare) this.dealer = new Dealer(this.A, surface);
   }
+  // the wall in the hands of the menu and Kessler, or of the machine
+  host_() { const me = this; this.e.host(function (stage) { if (me.C) return me.V = me.C.view(stage); me.V = new View(stage, me); me.pics = {}; me.V.t = 9; return me.V; }); }
+  get best() { return this.bests[this.C ? 'carom' : 'kessler'] || 0; } set best(v) { this.bests[this.C ? 'carom' : 'kessler'] = v; }
   get calm() { return this.mode === 'menu'; }
-  get fight() { return this.W.state === 'wave' || this.W.state === 'round'; }
+  get fight() { return this.C ? this.C.fight : this.W.state === 'wave' || this.W.state === 'round'; } get lobby() { return this.C ? this.C.lobby : this.W.state === 'lobby'; } get over() { return this.W.state === 'over'; }
   // a place for every game: as large as the wall allows, clear of what stands there, and in a corner each on a wall of its own
-  hang() { const A = this.A, F = A.folds.find(f => f.tall), at = y => F.a[0] + (F.b[0] - F.a[0]) * (y - F.a[1]) / ((F.b[1] - F.a[1]) || 1), out = [], n = GAMES.length; GAMES.forEach((g, i) => { const x = F ? at(0) + (i - (n - 1) / 2) * 2 * A.asp * .24 : (i - (n - 1) / 2) * A.asp * .44, side = F && n === 2 ? (X, Y) => (X < at(Y)) === (i === 0) : null; let b = A.box(1.6, x, 0, { pull: .10, most: .46, taken: out, wall: side }); if (!b || b.h < .15) b = A.box(1.6, x, 0, { pull: .05, most: .46, taken: out }); if (!b || b.h < .13) b = { x: clamp(x, -A.asp * .27, A.asp * .27), y: 0, w: .36, h: .225, bold: true }; out.push({ ...b, g, k: 0 }); }); return out; }
+  hang() { const A = this.A, F = A.folds.find(f => f.tall), at = y => F.a[0] + (F.b[0] - F.a[0]) * (y - F.a[1]) / ((F.b[1] - F.a[1]) || 1), out = [], n = GAMES.length; // all the same size, so that none looks like the main one
+    const lay = (most, open) => { const L = []; for (let i = 0; i < n; i++) { const f = n < 2 ? 0 : i / (n - 1) * 2 - 1, x = F ? at(0) + f * A.asp * .27 : f * A.asp * .30, side = !F || open || !f ? null : (X, Y) => (X < at(Y)) === (f < 0), taken = L.map(b => ({ ...b, w: b.w + .03, h: b.h + .03 })); let b = null; if (F && !f && !open) for (const s of [true, false]) { const q = A.box(1.6, x, 0, { pull: .08, most, taken, wall: (X, Y) => (X < at(Y)) === s }); if (q && (!b || q.h > b.h + .01)) b = q; } else b = A.box(1.6, x, 0, { pull: .10, most, taken, wall: side }); if (!b) return null; L.push(b); } const h = Math.min(...L.map(b => b.h)); return L.map(b => ({ ...b, h: Math.min(b.h, h * 1.12), w: Math.min(b.h, h * 1.12) * 1.6 })); }; let best = null; for (const open of [false, true]) for (const most of [.40, .32, .26, .22, .18, .15]) { const L = lay(most, open), h = L ? Math.min(...L.map(b => b.h)) : 0; if (h > (best?.h || .115) + .008) best = { L, h }; if (best && best.h >= .20) break; }
+    GAMES.forEach((g, i) => { const x = (i - (n - 1) / 2) * A.asp * .29; out.push({ ...(best ? best.L[i] : { x: clamp(x, -A.asp * .32, A.asp * .32), y: 0, w: Math.min(.34, A.asp * .27), h: Math.min(.34, A.asp * .27) / 1.6, bold: true }), g, k: 0 }); }); return out; }
   // two ships that fly by themselves, for whoever is choosing
   attract() { this.W = new World(this.A, { quiet: true }); this.W.join(0); this.W.join(1); if (this.bare) { this.W.join(2); this.W.relics = { fork: 1, bank: 1 }; } this.W.begin(this.bare ? 1 + (Math.random() * 3 | 0) : Math.random() * 3 | 0); if (this.bare) this.W.relics = { fork: 1, bank: 1 }; this.W.lives = 99; }
   look() { const t = this.bare ? Math.random() * 4 | 0 : GAMES[this.focus].theme; if (this.V && this.calm) this.V.goal = t ?? 0; }
@@ -32,19 +39,21 @@ export class Arcade {
   // ---- Kessler, on this wall
   fly(sound) { this.mode = 'kessler'; this.sound = sound; this.fresh(); this.V.goal = 0; this.V.t = 0; sound?.s('scene', 'title', 0); if (this.ask) this.invite(); this.onchange?.(); }
   fresh() { this.W = new World(this.A, { mode: this.rule, gentle: this.gentle }); this.paused = this.record = false; this.players.again(); this.V.say = null; this.V.overT = 0; }
-  setRule(r) { if (r === this.rule) return; this.rule = r; this.fresh(); this.sound?.s('scene', 'title', 0); this.onchange?.(); }
-  setGentle(on) { this.gentle = on; const W = this.W; if (this.calm || W.gentle === on) return; if (W.state === 'lobby' || W.state === 'over') { this.fresh(); this.sound?.s('scene', 'title', 0); } this.onchange?.(); }
-  pause(on = !this.paused) { if (this.mode !== 'kessler' || this.W.state === 'lobby' || this.W.state === 'over' || on === this.paused) return; this.paused = on; this.players.keys.clear(); this.sound?.dip(on ? .3 : 1, on ? 1e5 : 0, .3); this.sound?.wind(0); this.onchange?.(); }
-  back() { this.mode = 'menu'; this.paused = false; this.shut(); this.players.seats.clear(); this.players.phones.clear(); this.attract(); this.V.say = null; this.look(); this.sound?.s('scene', 'off'); this.sound = null; this.onchange?.(); }
+  // ---- Carom: the first table is usually laid by the time anybody asks for it
+  async table(sound) { if (this.dealing || !this.dealer) return; this.dealing = true; this.onchange?.(); let T = null, P = null; try { [T, P] = await Promise.all([this.dealer.take(), import('../carom/play.js')]); } catch (e) { console.warn('carom', e); } this.dealing = false; if (this.dead || !this.calm) return; if (!T) { this.onchange?.(); return false; } this.mode = 'carom'; this.sound = sound; this.C = new P.Pinball(this, T, this.pad); this.players = this.C.hands; this.W = this.C.W; this.paused = false; this.host_(); sound?.s('scene', 'title', 0); if (this.ask) this.invite(); this.onchange?.(); return true; }
+  setRule(r) { if (r === this.rule) return; if (this.C) return this.C.setRule(r); this.rule = r; this.fresh(); this.sound?.s('scene', 'title', 0); this.onchange?.(); }
+  setGentle(on) { this.gentle = on; if (this.C) return this.C.setGentle(on); const W = this.W; if (this.calm || W.gentle === on) return; if (W.state === 'lobby' || W.state === 'over') { this.fresh(); this.sound?.s('scene', 'title', 0); } this.onchange?.(); }
+  pause(on = !this.paused) { if (this.calm || this.lobby || this.over || on === this.paused) return; this.paused = on; this.players.keys.clear(); if (this.C) this.players.key(null); this.sound?.dip(on ? .3 : 1, on ? 1e5 : 0, .3); this.sound?.wind?.(0); this.sound?.roll?.(0); this.onchange?.(); }
+  back() { this.mode = 'menu'; this.paused = false; this.shut(); this.players.seats.clear(); this.players.phones.clear(); if (this.C) { this.C.close(); this.C = null; this.players = new Players(this, this.pad); this.attract(); this.host_(); } else this.attract(); this.V.say = null; this.look(); this.sound?.s('scene', 'off'); this.sound = null; this.onchange?.(); }
   // phones. The room at the relay is only opened once somebody is about to fly
   async invite() {
-    if (this.host || this.asking) return; this.asking = true; const { Host, newCode } = await import('../kessler/wire.js'), P = this.players; if (this.mode !== 'kessler') { this.asking = false; return; } this.code = newCode();
+    if (this.host || this.asking) return; this.asking = true; const { Host, newCode } = await import('../kessler/wire.js'), P = this.players; if (this.calm) { this.asking = false; return; } this.code = newCode();
     this.host = new Host(this.code, { state: () => this.onchange?.(), phone: id => { P.phones.set(id, { c: {}, buzz: (ms, s) => { if (s > .22) this.host?.say(id, { buzz: Math.min(400, ms) }); } }); const s = P.sit(id, 'phone', 'Phone'); if (!s) P.phones.delete(id); return s ? s.slot : -1; }, gone: id => { P.rise(id); P.phones.delete(id); }, sticks: (id, c) => { const p = P.phones.get(id); if (!p) return; if (!P.seats.has(id)) { const s = P.sit(id, 'phone', 'Phone'); if (s) this.host?.say(id, { seat: s.slot }); } p.c = c; } }); this.asking = false; this.onchange?.();
   }
   get url() { return this.code ? new URL('join/', document.baseURI).href.replace(/^http:\/\/localhost[^/]*\//, 'https://linglab.org/flowscape/') + '#' + this.code : ''; }
   // the code as a picture: one byte a square, light round it
   async qr() { if (this.squares?.of === this.url) return this.squares; const { default: make } = await import('../kessler/vendor/qrcode.js'), q = make(0, 'M'); q.addData(this.url); q.make(); const n = q.getModuleCount(), c = document.createElement('canvas'), m = 3, x = c.getContext('2d'); c.width = c.height = n + m * 2; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#000'; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (q.isDark(a, b)) x.fillRect(b + m, a + m, 1, 1); return this.squares = { of: this.url, c }; }
-  shut() { this.host?.close(); this.host = null; this.code = ''; this.squares = null; }
+  shut() { this.qrOf = null; this.host?.close(); this.host = null; this.code = ''; this.squares = null; }
 
   // ---- each frame, from the view
   step(dt) {
@@ -64,7 +73,7 @@ export class Arcade {
   // ---- the menu, and the code for phones, over the view
   pic(src) { const V = this.V, G = V.s.G; let p = this.pics[src]; if (p) return p; p = this.pics[src] = { x: null }; const im = new Image(); im.onload = () => { p.x = G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); G.image(p.x, im); p.asp = im.width / im.height; }; im.src = new URL(src, new URL('..', import.meta.url)).href; return p; }
   paint(V, U, c) {
-    const T = V.th, white = [.92, .95, 1]; if (!this.calm) { if (this.W.state === 'lobby' && this.host?.state === 'open') this.showCode(V, U, c); return; }
+    const T = V.th, white = [.92, .95, 1]; if (!this.calm) { if (this.W.state === 'lobby' && this.host?.state === 'open') this.showCode(V, U, c, null, 'Or fly with a phone'); return; }
     if (this.bare) return; V.now(0, 0, this.A.asp * 1.2, 1.2, .42, .01, U, c);   // the game behind the menu stays behind it
     for (const [i, t] of this.tiles.entries()) {
       const k = t.k, z = 1 + .035 * k, b = { x: t.x, y: t.y, w: t.w * z * .94, h: t.h * z * .94 }, p = this.pic(t.g.img), col = i === this.focus ? T.line : white; V.now(b.x, b.y, b.w + .06, b.h + .06, .8, .03, U, c);
@@ -74,20 +83,21 @@ export class Arcade {
       if (k > .02) { const s = .5 + .5 * Math.sin(this.t * 2.6), d = .012 + .004 * s; for (const [X, Y, u, v] of [[x0, y0, -1, -1], [x1, y0, 1, -1], [x1, y1, 1, 1], [x0, y1, -1, 1]]) { V.line(X + u * d, Y + v * d, X + u * (d - .035), Y + v * d, col, .0018, 1.3 * k); V.line(X + u * d, Y + v * d, X + u * d, Y + v * (d - .035), col, .0018, 1.3 * k); } }
     }
   }
-  showCode(V, U, c) {
-    const G = V.s.G, u = this.url; if (this.qrOf !== u || this.qrV !== V || this.qrR !== this.W.ring) { this.qrR = this.W.ring; this.qrOf = u; this.qrV = V; this.qrT = null; this.qr().then(q => { if (q.of !== this.qrOf || this.V !== V) return; const g = G.g; this.qrT = G.tex({ w: 1, h: 1, data: new Uint8Array(4), filter: 'NEAREST' }); G.image(this.qrT, q.c); V.qr = this.qrT; }).catch(() => {}); const r = this.W.ring, t = V.name; this.qrB = this.A.box(1, r.x + (r.x > 0 ? -.4 : .4), r.y, { pull: .12, most: .30, taken: [{ x: r.x, y: r.y + .02, w: Math.max(.26, r.r * 3.2), h: r.r * 3.4 }, ...(t ? [t] : [])] }); }
-    const b = this.qrB; if (!this.qrT || !b || b.h < .10) return; const z = b.h * .80; V.picture(this.qrT, { x: b.x, y: b.y - b.h * .07, w: z, h: z }, U, c, { k: 1 }); V.text('Or fly with a phone', b.x, b.y + b.h * .43, Math.min(.015, b.h * .06), [.92, .95, 1], .8, 1);
+  // near: what it hangs beside, as a box. Without one, the ring in Kessler's lobby
+  showCode(V, U, c, near, words) {
+    const G = V.s.G, u = this.url, by = near || this.W.ring; if (this.qrOf !== u || this.qrV !== V || this.qrR !== by) { this.qrR = by; this.qrOf = u; this.qrV = V; this.qrT = null; this.qr().then(q => { if (q.of !== this.qrOf || this.V !== V) return; const g = G.g; this.qrT = G.tex({ w: 1, h: 1, data: new Uint8Array(4), filter: 'NEAREST' }); G.image(this.qrT, q.c); V.qr = this.qrT; }).catch(() => {}); const r = by, t = near ? null : V.name; this.qrB = this.A.box(1, r.x + (r.x > 0 ? -.4 : .4), r.y, { pull: .12, most: .30, taken: [near ? { ...near, h: near.h + .10, y: near.y + .04 } : { x: r.x, y: r.y + .02, w: Math.max(.26, r.r * 3.2), h: r.r * 3.4 }, ...(t ? [t] : [])] }); }
+    const b = this.qrB; if (!this.qrT || !b || b.h < .10) return; const z = b.h * .80; V.now(b.x, b.y, b.w, b.h, .55, .03, U, c); V.picture(this.qrT, { x: b.x, y: b.y - b.h * .07, w: z, h: z }, U, c, { k: 1 }); V.text(words, b.x, b.y + b.h * .43, Math.min(.015, b.h * .06), [.92, .95, 1], .8, 1);
   }
 
   // ---- hands and keys. u, v: where in the scan's picture, 0..1
   point(what, u, v, how = {}) {
     const p = u === undefined || u === null ? null : [(u - .5) * this.A.asp, v - .5]; if (this.calm) { if (!p) return; const i = this.tiles.findIndex(t => Math.abs(p[0] - t.x) < t.w * .53 && Math.abs(p[1] - t.y) < t.h * .53); if (i >= 0) this.select(i); if (what === 'down') this.downOn = i; if (what === 'up' && i >= 0 && i === this.downOn) this.pick(i); return; }
-    if (this.paused) { if (what === 'down') this.pause(false); return; } this.players.point(what, p, how);
+    if (this.paused) { if (what === 'down') this.pause(false); return; } (this.C || this.players).point(what, p, how);
   }
-  key(k, down) {
+  key(k, down, code = '') {
     if (k === null) { this.players.key(null); return true; } if (this.calm) { if (!down) return false; if (k === 'ArrowRight' || k === 'ArrowDown') { this.select(this.focus + 1); return true; } if (k === 'ArrowLeft' || k === 'ArrowUp') { this.select(this.focus - 1); return true; } if (k === 'Enter' || k === ' ') { this.pick(); return true; } return false; }
-    if (down && (k === 'Escape' || k === 'p' || k === 'P')) { this.pause(); return true; } if (down && (k === 'm' || k === 'M')) { this.sound?.toggle(); this.onchange?.(); return true; } if (this.paused) return false; return this.players.key(k, down);
+    if (down && (k === 'Escape' || k === 'p' || k === 'P')) { this.pause(); return true; } if (down && (k === 'm' || k === 'M')) { this.sound?.toggle(); this.onchange?.(); return true; } if (this.paused) return false; return (this.C || this.players).key(k, down, code);
   }
   unlit(on) { this.pause(on); }
-  close() { this.shut(); this.sound?.s('scene', 'off'); this.sound = null; this.e.host(null); this.dead = true; }
+  close() { this.dealer?.close(); this.C?.close(); this.shut(); this.sound?.s('scene', 'off'); this.sound = null; this.e.host(null); this.dead = true; }
 }
