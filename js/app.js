@@ -2,7 +2,9 @@ import { Engine, SCENES, ORDER, SHELVES, SHOWS, BUILDS, FIGURES, FRACTALS, ASCEN
 import { describe, flatten, refold } from './planes.js';
 import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
-import { growRegion, findHero } from './decode.js';
+import { findHero } from './decode.js';
+import { Editor } from './edit.js';
+import { contoursOf } from './lay.js';
 import { Ear, SCORES, isScore } from './ear.js';
 import { MixPad, CREW } from './mixpad.js';
 import { lean } from './scores/ambit/lean.js';
@@ -26,7 +28,7 @@ const MODES = {
   play: { name: 'Play', step: 'play', line: 'Games that take your wall as their level.', where: 'Which wall is the level?' },
   stars: { name: 'Stars', step: 'stars', line: 'The real sky above you, as if the ceiling were gone.', where: 'What should open to the sky?' },
 };
-const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
+const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', last: null, msg: '', from: '', edited: false };
 const look = { ...DEFAULTS, ...store.get('look2', {}), hush: DEFAULTS.hush, ...store.get('look3', {}) };
 if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? SHOWS[0]]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; delete look.layers[24]; delete look.cloud; if (!Object.keys(look.layers).length) look.layers = { [SHOWS[0]]: 1 }; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
 const RING = SCENES.findIndex(q => q.id === 'marbles'), lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
@@ -97,13 +99,13 @@ const angle = (full, s) => { sky.full = full || 66; sky.camFov = 2 * Math.atan((
 
 // a demo room, with the exact answer a perfect scan would give
 function demo(id) {
-  closeLight(); S.kind = 'demo'; S.pretend = true; S.set = id; S.haloed = false; S.undo = []; E = makeRoom(id); wire(E); const k = room.known(); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
+  closeLight(); S.kind = 'demo'; S.pretend = true; S.set = id; E = makeRoom(id); wire(E); const k = room.known(); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
   const sp = SPACES.find(x => x.id === id), asp = room.w / room.h; angle(2 * Math.atan(asp / Math.min(sp.fov, asp * sp.tall)) * 180 / Math.PI, k); if (S.mode === 'stars') sky.up = !!sp.up; go(MODES[S.mode].step);
 }
 function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
 
 // ---- the real projector window
-window.gfAttach = (engine, w) => { shutGames(); win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); } if (S.step === 'stars') openSky(); if (S.step === 'play' && !game) openGames(); };
+window.gfAttach = (engine, w) => { shutGames(); win = w; E = engine; S.pretend = false; Object.assign(E.s, look); E.snap(); wire(E); if (S.surface) { E.setSurface(S.surface); if (['flow', 'shape', 'music'].includes(S.step)) E.play(); if (S.step === 'shape') { editor.on = false; edit(); } } if (S.step === 'stars') openSky(); if (S.step === 'play' && !game) openGames(); };
 const RESIZED = 'The projector window changed size, so the old scan may be off. Scan again if the light looks shifted.';
 window.gfLight = l => {
   const was = S.light, F = S.surface; S.light = l; if (!l) { if (arcade && !S.pretend && S.kind === 'real') { shutGames(); E = null; win = null; S.msg = 'The light window was closed. Open it again to go on.'; S.step = 'light'; } E = S.pretend || S.kind === 'last' ? E : null; win = null; } else if (S.noscan && !S.surface && E) whole(E);
@@ -114,17 +116,17 @@ window.gfKey = (k, up, code) => { if (arcade && S.step === 'play') return void a
 // the mouse, when it is on the wall: where it points there is where it points in the game
 window.gfPoint = (what, x, y, how) => {
   if (!E) return; if (arcade && S.step === 'play') { if (what === 'lost' || what === 'back') return arcade.unlit(what === 'lost'); const q = x === undefined ? null : E.spot(x, y); return arcade.point(what, q?.[0], q?.[1], how); } if (game) { if (!game.onWall || what === 'out') return; if (what === 'lost' || what === 'back') return game.unlit(what === 'lost'); const q = x === undefined ? null : E.where(x, y); return game.onWall(what, q?.[0], q?.[1], how); }
-  if (how?.right) return; if (what === 'out' || x === undefined) return feelAt(what, null); feelAt(what, E.spot(x, y));
+  if (S.step === 'shape') { if (what === 'lost' || what === 'back') return; return editor.at(what, x === undefined ? null : E.spot(x, y), { wall: true, other: !!how?.right }); } if (how?.right) return; if (what === 'out' || x === undefined) return feelAt(what, null); feelAt(what, E.spot(x, y));
 };
 // When the pointer leaves this screen on the side the projector is on, wake the light window. On a Mac the first click on a sleeping window does nothing but wake it, and it shows no pointer of its own until then
-let away = false, crossing = 0; const rouse = () => { try { if (away && (game ? game.wall && game.onWall : arcade ? !S.pretend : stirs() && !S.pretend)) win?.focus(); } catch { /* the window has gone */ } };
+let away = false, crossing = 0; const rouse = () => { try { if (away && (game ? game.wall && game.onWall : arcade ? !S.pretend : (stirs() || S.step === 'shape') && !S.pretend)) win?.focus(); } catch { /* the window has gone */ } };
 document.documentElement.addEventListener('mouseenter', () => { away = false; clearTimeout(crossing); });
 document.documentElement.addEventListener('mouseleave', e => {
   stir('out'); clearTimeout(crossing); if (!win || win.closed || e.buttons) return; const d = { l: e.clientX, r: innerWidth - e.clientX, t: e.clientY, b: innerHeight - e.clientY }, side = Object.keys(d).reduce((a, b) => d[b] < d[a] ? b : a), w = win;
   away = { l: w.screenX + w.outerWidth <= screenX + 9, r: w.screenX >= screenX + outerWidth - 9, t: w.screenY + w.outerHeight <= screenY + 9, b: w.screenY >= screenY + outerHeight - 9 }[side]; if (away) crossing = setTimeout(rouse, side === 't' ? 400 : 200);   // a hand that only slipped over the edge is back by then, and upwards the browser's own bar is on the way
 });
 // ---- a hand in the light. In Exhibit the wall can be stirred like water: on the wall itself, in the camera's view of it on this screen, or in a pretend room
-const lightOf = () => E || (['hello', 'place'].includes(S.step) ? room?.e : null), stirs = () => !game && lightOf()?.mode === 'play' && (['hello', 'place'].includes(S.step) || (S.mode === 'exhibit' && ['shape', 'flow', 'music'].includes(S.step)));
+const lightOf = () => E || (['hello', 'place'].includes(S.step) ? room?.e : null), stirs = () => !game && lightOf()?.mode === 'play' && (['hello', 'place'].includes(S.step) || (S.mode === 'exhibit' && ['flow', 'music'].includes(S.step)));
 let nth = 0; function stir(what, u, v) { if (!stirs()) { if (what === 'up' || what === 'cancel' || what === 'out') lightOf()?.hand?.feel('cancel'); return 0; } const b = lightOf().touch(what, u, v); if (b && E) try { ear.score?.accent?.(b > .9 ? 'hint' : 'lily', { i: nth++ % 6, x: (u * 2 - 1) * .7 }); } catch { /* not every score answers */ } return b; }   // what opens has a note in it, in the key of whatever is being made up
 // under the stars a hand points rather than stirs: the sky says what is there
 const gazes = () => !game && !!E?.sky && E.mode === 'sky' && ['stars', 'music'].includes(S.step), feelAt = (what, q) => { if (!gazes()) return stir(what, q?.[0], q?.[1]); E.sky.point(what, q ? [(q[0] - .5) * E.asp, q[1] - .5] : null); };
@@ -148,7 +150,7 @@ const STIR = () => `<p class="small">${pad.live ? `Stir the light with ${touch ?
 const lands = (() => { const W = new WeakMap(); return s => { let f = W.get(s); if (!f) W.set(s, f = (x, y) => x > 0 && y > 0 && x < 1 && y < 1 && !!E?.spot(x, y)); return f; }; })();
 const remote = new Remote({
   scene() {
-    if (E && E.over !== remote) E.over = remote; const busy = S.kind !== 'real' && remote.aiming; if (busy !== this.busy) body.classList.toggle('aiming', this.busy = busy); const own = !!game && !game.wall, c = E?.canvas, st = S.step, k = game ? (['load', undefined].includes(game.mode) ? 'none' : 'sanguine') : st === 'play' ? (arcade ? arcade.C ? arcade.C.id : arcade.mode === 'kessler' ? 'kessler' : 'games' : 'none') : !E || E.mode === 'pattern' ? 'none' : S.mode === 'exhibit' && ['flow', 'music'].includes(st) ? 'exhibit' : S.mode === 'stars' && ['stars', 'music'].includes(st) ? 'stars' : 'none';
+    if (E && E.over !== remote) E.over = remote; const busy = S.kind !== 'real' && remote.aiming; if (busy !== this.busy) body.classList.toggle('aiming', this.busy = busy); const own = !!game && !game.wall, c = E?.canvas, st = S.step, k = game ? (['load', undefined].includes(game.mode) ? 'none' : 'sanguine') : st === 'play' ? (arcade ? arcade.C ? arcade.C.id : arcade.mode === 'kessler' ? 'kessler' : 'games' : 'none') : !E || E.mode === 'pattern' ? 'none' : S.mode === 'exhibit' && ['flow', 'music'].includes(st) ? 'exhibit' : S.mode === 'stars' && ['stars', 'music'].includes(st) ? 'stars' : st === 'shape' && editor.on ? 'edit' : 'none';
     return { ctx: CTX[k], key: own ? 'screen' : 'light', asp: own ? innerWidth / innerHeight : c ? c.width / c.height : 16 / 9, overhead: S.mode === 'stars' && sky.up && !S.pretend, lands: own || !E?.surface ? null : lands(E.surface), name: k === 'exhibit' ? lit().map(nameOf).join(' + ') || 'Dark' : k === 'stars' ? E.sky?.wing?.said || `The sky over ${sky.place}` : k === 'games' ? arcade.note : '' };
   },
   point(what, x, y, how) { if (game && !game.wall) return game.onScreen?.(what, x, y, how); window.gfPoint(what, x, y, how); },
@@ -226,7 +228,7 @@ async function doScan(deep) {
     if (cancel) throw new Error('cancelled');
     eye = S.pretend ? room.eye : new CameraEye(cam, deep ? 1920 : 1280);
     const { surface } = await scan(E, eye, { ...scanOpt, deep, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
-    S.surface = surface; S.noscan = false; angle(S.pretend ? sky.full : 66, surface); S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
+    S.surface = surface; S.noscan = false; angle(S.pretend ? sky.full : 66, surface); E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
@@ -239,33 +241,16 @@ $('#stopscan').onclick = () => { cancel = true; };
 
 // ---- remember the last real scan, so a refresh doesn't cost one
 const db = () => new Promise((r, j) => { const q = indexedDB.open('flowscape', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => r(q.result); q.onerror = j; });
-async function save(s) { try { (await db()).transaction('s', 'readwrite').objectStore('s').put({ ...s, when: Date.now() }, 'last'); S.last = { ...s, when: Date.now() }; } catch { /* fine */ } }
+async function save(s, when = Date.now()) { try { (await db()).transaction('s', 'readwrite').objectStore('s').put({ ...s, when }, 'last'); S.last = { ...s, when }; } catch { /* fine */ } }
 (async () => { try { const q = (await db()).transaction('s').objectStore('s').get('last'); q.onsuccess = () => { S.last = q.result || null; if (S.step === 'scan') render(); }; } catch { /* fine */ } })();
 
-// ---- mask
-function drawPaint() {
-  const s = S.surface; if (!s) return; paint.width = s.mw; paint.height = s.mh; const x = paint.getContext('2d'), im = x.createImageData(s.mw, s.mh), d = im.data;
-  for (let j = 0; j < s.mask.length; j++) {
-    const on = s.mask[j] > 127, X = j % s.mw, rim = on && (s.mask[j + 1] <= 127 || s.mask[j - 1] <= 127 || s.mask[j + s.mw] <= 127 || s.mask[j - s.mw] <= 127) && X;
-    for (let c = 0; c < 3; c++) { const p = Math.min(255, s.photo[j * 4 + c] * 1.25); d[j * 4 + c] = rim ? [111, 240, 176][c] : s.halo?.[j] && on ? p * .35 + [225, 236, 255][c] * .65 : on ? p * .62 : p * .16; } d[j * 4 + 3] = 255;
-  }
-  x.putImageData(im, 0, 0); for (const c of s.creases || []) { x.strokeStyle = '#ffcf7a'; x.lineWidth = 2; x.setLineDash(c.cut ? [3, 4] : []); x.beginPath(); c.P.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); }
-}
-const keep = () => { S.undo.push(S.surface.mask.slice()); if (S.undo.length > 20) S.undo.shift(); };
-const apply = m => { S.surface.mask = m; E?.setMask(m); drawPaint(); };
-function at(e) { const r = paint.getBoundingClientRect(), s = S.surface, k = Math.min(r.width / s.mw, r.height / s.mh), x = (e.clientX - r.left - (r.width - s.mw * k) / 2) / k, y = (e.clientY - r.top - (r.height - s.mh * k) / 2) / k; return x >= 0 && y >= 0 && x < s.mw && y < s.mh ? [x | 0, y | 0] : null; }
-const all = () => { const s = S.surface, m = new Uint8Array(s.mw * s.mh); for (let j = 0; j < m.length; j++) m[j] = s.surf[j * 4 + 2] ? 255 : 0; return m; };
-const isAll = () => { const a = all(), m = S.surface.mask; for (let j = 0; j < m.length; j += 11) if (a[j] !== m[j]) return false; return true; };
-let brushing = false;
-function dab(p) { const s = S.surface, r = 9, v = S.tool === 'add' ? 255 : 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const X = p[0] + x, Y = p[1] + y; if (x * x + y * y <= r * r && X >= 0 && Y >= 0 && X < s.mw && Y < s.mh) s.mask[Y * s.mw + X] = v; } drawPaint(); }
-paint.onpointerdown = e => {
-  const p = at(e); if (!p || !S.surface) return; keep();
-  if (S.tool === 'halo') { S.undo.pop(); const s = S.surface, m = growRegion(s, p[0], p[1], 1); const had = s.halo[p[1] * s.mw + p[0]]; if (!S.haloed) { S.haloed = true; s.halo = new Uint8Array(m.length); } for (let j = 0; j < m.length; j++) if (m[j]) s.halo[j] = had ? 0 : 255; s.picked = true; E.setHalo(s.halo); drawPaint(); }
-  else if (S.tool === 'tap') { const start = isAll(), g = growRegion(S.surface, p[0], p[1]); const m = start ? new Uint8Array(g.length) : S.surface.mask.slice(); const off = !start && m[p[1] * S.surface.mw + p[0]] > 127; for (let j = 0; j < g.length; j++) if (g[j]) m[j] = off ? 0 : 255; apply(m); render(); }
-  else { brushing = true; paint.setPointerCapture(e.pointerId); dab(p); }
-};
-paint.onpointermove = e => { if (brushing) { const p = at(e); if (p) dab(p); } };
-paint.onpointerup = paint.onpointercancel = () => { if (brushing) { brushing = false; apply(S.surface.mask); render(); } };
+// ---- what glows (js/edit.js): this screen and the wall show the same, and either can be tapped
+const editor = new Editor(paint, { changed() { S.edited = true; if (S.step === 'shape') render(); }, told() { const e = $('#edit-size'); if (e) { e.value = Math.round(editor.size); e.parentElement.querySelector('output').textContent = Math.round(editor.size); } } });
+const TOOLS = { object: ['Objects', 'Tap one: on or off', '<path d="M5 4.5h9.5v9.5H5z"/><path d="m12 11 7.6 3.1-3.2 1.3-1.4 3.3z" fill="currentColor"/>'], brush: ['Brush', 'By hand, on or off', '<path d="M4 19.5c3.4.4 5-1.1 5-3.6m1.4-.6L19.6 5.200a1.500 1.500 0 0 0-2.200-2.100L8.500 13.400c1.300.2 1.900.8 1.900 1.900z"/>'], lines: ['Lines', 'The edges light follows', '<path d="M4 18.500 9 6l5.500 9L20 5.500"/><circle cx="9" cy="6" r="1.600" fill="currentColor"/><circle cx="14.500" cy="15" r="1.600" fill="currentColor"/>'], halo: ['Halo', 'The bright part in Vespers', '<circle cx="12" cy="12" r="4.200"/><circle cx="12" cy="12" r="8.500" stroke-dasharray="2.500 3"/>'] };
+const editSay = () => { const t = editor.tool, n = editor.share(); return t === 'object' ? n > .995 ? 'Everything is lit. Point at an object, here or on the wall, and it shows on both. Tap to put it out.' : n < .005 ? 'All dark. Tap an object to light it.' : `${Math.round(n * 100)}% of the wall is lit. Tap a dark object to light it, a lit one to put it out.` : t === 'brush' ? 'Paint over the picture. The right mouse button does the opposite.' : t === 'lines' ? 'These are the edges it found. Light runs along them, and games are built on them. Tap one to take it away, tap again to bring it back. Drag to draw one that is missing.' : 'Tap whatever should have the halo in Vespers: a clock, a round window, a mirror.'; };
+const DONE = { flow: 'Done, back to the scenes', music: 'Done, back to the music', play: 'Done, back to the games', stars: 'Done, back to the sky' };
+function edit() { if (!E || !S.surface) return; editor.open(E, S.surface); }
+function unedit() { editor.close(); if (S.edited && S.surface && (S.kind === 'real' || S.kind === 'last')) save(S.surface, S.surface.when || S.last?.when); S.edited = false; }
 
 // ---- look. Scenes are layers of light: tap to add, tap again to take away.
 function layer(i, v) { const L = { ...look.layers }; if (v > 0) L[i] = v; else delete L[i]; const top = () => $(`[data-scene="${i}"]`)?.getBoundingClientRect().top || 0, y = top(); set({ layers: L }); render(); card.scrollTop += top() - y; }   // the tapped button stays under the finger
@@ -277,11 +262,11 @@ $('#file').onchange = e => {
 let wake; async function awake() { try { wake = wake && !wake.released ? wake : await navigator.wakeLock?.request('screen'); } catch { /* fine */ } }
 
 // ---- steps
-const PATH = { real: ['place', 'light', 'eye', 'scan', 'shape'], demo: ['place', 'scan', 'shape'], bare: ['place'] }, NAMES = { place: 'Place', light: 'Light', eye: 'Camera', scan: 'Scan', shape: 'Shape', flow: 'Scenes', stars: 'Sky', music: 'Music', play: 'Games' };
+const PATH = { real: ['place', 'light', 'eye', 'scan', 'shape'], demo: ['place', 'scan', 'shape'], bare: ['place'] }, NAMES = { place: 'Place', light: 'Light', eye: 'Camera', scan: 'Scan', shape: 'Objects', flow: 'Scenes', stars: 'Sky', music: 'Music', play: 'Games' };
 const steps = () => [...(PATH[S.kind] || ['place']), ...(S.kind ? S.mode === 'exhibit' ? ['flow', 'music'] : S.mode === 'stars' ? ['stars', 'music'] : ['play'] : [])];
 const open = id => id === 'place' || (id === 'shape' || id === 'flow' ? !!S.surface && !!E : id === 'play' ? !!S.surface : id === 'stars' || id === 'music' ? !!E && (!!S.surface || S.kind === 'bare' || S.noscan) : id === 'scan' ? !!E : !S.pretend);
 function go(step) {
-  if (!lights) lamp(true);
+  if (!lights) lamp(true); const was = S.step; if (was === 'shape') unedit(); if (step === 'shape' && was !== 'shape') S.from = DONE[was] ? was : ''; unfold(); if (was === 'shape' && !S.from && DONE[step] && S.surface && !narrow() && !store.get('toldedit', 0)) { store.set('toldedit', 1); toast('To change what glows later, press Edit objects, at the top.'); }
   if (step !== 'play') shutGames(); S.step = step; S.msg = step === 'flow' ? S.msg : ''; body.classList.remove('bare'); if ((step !== 'flow' && step !== 'music' && step !== 'stars') || (ear.kind === 'ambit' && S.mode !== 'stars')) ear.stop();
   if (step === 'hello') { closeLight(); stream?.getTracks().forEach(t => t.stop()); stream = null; dropRoom(); E = null; S.surface = null; S.kind = ''; S.noscan = false; background(); }
   if (step === 'place') { if (S.kind === 'demo' || S.kind === 'bare' || S.kind === 'last' || (!E && !room)) { dropRoom(); E = null; S.surface = null; S.kind = ''; S.pretend = false; background(); } else if (!E) preview(S.mode); }
@@ -289,7 +274,7 @@ function go(step) {
   if (step === 'scan') { E?.pattern({ kind: 'aim' }); if (!S.pretend && !stream) return openCam(); }
   if (step === 'play') { lay(false); return openGames(); }
   if (S.pretend && E && step !== 'stars' && step !== 'music' && E.canvas.width > 1280) Object.assign(E.canvas, { width: 1280, height: 720 });
-  if (step === 'shape' || step === 'flow' || (step === 'music' && S.mode !== 'stars')) lay(false); if (step === 'shape' || step === 'flow') E?.play(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
+  if (step === 'shape' || step === 'flow' || (step === 'music' && S.mode !== 'stars')) lay(false); if (step === 'shape' || step === 'flow') E?.play(); if (step === 'shape') edit(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
   if (!phone && !touch && ['flow', 'music', 'stars', 'play'].includes(step)) setTimeout(() => E?.prepare(), 4000);   // what the other scenes need, while there is time
   render(); history.replaceState(null, '', step === 'hello' ? location.pathname : '#' + S.mode); if (!phone && ['flow', 'stars'].includes(step) && Date.now() - store.get('phones', 0) < 30 * 864e5) remote.open();   // a phone that has been here before finds its own way back
 }
@@ -372,10 +357,12 @@ const VIEW = {
     `<p class="small">A deep scan adds waves of light that place every point to a fraction of a pixel, then red, green and blue to learn the wall’s own colors. ${S.pretend ? 'It takes a little longer.' : 'It takes about 40 seconds, twice as long as a quick one.'} Both flash: look away, or skip this, if flashing patterns bother you.</p>`,
     `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Deep scan</button><button class="alt" data-a="quick" ${E ? '' : 'disabled'}>Quick scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>${S.pretend ? '' : how()}`,
     !E ? '<p class="small" style="margin-top:12px">Open the light window first.</p>' : ''),
-  shape: () => { const s = S.surface, deep = s.reliefPx > (s.deep ? 1.5 : 2.2 * s.cell); return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}${s.deep ? ', every point to a fraction of a pixel' : ''}</div>${corner(s)}`,
-    `<p>${S.tool === 'tap' ? 'Tap an object to light only that. Tap more to add them.' : S.tool === 'halo' ? 'The bright part gets the halo in Vespers. Tap something else to move it there.' : S.tool === 'add' ? 'Paint where light should go.' : 'Rub out where light should not go.'}</p>`,
-    `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
-    `<div class="row"><button class="go" data-a="next">${{ exhibit: 'Let it flow', play: 'Dance here', stars: 'Open the sky' }[S.mode]}</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
+  shape: () => { const s = S.surface, t = editor.tool, deep = s.reliefPx > (s.deep ? 1.5 : 2.2 * s.cell), q = t === 'lines' ? editor.counts() : null, two = (k, a) => `<div class="sets" role="group" aria-label="${a[0]}">${a.slice(1).map(([v, n, on]) => `<button data-${k}="${v}" aria-pressed="${on}">${n}</button>`).join('')}</div>`; return h('Choose what glows', s.coverage > .1 ? '' : `<div class="state">Only ${Math.round(s.coverage * 100)}% of the view was mapped. A darker room or a new scan would help.</div>`, `<p id="editsay" role="status">${editSay()}</p>`,
+    `<div class="tools">${Object.entries(TOOLS).filter(([k]) => k !== 'halo' || S.mode === 'exhibit').map(([k, [n, l, i]]) => `<button data-tool="${k}" aria-pressed="${t === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><b>${n}</b><span>${l}</span></button>`).join('')}</div>`,
+    t === 'object' ? two('take', ['What a tap takes', ['object', 'The whole object', editor.take === 'object'], ['patch', 'Just one surface', editor.take === 'patch']]) : t === 'brush' ? two('rub', ['What the brush does', ['0', 'Paint light', !editor.rub], ['1', 'Rub it out', editor.rub]]) + `<label class="sl"><span>Brush size</span><input type="range" id="edit-size" min="2" max="60" step="1" value="${Math.round(editor.size)}"><output>${Math.round(editor.size)}</output></label>` : q ? `<p class="small">${q.found} lines found${q.gone ? `, ${q.gone} taken away` : ''}${q.made ? `, ${q.made} drawn by you` : ''}.</p>` : '',
+    `<div class="row four"><button class="alt" data-a="everything">All lit</button><button class="alt" data-a="nothing">All dark</button><button class="alt" data-a="undo" ${editor.past.length ? '' : 'disabled'}>Undo</button><button class="alt" data-a="redo" ${editor.next.length ? '' : 'disabled'}>Redo</button></div>`, corner(s),
+    `<div class="row"><button class="go" data-a="done">${DONE[S.from] || { exhibit: 'Next: the light', play: 'Next: the games', stars: 'Next: the sky' }[S.mode]}</button></div>`,
+    `<p class="small after">${t === 'object' && !touch ? 'Double-click lights only that one. ' : ''}${S.from ? 'What you change is kept with this scan.' : 'You can come back to this at any time: “Edit objects”, at the top of the screen.'}${s.coverage > .1 ? ` ${Math.round(s.coverage * 100)}% of the view is mapped, ${deep ? 'with clear depth' : 'mostly flat'}.` : ''}</p>`); },
   flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(nameOf).join(' + ') : `${L.length} layers of light`,
     `${dimmed()}<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>${L.length ? STIR() : ''}${phoneBox()}${has(SHOWS) ? `<div class="row burst"><button class="go" data-a="burst">Set it off</button></div><p class="small after">It also breaks loose by itself, and on the music’s big moments. Press and hold on the wall to set off one spot.${pad.live ? ` ${pad.sign('square')} does it too.` : ''}</p>` : ''}`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
@@ -442,11 +429,29 @@ function render() {
   const st = S.step, home = st === 'hello'; body.dataset.step = st; body.dataset.mode = S.mode; body.dataset.kind = S.kind; body.classList.toggle('cam', !S.pretend && S.kind === 'real' && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', home || st === 'place');
   $('#menu').hidden = !home; card.hidden = home; $('#modes').hidden = home; document.querySelectorAll('#modes button').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === S.mode)); $('#shop').hidden = home || S.mode === 'play' || st === 'place';
   tellPair(); if (home) return; const y = card.scrollTop, act = mark(document.activeElement), list = steps(); if (!list.includes(st)) list.push(st);
-  card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
+  card.innerHTML = GRIP + (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
+  card.querySelector('.gt').textContent = card.querySelector('h1')?.textContent || ''; fold(card.classList.contains('folded')); $('#editb').hidden = !(S.surface && E && DONE[st]);
   const sel = $('#camsel'); if (sel) { [...sel.options].forEach((o, i) => { o.textContent = S.cams[i].label || `Camera ${i + 1}`; }); sel.onchange = () => openCam(S.cams[sel.value].deviceId); }
   drawCodes(); if (st === 'play' && arcade) { const d = card.querySelector('details'); if (d) d.ontoggle = () => { S.howFly = d.open; }; }
-  if (st === 'stars') dial(); if (st === 'music') mix.mount($('#ambit')); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
+  if (st === 'stars') dial(); if (st === 'music') mix.mount($('#ambit')); if (st === 'shape') editor.show(); if (!$('#work').hidden) workshop();
 }
+// ---- the menu goes wherever it is dragged, and folds up. A picture beside it, the camera's or the scan's, makes room for it
+const GRIP = `<div class="grip"><span class="hold" tabindex="0" role="button" aria-label="Move the menu with the arrow keys" title="Drag the menu anywhere. Double-click puts it back"></span><b class="gt" aria-hidden="true"></b><button class="fold" data-a="fold"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14.500 6-6 6 6"/></svg></button></div>`, narrow = () => innerWidth <= 640;
+S.spot = store.get('spot', null); let grab = null;
+function fold(on) { card.classList.toggle('folded', on); const b = card.querySelector('.fold'); if (b) { b.setAttribute('aria-expanded', String(!on)); b.setAttribute('aria-label', on ? 'Open the menu' : 'Fold the menu up'); b.title = on ? 'Open the menu' : 'Fold the menu up'; } park(); }
+function unfold() { card.classList.remove('folded'); }
+// where it stands: how far across, and how far from the top or the bottom, whichever is nearer, so it stays put when it grows
+function park() {
+  const q = S.spot, W = innerWidth, H = innerHeight; card.classList.toggle('moved', !!q && !narrow()); if (!q || narrow()) card.style.cssText = ''; else { const w = card.offsetWidth, d = Math.max(q.top ? 62 : 8, Math.min(H - 120, q.d)); Object.assign(card.style, { left: Math.round(Math.max(8, Math.min(W - w - 8, q.x * (W - w)))) + 'px', right: 'auto', top: q.top ? d + 'px' : 'auto', bottom: q.top ? 'auto' : d + 'px', maxHeight: H - d - (q.top ? 12 : 66) + 'px' }); } beside();
+}
+function beside() { const on = !narrow() && !card.hidden && (S.step === 'shape' || body.classList.contains('cam')) && !body.classList.contains('bare'), R = card.getBoundingClientRect(), W = innerWidth; let l = 0, r = 0; if (on && !card.classList.contains('folded')) { if (R.left + R.right < W) { if (W - R.right > W * .44) l = R.right + 14; } else if (R.left > W * .44) r = W - R.left + 14; } const z = body.style, was = z.cssText; z.setProperty('--pl', l + 'px'); z.setProperty('--pr', r + 'px'); z.setProperty('--pt', on ? '64px' : '0px'); if (z.cssText !== was && S.step === 'shape') editor.show(); }
+function moveCard(x, y) { const W = innerWidth, H = innerHeight, w = card.offsetWidth, h = card.offsetHeight, X = Math.max(8, Math.min(W - w - 8, x)), Y = Math.max(62, Math.min(H - h - 8, y)), top = Y + h / 2 < H / 2; S.spot = { x: X / Math.max(1, W - w), top, d: top ? Y : H - Y - h }; Object.assign(card.style, { left: X + 'px', right: 'auto', top: Y + 'px', bottom: 'auto' }); }
+card.addEventListener('pointerdown', e => { if (narrow() || e.button || !e.target.closest('.grip,h1') || e.target.closest('button,a')) return; const R = card.getBoundingClientRect(); grab = { id: e.pointerId, x: e.clientX - R.left, y: e.clientY - R.top, X: e.clientX, Y: e.clientY, on: false }; });
+addEventListener('pointermove', e => { if (grab?.id !== e.pointerId) return; if (!grab.on) { if (Math.hypot(e.clientX - grab.X, e.clientY - grab.Y) < 5) return; grab.on = true; try { card.setPointerCapture(e.pointerId); } catch { /* fine */ } card.classList.add('held'); } e.preventDefault(); moveCard(e.clientX - grab.x, e.clientY - grab.y); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (grab?.id !== e.pointerId) return; const on = grab.on; grab = null; card.classList.remove('held'); if (on) { store.set('spot', S.spot); park(); } });
+card.addEventListener('dblclick', e => { if (!e.target.closest('.grip') || e.target.closest('button')) return; S.spot = null; store.set('spot', null); park(); });
+card.addEventListener('keydown', e => { const v = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] }[e.key]; if (!v || !e.target.classList?.contains('hold') || narrow()) return; e.preventDefault(); e.stopPropagation(); const R = card.getBoundingClientRect(); moveCard(R.left + v[0], R.top + v[1]); store.set('spot', S.spot); park(); });
+addEventListener('resize', park);
 // turn the dial by dragging round it, or with the arrow keys
 function dial() {
   // looking up, the compass is mirrored: with north at the top, east is on the left
@@ -479,6 +484,7 @@ function tabs() {
   const st = S.step, L = lit(); if (game) return null;
   if (st === 'play') return arcade?.mode === 'menu' ? [{ id: 'games', name: 'Games', list: [{ kind: 'say', now: arcade.note ? arcade.note + '.' : 'Tap one to start it on the wall. This phone is the controller.' }, { kind: 'cards', id: 'game', items: GAMES.map((g, i) => [i, g.name, g.line]), do: i => arcade?.pick(i) }, tick('gentle', 'Gentle: easier to stay alive', !!arcade.gentle, on => { store.set('gentle', on); arcade?.setGentle(on); render(); })] }] : null;
   if (!E || E.mode === 'pattern') return null;
+  if (st === 'shape' && editor.on) { const t = editor.tool, now = [t === 'brush' ? editor.rub ? 2 : 1 : t === 'lines' ? 3 : 0]; return [{ id: 'edit', name: 'Objects', list: [{ kind: 'say', now: t === 'object' ? 'Go to Point, aim at an object on the wall and press: on or off.' : t === 'brush' ? 'Go to Point, press and paint on the wall.' : 'Go to Point. Press on a line to take it away, or press and drag to draw one.' }, { kind: 'grid', id: 'tool', cols: 2, items: [[0, 'Objects'], [3, 'Lines'], [1, 'Paint light'], [2, 'Rub it out']], now, do: i => { editor.tool = ['object', 'brush', 'brush', 'lines'][i] || 'object'; editor.rub = i === 2; editor.renew(); render(); } }, { kind: 'go', items: [{ id: 'every', name: 'All lit', do: ACT.everything }, { id: 'none', name: 'All dark', do: ACT.nothing }] }], foot: [{ id: 'undo', name: 'Undo', do: ACT.undo }, { id: 'done', name: 'Done', hot: true, do: ACT.done }] }]; }
   if (S.mode === 'exhibit' && (st === 'flow' || st === 'music')) return [
     { id: 'scenes', name: 'Scenes', list: [{ kind: 'say', now: !lights ? 'The lights are out.' : !L.length ? 'Dark. Tap a scene to light it.' : L.length > 1 ? `${L.length} layers. They add up as light.` : noteOf(L[0]) }, ...(L.length > 1 ? L.map(i => slide('lay-' + i, nameOf(i), .05, 1, .05, look.layers[i], v => { set({ layers: { ...look.layers, [i]: v } }); echo('lay-' + i, v, ''); }, percent)) : []), { kind: 'shelf', id: 'scene', items: shelves(), now: onShelf(), do: choose }], foot: [{ id: 'next', name: 'Next scene', do: () => { key('ArrowRight'); S.shelf = null; render(); } }, has(SHOWS) ? { id: 'burst', name: 'Set it off', hot: true, do: burst } : null] },
     { id: 'look', name: 'Look', list: [{ kind: 'pals', id: 'palette', items: Object.entries(PALETTES), now: Object.keys(PALETTES).indexOf(look.palette), do: i => { const n = Object.keys(PALETTES)[i]; if (n) set({ palette: n }); render(); } }, knob('brightness', 'Brightness', .1, 2, .05, percent), knob('speed', 'Pace', .1, 3, .05, times), has([0, 1, 2, 3, 4], FIGURES, BUILDS) ? knob('hush', 'Darkness', 0, 1, .05, percent) : null, has(FRACTALS) ? knob('glow', 'Fractal glow', .2, 2, .05, percent) : null, has(SHOWS) ? knob('every', 'Goes off every', 12, 120, 2, v => `${Math.round(v)} seconds`) : null, has([RING]) ? tick('ring', 'Marbles ring where they land', look.ring !== false, on => { set({ ring: on }); render(); }) : null, tick('drift', 'Swap a layer now and then', !!look.drift, on => { set({ drift: on }); render(); })], foot: [darken()] },
@@ -497,13 +503,13 @@ const ACT = {
   burst: () => burst(), pair: pairing, newcode: () => { remote.renew(); pairAs = ''; tellPair(); }, lightson: () => { lamp(true); render(); }, rise: () => ear.score?.rise?.(), extras: () => pad.extras().catch(() => {}),
   mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); openFlat(); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: () => doScan(true), quick: () => doScan(false), flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
-  everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); },
+  everything: () => { editor.everything(); render(); }, nothing: () => { editor.nothing(); render(); }, undo: () => { editor.undo(); render(); }, redo: () => { editor.redo(); render(); }, done: () => go(S.from && open(S.from) ? S.from : MODES[S.mode].step), edit: () => go('shape'), fold: () => fold(!card.classList.contains('folded')),
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.closest('#game')) return; const d = b.dataset;
   if (d.a) ACT[d.a]?.(); else if (d.step) go(d.step); else if (d.mode) pick(d.mode); else if (d.set) demo(d.set);
   else if (d.when) night(d.when === 'tonight');
-  else if (d.rate) run(+d.rate); else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) widen(d.fov); else if (d.tool) { S.tool = d.tool; render(); }
+  else if (d.rate) run(+d.rate); else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) widen(d.fov); else if (d.tool) { editor.tool = d.tool; editor.hover = editor.line = null; editor.renew(); render(); } else if (d.take) { editor.take = d.take; editor.hover = null; editor.show(); render(); } else if (d.rub) { editor.rub = d.rub === '1'; editor.show(); render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
   else if (d.shelf) { S.shelf = +d.shelf; render(); }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
@@ -514,13 +520,13 @@ document.addEventListener('click', e => {
 });
 // marbles ring only once somebody has touched the page: a browser lets nothing sound before that. A phone may choose them later, so its coming is reason enough
 document.addEventListener('click', () => { if (look.ring !== false && S.mode === 'exhibit' && (has([RING]) || remote.count) && ear.ac?.state !== 'running') ear.ctx().catch(() => {}); });
-const refit = () => setTimeout(() => { if (bare) fitBare(); }, 60);
+const refit = () => setTimeout(() => { if (bare) fitBare(); beside(); }, 60);
 document.addEventListener('click', e => { if (e.target.id === 'stage' && ['flow', 'music', 'stars'].includes(S.step) && !stirred()) { body.classList.toggle('bare'); refit(); } });
 document.addEventListener('pointerover', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b) { clearInterval(cycle); preview(b.dataset.mode); } }); document.addEventListener('focusin', e => { const b = e.target.closest?.('#menu [data-mode]'); if (b && b.matches(':focus-visible')) { clearInterval(cycle); preview(b.dataset.mode); } });
 document.addEventListener('submit', e => { if (e.target.id !== 'where') return; e.preventDefault(); const p = find($('#city').value); if (p) { S.msg = ''; setSky({ lat: p.lat, lon: p.lon, place: p.n, exact: false }); } else { S.msg = 'That place is not in the list. Try a bigger city nearby, or coordinates such as 42.37, -71.18.'; render(); } });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'moment' && t.value) S.night = false, setSky({ when: new Date(t.value).getTime(), rate: sky.rate }); if (t.id === 'city' && find(t.value) && t.value.length > 3) $('#where').requestSubmit(); if (t.dataset.sky) { const k = t.dataset.sky; setSky({ [k]: k === 'lines' ? (t.checked ? .45 : 0) : t.checked }); } });
 document.addEventListener('input', e => {
-  const t = e.target; if (t.id === 'loud') { ear.vol(+t.value); store.set('loud', ear.loud); t.parentElement.querySelector('output').textContent = percent(ear.loud); return; } if (t.id === 'gentle') { store.set('gentle', t.checked); arcade?.setGentle(t.checked); if (arcade && arcade.W.gentle !== t.checked) { S.msg = 'From the next game on.'; render(); } return; } if (t.id === 'fold') { const s = S.surface, to = t.checked ? s.unfolded : { ...s.flatOf, unfolded: s, mask: refold(s).mask }; if (!to) return; S.surface = to; S.undo = []; S.haloed = false; to.halo ||= findHero(to); E?.setSurface(to); render(); return; } if (t.id === 'lead') { set({ follow: t.checked }); lead(t.checked); return; } if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
+  const t = e.target; if (t.id === 'edit-size') { editor.size = +t.value; t.parentElement.querySelector('output').textContent = t.value; editor.show(); return; } if (t.id === 'loud') { ear.vol(+t.value); store.set('loud', ear.loud); t.parentElement.querySelector('output').textContent = percent(ear.loud); return; } if (t.id === 'gentle') { store.set('gentle', t.checked); arcade?.setGentle(t.checked); if (arcade && arcade.W.gentle !== t.checked) { S.msg = 'From the next game on.'; render(); } return; } if (t.id === 'fold') { const s = S.surface, to = t.checked ? s.unfolded : { ...s.flatOf, unfolded: s, mask: refold(s).mask }; if (!to) return; const ed = S.step === 'shape'; if (ed) editor.close(); S.surface = to; to.halo ||= findHero(to); E?.setSurface(to); if (ed) edit(); render(); return; } if (t.id === 'lead') { set({ follow: t.checked }); lead(t.checked); return; } if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
   if (t.dataset.src === 'scan') { scanOpt[k] = v; store.set('scan', scanOpt); } else set({ [k]: v });
   const o = t.parentElement.querySelector('output'); if (o) o.textContent = +(+v).toFixed(3);
 });
@@ -601,7 +607,7 @@ $('#home').onclick = () => go('hello');
 addEventListener('pagehide', closeLight);
 
 setInterval(() => { if (arcade && S.step === 'play') tellGame(); }, 250);
-window.__gf = { remote, get arcade() { return arcade; }, S, look, sky, ear, pad, mix, over, set, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
+window.__gf = { remote, editor, contoursOf, get arcade() { return arcade; }, S, look, sky, ear, pad, mix, over, set, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };
 document.body.insertAdjacentHTML('beforeend', '<datalist id="cities"></datalist>'); import('./places.js').then(m => { $('#cities').innerHTML = m.CITIES.map(c => `<option value="${c.n}">`).join(''); });
 // flowscape/#stars, #play or #exhibit go straight there; #play=mantel also picks the room
 const jump = () => { const [m, q] = location.hash.slice(1).split('='); if (!MODES[m]) return false; S.mode = m; if (q && SPACES.some(x => x.id === q && x.not !== m)) { demo(q); return true; } go('place'); return true; };

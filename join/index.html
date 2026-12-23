@@ -79,6 +79,8 @@ const ON = [
   { what: 'Carom', game: true },
   { what: 'Moths', verb: 'Point the light', tip: 'Hold it on a moth until it falls in. Press for a flash that lights the whole wall.', game: true },
   { what: 'Wanderers', game: true },
+  { what: 'Swing', game: true },
+  { what: 'Choose what glows', verb: 'Press to switch it', tip: 'Point at an object on the wall. Press, and it goes on or off.', modes: 10 },
 ];
 let phone = null, on = false, motion = null, me = { n: -2, ctx: 0, bs: -1, bv: -1, cal: -1, miss: 0, seat: -1, full: 0, pips: 3, max: 3, nova: 0, left: 1, up: 1, side: 0, name: '' }, how = '', wake = null, W = 0, H = 0, dirty = true, thumbs = keep.get('thumbs', '') === '1', view = 'card', line = false, bent = null, flash = 0, lost = 0;
 const say = (t, s) => { $('#t').textContent = t; $('#say').textContent = s; }, tint = () => COLORS[Math.max(0, me.seat >= 0 ? me.seat : me.n) % 8];

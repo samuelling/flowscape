@@ -44,9 +44,14 @@ export class Contours {
       if (P.length < 15) { used[j] = used[j] || -1; continue; }
       smoothLine(P, 6, f.closed); let str = 0; for (const p of P) str += at(S, p[0], p[1]); this.curves.push({ P, closed: !!f.closed, len: P.length, str: str / P.length, kind: 'curve' });
     }
-    this.curves.sort((p, q) => q.len * q.str - p.len * p.str); this.curves.length = Math.min(this.curves.length, 260); this.limbs = this.findLimbs(lo); this.all = [...this.limbs, ...this.curves];
+    this.curves.sort((p, q) => q.len * q.str - p.len * p.str); this.curves.length = Math.min(this.curves.length, 260); if (s.edit) this.mend(s.edit); this.limbs = this.findLimbs(lo); this.all = [...this.limbs, ...this.curves];
     // a coarse grid of every point, for "what is near here?"
     this.cell = 12; this.gw = Math.ceil(w / 12); this.grid = new Map(); this.all.forEach((c, ci) => c.P.forEach((p, i) => { if (i % 3) return; const k = ((p[1] / 12) | 0) * this.gw + ((p[0] / 12) | 0); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push([ci, i]); }));
+  }
+  // What somebody changed by hand (js/edit.js). cut: a point on each line that is not to be there; add: lines that were drawn
+  mend(e) {
+    this.gone = []; (e.cut || []).forEach(([x, y], i) => { let b = null, d = 100; for (const c of this.curves) for (let k = 0; k < c.P.length; k += 2) { const v = (c.P[k][0] - x) ** 2 + (c.P[k][1] - y) ** 2; if (v < d) { d = v; b = c; } } if (b) { this.curves.splice(this.curves.indexOf(b), 1); this.gone.push({ c: b, i }); } });
+    (e.add || []).forEach((a, i) => { const Q = a.closed ? [...a.P, a.P[0]] : a.P, P = [Q[0].slice()]; let l = P[0]; for (let k = 1; k < Q.length; k++) { let D = Math.hypot(Q[k][0] - l[0], Q[k][1] - l[1]); while (D >= 1) { const t = 1 / D, z = [l[0] + (Q[k][0] - l[0]) * t, l[1] + (Q[k][1] - l[1]) * t]; P.push(z); l = z; D = Math.hypot(Q[k][0] - l[0], Q[k][1] - l[1]); } } if (P.length < 8) return; if (Q.length > 2) smoothLine(P, 10, a.closed); this.curves.push({ P, closed: !!a.closed, len: P.length, str: 1.3, kind: 'curve', made: i }); }); this.curves.sort((p, q) => q.len * q.str - p.len * p.str);
   }
   // Stand on an edge, look inwards over the raised side, and find the far edge. Where the gap stays steady, that is a limb.
   findLimbs(lo) {

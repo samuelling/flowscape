@@ -12,6 +12,21 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 
 Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
+## Changing what it found
+
+After a scan, and again at any time with **Edit objects** at the top of the screen, this screen and the wall show the same thing: what is lit in plain light, with a green line round it. Point at something, in the picture, on the wall with the mouse, or on the wall with a paired phone, and it lights up on both: rose if a tap would put it out, green if a tap would light it. **Done** goes back to where you were, and what was changed is kept with the scan.
+
+| Tool | What it does |
+| --- | --- |
+| Objects | A tap puts an object out, or lights it. An object is whatever the smallest real outline goes round, or else everything even around that spot. "Just one surface" takes less. A double-click lights only that one |
+| Brush | Light on or off by hand. The wheel changes its size, the right button does the opposite |
+| Lines | The edges it found, which everything in Exhibit and Play goes by. Tap one to take it away, tap again to bring it back, drag to draw one that is missing. Nearly straight becomes straight, and a line that comes back to its beginning goes round |
+| Halo | The bright part in Vespers |
+
+`js/edit.js` does all of it; `mend` in `js/contours.js` puts the changed lines in place of the found ones, so every scene and game follows.
+
+The menu can be dragged anywhere by its top edge and folded up with the small arrow. A double-click on the edge puts it back. The picture beside it makes room by itself.
+
 ## A phone is the remote, and a laser pointer
 
 **Pair a phone**, at the top right of every screen, shows a square code and the steps: scan it, tap Start, allow motion. From then on whatever the wall can do is on the phone, in tabs along the bottom:
@@ -19,6 +34,7 @@ Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A r
 | | Tabs |
 | --- | --- |
 | Exhibit | **Scenes**, one at a time or layered, with Next scene and Set it off. **Look**: colors, brightness, pace, darkness, how often the big scenes go off, lights out. **Music**, with a volume |
+| Edit objects | Point at things on the wall and press, or choose the brush and the lines |
 | Stars | **Sky**: now or tonight, how fast the night goes by, constellations, trails, the Moon. **Place**: the phone's own position and compass, ceiling or wall, how much sky. **Music** |
 | Play | **Games**: start one, and the phone turns into its controller |
 
