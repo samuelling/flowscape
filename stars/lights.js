@@ -1,9 +1,9 @@
-// What Ambit does to the sky. Satellites are dots in Orbitakt's colours and flash as its beam strikes them, stars swell as Aether sings them,
+// What Ambit does to the sky. Satellites are dots in Orbitakt's colors and flash as its beam strikes them, stars swell as Aether sings them,
 // constellations light with Bellweathered's bells, and the satellites Leitmotif names have their names beside them.
 import { HEAD, VIEW, QUAD } from './sky.js';
 import { FAM, STATIONS } from './overhead.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }, D = Math.PI / 180;
-// the families as light, by Orbitakt's hex colours: navigation, low orbit, Starlink, the geostationary belt, crewed, other
+// the families as light, by Orbitakt's hex colors: navigation, low orbit, Starlink, the geostationary belt, crewed, other
 export const HUE = [[1, .29, .06], [.19, .74, .30], [.20, .56, 1], [.74, .34, 1], [1, .70, .15], [.5, .5, .55]]; const SKYBLUE = [.26, .68, 1], AMBER = [1, .52, .20], PINK = [1, .19, .44];
 
 const DOT_V = HEAD + VIEW + `layout(location=0) in vec4 a; layout(location=1) in vec4 b; out vec3 vC; out vec2 vP;

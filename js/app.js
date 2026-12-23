@@ -156,7 +156,7 @@ const remote = new Remote({
 });
 // the square code, or a word about the phones that are here
 const phoneBox = (words, always) => {
-  if (phone) return ''; const n = remote.count; if (remote.state === 'off') return '<p class="small"><button class="link" data-a="usephone">Use a phone as a laser pointer</button></p>'; if (n && !always && !S.more) return `<p class="small">${n > 1 ? `${n} phones are` : 'A phone is'} connected. If a light drifts off, aim at the middle and tap Centre. <button class="link" data-a="morephones">Add another</button></p>`;
+  if (phone) return ''; const n = remote.count; if (remote.state === 'off') return '<p class="small"><button class="link" data-a="usephone">Use a phone as a laser pointer</button></p>'; if (n && !always && !S.more) return `<p class="small">${n > 1 ? `${n} phones are` : 'A phone is'} connected. If a light drifts off, aim at the middle and tap Center. <button class="link" data-a="morephones">Add another</button></p>`;
   return `<div class="join"><canvas id="qr" aria-label="Code to join with a phone"></canvas><div><b>${words}</b><p class="small">${remote.state === 'open' ? `Point its camera at the code, or go to linglab.org/flowscape/join and type <b>${remote.code.toUpperCase()}</b>.` : remote.state === 'shut' ? 'Phones can’t join just now.' : 'Getting the code ready.'}</p></div></div>`;
 };
 // over a game that has this screen to itself, the lights are drawn here
