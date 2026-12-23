@@ -98,7 +98,7 @@ export class View extends Brush {
       case 'ride': this.shock(e.x, e.y, .07, warm, .4, 1.2); this.lamp(e.x, e.y, warm, 1.2, .5, .14); break;
       case 'off': this.shock(e.x, e.y, .05, I[0], .3); break;
       case 'hot': this.shock(e.x, e.y, .13, I[2], .6, 1.2, .7); break;
-      case 'done': this.push(e.x, e.y, .10, 2.4); this.lamp(e.x, e.y, warm, 3.2, .9, .34); this.shock(e.x, e.y, .34, I[0], .9, 2, 1); this.glow[e.id] = 2; break;
+      case 'done': this.push(e.x, e.y, .10, 2.4); this.lamp(e.x, e.y, warm, 2.4, .9, .34); this.shock(e.x, e.y, .34, I[0], .9, 1.6, .55); this.glow[e.id] = 1.6; break;
       case 'letter': { const l = T.letters.find(q => q.i === e.i); if (l) { this.shock(l.x, l.y, .05, I[l.i % 4], .4, 1.2); this.push(l.x, l.y, .02, .5); } break; }
       case 'word': this.tell('×' + e.mult, 'Every letter lit'); for (const l of T.letters) this.shock(l.x, l.y, .09, I[l.i % 4], .7, 1.4); break;
       case 'rung': this.lamp(e.x, e.y, warm, .9, .3, .12); this.push(e.x, e.y, .02, .5); break;
@@ -106,7 +106,7 @@ export class View extends Brush {
       case 'chain': this.pop(e.n + ' in a row', e.x, e.y - .04, I[2], .017); break;
       case 'pts': this.pop('+' + e.n.toLocaleString('en-US'), e.x, e.y - .02, I[0], clamp(.012 + Math.log10(e.n) * .0035, .018, .030)); break;
       case 'multi': this.tell('Multiball', 'Another one is coming'); break;
-      case 'blaze': this.tell('All alight', 'Everything counts now'); for (const t of T.things) this.shock(t.x, t.y, .4, I[t.id % 4], 1.2, 2.4, 1); this.push(T.fx, T.fy - .3, .2, 2.6); break;
+      case 'blaze': this.tell('All alight', 'Everything counts now'); for (const t of T.things) this.shock(t.x, t.y, .34, I[t.id % 4], 1.3, 1.4, .32); this.push(T.fx, T.fy - .3, .2, 2.6); break;
       case 'again': this.tell('Again', 'That one was too quick to count', 1.6); break;
       case 'drain': this.shock(e.x, e.y, .07, I[1], .5); break;
       case 'lost': break;
