@@ -412,7 +412,7 @@ export class Engine {
     if (this.mode === 'sky' && this.sky) { if (this.ear?.score?.arc) { this.music = this.ear.step(dt); this.sky.follow(this.s.follow ? this.music.arc : null, dt); } else this.sky.follow(null, dt); return this.sky.tick(dt); }
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
     this.fade(dt);
-    if (s.drift && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
+    if (s.drift && !this.guest && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
     const pal = new Float32Array(PALETTES[s.palette].flatMap(hex)), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal }, H = this.hand?.step(dt, sm) ? this.hand : null; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
     if (this.uses(0)) {
       const n = this.dyeWarm < 1 ? 60 : 1; this.dyeWarm = 1;
@@ -449,11 +449,11 @@ export class Engine {
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
-    let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
+    let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (this.guest || SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
     const { width: w, height: h } = this.canvas;
     G.draw(this.P.fin, null, w, h, {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
-      uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
+      uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.guest ? this.stage.c : cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
       uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uEcho: this.e0 || this.d0, uEx: [1 / this.ew, 1 / this.eh], uHub: this.hub, uAud: this.aud,
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
     });
@@ -466,7 +466,9 @@ export class Engine {
     if (over) g.disable(g.BLEND); return true;
   }
   // the big scenes, laid over whatever is already there
-  show(dt, st, sm, M, over) { this.pane(); if (!FRACTALS.some(i => this.uses(i))) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); return true; }
+  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!FRACTALS.some(i => this.uses(i))) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); return true; }
+  // hand the whole wall to somebody else: a class like those in js/show, which is told of every frame and draws it. Nothing takes it back
+  host(guest) { if (this.stage) this.stage = this.stage.close(); this.guest = guest; if (guest) this.mode = 'play'; }
   // let everything loose, wherever it has got to
   go(x, y, size) { this.stage?.go(x, y, size); }
   pane() { if (this.cl) return; const G = this.gl, S = this.surface, w = Math.min(1280, Math.max(960, S.fine?.mw || S.mw)), h = Math.round(w / this.asp); this.cl = G.target({ w, h, ifmt: 'RGBA16F' }); }

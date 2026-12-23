@@ -29,16 +29,17 @@ let filled = false, held = null, idle = 0, left = -1e9;
 }
 // Escape takes a browser out of full screen, and the scan only fits the full screen. The game waits until a click has filled it again
 function keep(f) { const was = B.contains('lost'); if (f) filled = true; const lost = !f && filled && playing(); if (lost === was) return; B.toggle('lost', lost); hint.textContent = lost ? 'Click to fill the wall again' : ask; left = performance.now(); if (playing()) host?.gfPoint?.(lost ? 'lost' : 'back'); }
-const at = (what, e) => { const b = c.getBoundingClientRect(); host?.gfPoint?.(what, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, { right: e.button === 2, touch: e.pointerType === 'touch' }); };
+const at = (what, e) => { const b = c.getBoundingClientRect(); host?.gfPoint?.(what, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height, { right: e.button === 2, touch: e.pointerType === 'touch', buttons: e.buttons }); }, raw = () => B.contains('fly');   // raw: a game that wants every button, both at once if need be
 const stir = () => { B.remove('idle'); clearTimeout(idle); idle = setTimeout(() => B.add('idle'), 6000); }, live = () => !B.contains('lost');
-addEventListener('pointerdown', e => { if (!live() || (held !== null && held !== e.pointerId) || (e.button !== 0 && e.button !== 2)) return; e.preventDefault(); if (e.button === 0) { held = e.pointerId; try { c.setPointerCapture(held); } catch { /* fine */ } } at('down', e); });
-addEventListener('pointermove', e => { if (playing()) stir(); if (!live() || (held !== null && held !== e.pointerId)) return; if (held !== null && e.pointerType === 'mouse' && !e.buttons) { held = null; return at('up', e); } const all = held !== null && e.getCoalescedEvents?.() || []; for (const q of all.length ? all : [e]) at('move', q); });
-addEventListener('pointerup', e => { if (held !== e.pointerId) return; held = null; at('up', e); });
-addEventListener('pointercancel', e => { if (held !== e.pointerId) return; held = null; at('cancel', e); });
+addEventListener('pointerdown', e => { if (raw()) { if (live()) { e.preventDefault(); try { c.setPointerCapture(e.pointerId); } catch { /* fine */ } at('down', e); } return; } if (!live() || (held !== null && held !== e.pointerId) || (e.button !== 0 && e.button !== 2)) return; e.preventDefault(); if (e.button === 0) { held = e.pointerId; try { c.setPointerCapture(held); } catch { /* fine */ } } at('down', e); });
+addEventListener('pointermove', e => { if (playing()) stir(); if (raw()) return void (live() && at('move', e)); if (!live() || (held !== null && held !== e.pointerId)) return; if (held !== null && e.pointerType === 'mouse' && !e.buttons) { held = null; return at('up', e); } const all = held !== null && e.getCoalescedEvents?.() || []; for (const q of all.length ? all : [e]) at('move', q); });
+addEventListener('pointerup', e => { if (raw()) return at('up', e); if (held !== e.pointerId) return; held = null; at('up', e); });
+addEventListener('pointercancel', e => { if (raw()) return at('cancel', e); if (held !== e.pointerId) return; held = null; at('cancel', e); });
 document.documentElement.addEventListener('mouseleave', e => at('out', e));
-addEventListener('contextmenu', e => { if (!playing()) return; e.preventDefault(); if (held !== null) at('cancel', e); });
+addEventListener('contextmenu', e => { if (!playing()) return; e.preventDefault(); if (!raw() && held !== null) at('cancel', e); });
 addEventListener('click', () => { if (playing() ? !B.contains('lost') : document.fullscreenElement) return; document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); });
-addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || (e.key === 'Escape' && performance.now() - left < 700)) return; if (playing() && (e.key === ' ' || e.key === 'Backspace')) e.preventDefault(); host?.gfKey?.(e.key); });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || (e.key === 'Escape' && performance.now() - left < 700)) return; if (playing() && (e.key === ' ' || e.key === 'Backspace' || e.key.startsWith('Arrow'))) e.preventDefault(); if (raw() && e.repeat) return; host?.gfKey?.(e.key); });
+addEventListener('keyup', e => { if (raw()) host?.gfKey?.(e.key, true); }); addEventListener('blur', () => { if (raw()) host?.gfKey?.(null, true); });
 addEventListener('resize', () => { size(); tell(); }); document.addEventListener('fullscreenchange', tell);
 addEventListener('pagehide', () => host?.gfLight?.(null));
 if (host?.gfAttach) { host.gfAttach(engine, window); tell(); } else document.getElementById('hint').textContent = 'Open this window from the FlowScape page';

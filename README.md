@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Sanguine, a game whose levels are written from the shape of the scan | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler, for one to four ships, and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on.
@@ -30,13 +30,47 @@ The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Sec
 | Book of light | Pages turn through the air from wall to wall, the corner is the spine | A flurry of pages |
 | Event horizon | A black hole hangs in the room and bends the wall's own lines round itself | It flares |
 
-No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before.
+No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before. Kessler opens a room at Sam's Invisible Hands relay while it is on, so that phones can find it.
 
 ## Matt's clouds
 
 The Clouds shelf in Exhibit is [Mega-Clouds](https://crumplabsandbox.github.io/Mega-Clouds/) by Matt Crump: 144 skies, from raymarched cumulus to paper, ink and emoji. None of his code is copied here. `js/clouds.js` loads his engines from his own page as it is today, so new skies and fixes of his turn up by themselves, and runs them in a sealed frame that can't reach the camera, the scan or anything stored. The frame hands back one picture at a time.
 
 The picture arrives flat, and `overcast()` in `js/engine.js` makes it belong to the wall. Clouds slide round whatever stands out and lie in the hollows, so raised stone stands clear of all but the thickest of them and is lit instead by the part of the sky it faces. Mist runs along the edges and spills off the ledges. "Follow the wall" sets how much, and "Darkness" puts out the empty sky and leaves the cloud. His skies answer to a hand. When yours is on the wall they answer that, and otherwise the wall is the hand: on a beat, lightning is called down on an edge or a cloud puffs up there, and through his fluid clouds a finger runs along the ledges all the time.
+
+## The games
+
+Play opens on a menu that hangs on the wall itself. `js/arcade.js` looks for the largest free places between the things that are really there and hangs one game in each; in a corner, one on each wall. Choose with the mouse on the wall, a finger, a controller, or the card on the laptop.
+
+A game is one entry in `GAMES` (`js/arcade.js`). One that is played in light on the wall gets the engine to itself through `Engine.host()`: a class with `step(st, dt, M)` and `draw(U, target)`, like the big scenes. One that takes over the screen, like Sanguine, is started by `dance()` in `js/app.js`.
+
+### Kessler
+
+A space game for one to four, named after the chain reaction that debris in orbit could set off. The wall is a window onto deep space with a net of light stretched over it, and whatever really stands on it is solid. Stones, shots and ships bounce off your door frame, waves on the net break round it, crawlers walk along its edge, and a line thrown at it holds, so you can swing. In a corner the fold is alive: a shot that crosses it splits in two, and stones come out of it.
+
+| | Controller | Mouse and keys | Phone |
+| --- | --- | --- | --- |
+| Fly | Left stick | W A S D | Left thumb |
+| Aim and fire | Right stick (or R2, which aims for you) | Mouse, left button | Right thumb; left alone, it shoots by itself |
+| Dash, through anything | R1 or ○ | Space | Dash, or a tap on the left |
+| Throw a line at a ledge, a stone or a friend | Hold L2 | Hold the right button, or Shift | Hold Line |
+| Nova, when the ring round the ship has closed | △ or □ | E | Nova |
+| Pause | Options | P or Escape | |
+
+With only a mouse or one finger, the ship flies to wherever you point, finds its own way round things and shoots by itself. Click to dash, hold for the nova.
+
+Ten waves, with a Warden at the fifth and two at the tenth, then round again, harder. Between waves everybody picks one of three crystals by flying onto it, and what it gives lasts for the run. Ice bursts into splinters, embers blow up and set off their neighbours, iron turns shots away until it glows, geodes are full of crystals. A friend who is down comes back if somebody stays beside them. "Against each other" is first to five.
+
+| File | Job |
+| --- | --- |
+| `kessler/arena.js` | Turns a scan into a place to fly in. The strongest traced lines are walls, small or raised shapes are solid, and any part a ship couldn't reach gets a smooth gate cut through. The edge is measured from the traced line itself, so light and collisions sit on the real edge. A bare wall gets a few blocks of light |
+| `kessler/world.js` | All the rules, with no drawing or sound in it, and `pilot()`, which flies the wingmen, the ships behind the menu, and the tests |
+| `kessler/view.js` | The light: space in true perspective through the wall, the net (a real wave equation with the real objects as its walls), stones cut from sixteen planes, words drawn with strokes where there is room for them |
+| `kessler/players.js` | Controllers, keys, mouse, fingers and phones, each turned into the same few wishes, with a little help aiming |
+| `kessler/sound.js` | The recorded stone, glass and steel from Sanguine, and every hit rings a note of the chord the score is on |
+| `kessler/wire.js`, `join/` | Phones |
+
+**Phones.** A square code on the wall and on the card opens [linglab.org/flowscape/join](https://linglab.org/flowscape/join/), which turns a phone into two sticks and three buttons. The phone and the computer find each other in a room of Sam's [Invisible Hands](https://github.com/samuelling/InvisibleHands) relay, and then talk directly over WebRTC. The relay only passes on short labels and numbers, so the introduction goes through it in pieces. If a network won't let the two talk directly, the sticks go through the relay as numbers instead, about twenty times a second. Nothing is stored, and the code is new for every game.
 
 ## Sanguine
 
@@ -52,13 +86,15 @@ Draw one line; she dances it. Whatever the line crosses, she cuts, and where the
 
 A level is only offered after the writer has solved it and then drawn its own answer with the player's pen, once cleanly and twice with an unsteady hand. If a turn goes wrong later, the same check runs again: when nothing works any more, one white lily opens where it was needed.
 
-With a projector running, the mouse plays on the wall itself: slide it off the laptop's screen and onto the projector's, click to begin, then press her and draw. A right click takes the line back, or rewinds the last one danced. H shows a way and P pauses. `projector.html` passes on where the mouse is, `Engine.where` looks up which point of the scan lies under it, and `Play.onWall` draws there. The scan only fits the full screen, so if Escape takes the light window out of it, the game waits until a click has filled the wall again.
+With a projector running, the mouse plays on the wall itself (in either game): slide it off the laptop's screen and onto the projector's, click to begin, then press her and draw. A right click takes the line back, or rewinds the last one danced. H shows a way and P pauses. `projector.html` passes on where the mouse is, `Engine.where` looks up which point of the scan lies under it, and `Play.onWall` draws there. The scan only fits the full screen, so if Escape takes the light window out of it, the game waits until a click has filled the wall again.
 
 The dancer and the saints are sculpted from formulas and rigged in Blender (`game/make`). She is drawn as thin porcelain that comes apart into vapor (`game/wisp.js`): she begins each movement white, red soaks in from her hem and fingertips with every cut, and it drains into the lilies at the end.
 
 ## Controller
 
 Any standard controller works, and a PS5 DualSense gets the most out of it (`js/pad.js`). Press a button on it once so the browser can see it.
+
+Kessler's own buttons are listed under Kessler. Every controller that is plugged in or paired is a player of its own there.
 
 | | In Sanguine | Everywhere else |
 | --- | --- | --- |
@@ -102,6 +138,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
 - Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE.
+- [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
 - [Mega-Clouds](https://github.com/CrumpLabSandbox/Mega-Clouds) by Matt Crump, loaded from his page.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).

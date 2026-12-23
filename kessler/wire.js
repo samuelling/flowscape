@@ -1,0 +1,59 @@
+// How a phone finds the wall. They meet in a room of Sam's Invisible Hands relay, which passes on only short labels and numbers, so the few hundred characters two browsers need to reach each other directly go through it in pieces.
+// Once they have, the phone talks straight to this computer and the relay is out of it. If a network won't let them, the sticks themselves go through the relay as numbers: a little later, but it plays.
+const RELAY = 'wss://invisible-hands.samuelling.workers.dev/room/', ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }], HOST = 'flowscape', PHONE = 'flowscape-pad', PIECE = 60, LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => LETTERS[b % LETTERS.length]).join('');
+export const tidy = c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+const wait = ms => new Promise(r => setTimeout(r, ms)), relay = () => globalThis.KESSLER_RELAY || RELAY;
+
+// a seat at the relay, which comes back by itself if the line drops
+class Line {
+  constructor(code, app, name, on) { Object.assign(this, { code, app, name, on, tries: 0, over: false }); this.open(); }
+  open() { if (this.over) return; const w = this.w = new WebSocket(`${relay()}fs-kessler-${this.code}?app=${this.app}&name=${encodeURIComponent(this.name)}`); w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'welcome') { this.tries = 0; this.id = m.id; } if (m.t === 'batch') for (const q of m.m || []) this.on({ ...q, from: m.from }); else this.on(m); }; w.onclose = e => { if (this.over || this.w !== w) return; this.id = null; const no = e.code >= 4001 && e.code < 4100 && e.code !== 4030; this.on({ t: 'lost', no }); if (!no) { const s = Math.min(12, 1.2 * 1.8 ** this.tries++); setTimeout(() => this.open(), s * 1000); } }; w.onerror = () => {}; }
+  send(m) { if (this.w?.readyState === 1) this.w.send(JSON.stringify(m)); }
+  tell(to, kind, desc) { const s = btoa(JSON.stringify({ t: desc.type, s: desc.sdp })), n = Math.ceil(s.length / PIECE); this.send({ t: 'describe', to, outs: [], params: Array.from({ length: Math.min(128, n) }, (_, i) => ({ id: `${kind}.${i}.${n}`, label: s.slice(i * PIECE, (i + 1) * PIECE) })) }); }
+  close() { this.over = true; try { this.w?.close(); } catch { /* gone */ } }
+}
+const unpack = (m, kind) => { const P = m.params || []; if (!P.length || !P[0].id.startsWith(kind + '.')) return null; const n = +P[0].id.split('.')[2]; if (P.length < n) return null; try { const q = JSON.parse(atob([...P].sort((a, b) => a.id.split('.')[1] - b.id.split('.')[1]).map(p => p.label).join(''))); return { type: q.t, sdp: q.s }; } catch { return null; } };
+// every way in is gathered first, so that one message each way is enough
+const gathered = (pc, most = 1800) => new Promise(ok => { if (pc.iceGatheringState === 'complete') return ok(); const t = setTimeout(ok, most); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } }); });
+const N = v => Math.max(0, Math.min(1, v));
+
+// ---- at the wall. on: { phone(id, name) says whether there is room, gone(id), sticks(id, c), state(s) }
+export class Host {
+  constructor(code, on) { this.on = on; this.code = code; this.P = new Map(); this.state = 'opening'; this.line = new Line(code, HOST, 'The wall', m => this.hear(m)); }
+  set(s) { if (this.state !== s) { this.state = s; this.on.state?.(s); } }
+  async hear(m) {
+    if (m.t === 'welcome') { this.set('open'); for (const p of m.peers) if (p.app === PHONE) this.meet(p.id); } if (m.t === 'lost') this.set(m.no ? 'shut' : 'opening'); if (m.t === 'join' && m.peer.app === PHONE) this.meet(m.peer.id); if (m.t === 'leave') { const p = this.P.get(m.id); if (p && !p.live) this.lose(m.id); }
+    if (m.t === 'state' && this.P.has(m.from)) { const o = m.outs, p = this.P.get(m.from), f = k => o[k] === undefined ? 0 : o[k] * 2 - 1; if (!p.live) this.take(p, [f('mx'), f('my'), f('ax'), f('ay'), Math.round((o.b || 0) * 15)]); }
+    if (m.t === 'describe') { const d = unpack(m, 'o'); if (d) this.answer(m.from, d).catch(e => console.warn('phone', e)); }
+  }
+  meet(id) { if (this.P.has(id)) return this.P.get(id); const p = { id, live: false, seen: performance.now() }; this.P.set(id, p); return p; }
+  async answer(id, offer) {
+    const p = this.meet(id); p.pc?.close(); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); pc.ondatachannel = e => { const d = p.dc = e.channel; const up = () => { p.live = true; this.greet(p); }; if (d.readyState === 'open') up(); else d.onopen = up; d.onmessage = q => { try { const v = JSON.parse(q.data); if (v === 'bye') return this.lose(id); this.take(p, v); } catch { /* not ours */ } }; d.onclose = () => { if (p.dc === d) { p.live = false; this.lose(id); } }; };
+    pc.onconnectionstatechange = () => { if (pc === p.pc && ['failed', 'closed'].includes(pc.connectionState)) { p.live = false; if (pc.connectionState === 'closed') this.lose(id); } }; await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); this.line.tell(id, 'a', pc.localDescription);
+  }
+  // the first word from a phone, by whichever way, is somebody taking a seat
+  take(p, v) { p.seen = performance.now(); if (p.seat === undefined || p.seat < 0) { p.seat = this.on.phone(p.id) ?? -1; this.greet(p); if (p.seat < 0) return; } const [mx, my, ax, ay, b] = v; this.on.sticks(p.id, { mx, my, ax, ay, fire: !!(b & 1), dash: !!(b & 2), tether: !!(b & 4), nova: !!(b & 8) }); }
+  greet(p) { if (p.seat !== undefined) this.say(p.id, { seat: p.seat }); }
+  // m: { seat, pips, max, nova, left, up, buzz }: only numbers, so either way will carry it
+  say(id, m) { const p = this.P.get(id); if (!p) return; if (p.live && p.dc?.readyState === 'open') { try { p.dc.send(JSON.stringify(m)); } catch { /* full */ } return; } const o = {}; for (const k in m) o[k] = N((m[k] + 1) / (k === 'buzz' ? 1001 : 17)); this.line.send({ t: 'state', to: id, outs: o }); }
+  lose(id) { const p = this.P.get(id); if (!p) return; this.P.delete(id); p.pc?.close(); this.on.gone(id); }
+  tick() { const t = performance.now(); for (const [id, p] of this.P) if (p.seat >= 0 && t - p.seen > 9000) this.lose(id); }   // a phone says something every second, even when nobody touches it
+  close() { for (const id of [...this.P.keys()]) this.lose(id); this.line.close(); }
+}
+
+// ---- in the hand. on: { say(m), state(s) }
+export class Phone {
+  constructor(code, on) { this.on = on; this.live = false; this.t = 0; this.last = ''; this.host = null; this.line = new Line(code, PHONE, 'Phone', m => this.hear(m)); this.watch = setTimeout(() => { if (!this.host) this.on.state('nobody'); }, 7000); }
+  async hear(m) {
+    if (m.t === 'welcome') { const h = m.peers.find(p => p.app === HOST); if (h) this.call(h.id); } if (m.t === 'join' && m.peer.app === HOST) this.call(m.peer.id); if (m.t === 'leave' && m.id === this.host && !this.live) { this.host = null; this.on.state('nobody'); } if (m.t === 'lost') { if (m.no) this.on.state('shut'); else if (!this.live) this.on.state('looking'); }
+    if (m.t === 'describe' && m.from === this.host) { const d = unpack(m, 'a'); if (d && this.pc?.signalingState === 'have-local-offer') this.pc.setRemoteDescription(d).catch(() => {}); } if (m.t === 'state' && m.from === this.host) { const o = {}; for (const k in m.outs) o[k] = Math.round(m.outs[k] * (k === 'buzz' ? 1001 : 17) * 10) / 10 - 1; if (o.nova !== undefined) o.nova = Math.round(o.nova * 10) / 10; this.on.say(o); }
+  }
+  async call(id) {
+    this.host = id; clearTimeout(this.watch); this.on.state('found'); try { this.pc?.close(); const pc = this.pc = new RTCPeerConnection({ iceServers: ICE }), d = this.dc = pc.createDataChannel('pad', { ordered: false, maxRetransmits: 0 }); d.onopen = () => { this.live = true; this.on.state('direct'); this.last = ''; }; d.onclose = () => { if (this.dc !== d) return; this.live = false; this.on.state('looking'); setTimeout(() => { if (this.dc === d && !this.live && this.line.id && this.host) this.call(this.host); }, 1500); }; d.onmessage = e => { try { this.on.say(JSON.parse(e.data)); } catch { /* not ours */ } }; await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); if (this.pc === pc) this.line.tell(id, 'o', pc.localDescription); } catch (e) { console.warn(e); }
+    await wait(5000); if (!this.live && this.host === id) this.on.state('relayed');
+  }
+  // the sticks, as often as it is worth: straight away when they change, and now and then when they don't
+  sticks(v) { const t = performance.now(), s = JSON.stringify(v), gap = this.live ? 15 : 50; if (!this.host || t - this.t < (s === this.last ? (this.live ? 400 : 1000) : gap)) return; this.t = t; this.last = s; if (this.live) { try { this.dc.send(s); } catch { /* full */ } } else this.line.send({ t: 'state', to: this.host, outs: { mx: (v[0] + 1) / 2, my: (v[1] + 1) / 2, ax: (v[2] + 1) / 2, ay: (v[3] + 1) / 2, b: v[4] / 15 } }); }
+  close() { try { if (this.live) this.dc.send('"bye"'); } catch { /* gone */ } this.pc?.close(); this.line.close(); }
+}
