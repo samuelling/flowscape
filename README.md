@@ -4,13 +4,31 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 
 | Mode | What it does | Straight there |
 | --- | --- | --- |
-| **Exhibit** | Living light that grows along the contours and moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
+| **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
 | **Play** | Sanguine, a game whose levels are written from the shape of the scan | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on.
 
-Eight pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=chapel`.
+Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
+
+## The big scenes
+
+The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Seconds between"), on the arrival in Ascent, with **Set it off** (Enter, or Square on a controller), or in one spot when you press and hold on the wall.
+
+| Scene | What happens | When it breaks loose |
+| --- | --- | --- |
+| Breach | The wall, lit as itself, cracks along its own lines | It bursts out into the room, hangs there, and flies back together |
+| Lanterns | Three pierced lanterns turn in the room and throw their patterns on every wall | They fly together and flash |
+| Pistons | The wall is blocks that carry its own colors | A slam runs outward |
+| High water | The room fills from below | A wave breaks out of the corner, meets the far ends, comes back |
+| Kindling | Real fire (a gas, solved each frame) on the edges that are there | Everything catches |
+| Quicksilver | Liquid metal in the hollows, with real ripples | A drop hits it |
+| Beyond | The wall is gone, and an endless hall stands behind it | Light runs down the hall |
+| Murmuration | 22,500 points draw every edge | The drawing takes off and flies |
+| Storm | Sparks crawl on the edges, lightning climbs the corner | Strike after strike, each throwing real shadows |
+| Book of light | Pages turn through the air from wall to wall, the corner is the spine | A flurry of pages |
+| Event horizon | A black hole hangs in the room and bends the wall's own lines round itself | It flares |
 
 No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before.
 
@@ -97,7 +115,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 4. **Waves.** `js/deep.js` places every camera pixel to a fraction of a projector pixel, where stripes stop at the width of a stripe. A wave of light slides across in even steps, and its phase says exactly where on a wave a pixel sits. Which wave it is comes from wider waves shown in the same breath, and only then from the stripes. That matters on a real wall: a lens that refocuses while the first stripes run shifts the picture a few pixels, and if the stripes had the last word, a column of patches would land one wave off along every wide stripe's edge, and a torn band wherever the picture is too soft for fine stripes. What is still out of line afterwards is found and put back: a patch that sits a whole number of waves from the wall around it with nothing to see along its edge, or one that some early stripe never lit. A quick scan slides one wave each way. A deep scan slides a finer one in eight steps, plus the wider ones, and lays each square of four camera pixels on the projector's grid whole, so the map breaks cleanly at an edge. Waves in red, green and blue show how the camera mixes colors, which lets "Cancel color" undo the wall's own. The first waves are shown once more at the end. If they land somewhere else, the scan looks again, and if that fails too it says that something moved.
 5. **Relief.** A flat surface maps camera to projector by a homography. The best homography is fitted and whatever it can't explain is parallax, so depth comes without calibration. It is relative depth, not millimetres. After a deep scan, what is left over is measured along the line it must follow (toward the camera's own image in the projector's eye), and the slant of the main wall says which side is raised.
 6. **Halo.** `findHero` picks the most central compact piece that stands proud of its surroundings. The Halo tool overrides it.
-7. **Flow.** Scenes run in camera space, using relief, edges and the mask.
+7. **Flow.** Scenes run in the camera's picture (in a corner, in the flattened one, see 15), using relief, edges and the mask.
 8. **Contours.** `js/contours.js` traces the relief into lines: ledges and outlines ("curves"), and the middles of columns, rails and rims ("limbs"), found by standing on one edge and looking across the raised side for the other. `journey()` strings them into a path that crawls along curves and winds round limbs, hidden on the far side.
 9. **Figures.** `js/figures.js` draws the snakes, ivy, striders, shoal and sparks that use those paths. Red, green and blue mean pearl, main color and accent. The engine adds smoke that bends along edges, and the light a figure casts on the relief. Everything else stays black.
 10. **Structure.** `js/structure.js` reads the traced lines as a building: towers (pairs of uprights with something raised between them, followed down to their footing), ledges, closed forms, and a growth field whose arrival times are slowed by edges. `js/builds.js` animates them: Pillars, Overgrowth, Rosettes, Cascade, Drafting, and Opus, a piece of about 90 seconds that runs through all of them. The overgrowth patterns are in `growth()` in the engine. See `test/structure.html`.
@@ -108,6 +126,9 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 13. **Layers.** Any number of scenes run together, each with its own level (`layers: { sceneId: 0..1 }`), summed as light in linear space with a soft ceiling that keeps the hue.
 
 14. **A hand.** In Exhibit the wall can be stirred with the mouse: on the wall itself, in the camera's view of it on the laptop, or with a finger in a demo room. `js/hand.js` runs a small sheet of water over the scan. The pointer pushes it, ledges turn it along themselves, and it carries a map that says how far the light at each spot has come, so every scene is drawn through that map without knowing about it. The stone keeps its own shading. Held down, the light winds in; let go, it wells up and opens as a flower, whose ripple rings every ledge it crosses, and any score that is playing adds a note in its own key. Sparks run off along the ledges the hand brushes, fish part round it and come to it when it is held still. When nothing has moved for a few seconds the map is level again and the whole thing switches off. "Mouse on the wall" in the Workshop sets how strong it is, down to nothing.
+
+15. **Corners.** `js/planes.js`. Take away the rule by which the largest wall shifts the projector's picture, and what is left is a plain slope over every other flat surface, whatever the lenses are and wherever things stand. So a room is a few slopes: they are found by random trials on patches, each narrowed to the one exact plane most of its patches share (a door stands a little proud of its wall), and then all refined together. Two walls meet exactly where their slopes agree, usually within a fraction of a camera pixel. Lenses are only needed to turn slopes into angles: both are ordinary, rooms are square and cameras stand nearly level, and a search keeps the answer that fits all of that best. The walls are then laid side by side like the net of a box (`unfold`), each square on, and the scan is resampled onto that picture. Everything that draws on a flat wall now draws on this one, and only the last step, back to the projector, knows the difference. Relief is measured from each wall separately, so frames and panels stand out on both. The fold itself becomes the strongest contour, a tower for Pillars, and the middle of everything that has a middle. Stars still uses the wall as the camera saw it, because the sky is a window. A wall and a ceiling, or a third wall, work the same way; a box cannot be flattened without a cut, so the cut goes along the shortest edge. A tick on the Shape card turns it off.
+16. **The stage.** `js/show/stage.js` runs the big scenes in the room itself: each wall knows where it stands, so lamps hang in the air, pieces fall toward you, and what is "behind" the wall is seen through it from where the camera stood, round a corner too. They draw into one wide-range picture with a glow of its own, which joins the other layers. If frames come slowly it lowers its own resolution.
 
 **Code Red.** `js/codered.js` ports the music engine of https://linglab.org/codered/ and `js/codered-cams.js` is its camera collage (public Caltrans cameras, nothing recorded). Feeds are simulated except the Doomsday Clock, as in that draft.
 

@@ -19,7 +19,9 @@ export class Contours {
       const j = y * w + x; if (mask[j] < 128 || s.rim?.[j]) continue; const sh = Math.min(1.2, eh[j] / ph), sl = .42 * Math.min(1, el[j] / pl), lx = bl[j + 1] - bl[j - 1], ly = bl[j + w] - bl[j - w], bx = bb[j + 1] - bb[j - 1], by = bb[j + w] - bb[j - w], sb = Math.hypot(bx, by) * 1.6;
       S[j] = sh + sl + sb; for (const [u, v, k] of [[gx[j], gy[j], sh], [lx, ly, sl], [bx, by, sb]]) { const m = u * u + v * v; if (m > 1e-12) { a[j] += k * (u * u - v * v) / m; b[j] += k * 2 * u * v / m; } }
     }
-    if (s.rim) { const f = blur(Float32Array.from(s.rim), w, h, 2); for (let j = 0; j < n; j++) if (f[j] > .02) S[j] = 0; } // where the beam ends is not a ledge
+    // where two walls meet there is no step and maybe no change of colour either, but it is the strongest line in the room
+    for (const c of s.creases || []) { const P = c.P, k = P.length - 1, L = Math.hypot(P[k][0] - P[0][0], P[k][1] - P[0][1]) || 1, u = -(P[k][1] - P[0][1]) / L, v = (P[k][0] - P[0][0]) / L; for (let i = 0; i <= k; i++) for (let q = -2; q <= 2; q++) { const X = Math.round(P[i][0] + u * q), Y = Math.round(P[i][1] + v * q), j = Y * w + X; if (X < 2 || Y < 2 || X > w - 3 || Y > h - 3 || mask[j] < 128) continue; const z = [1.35, .7, .15][Math.abs(q)]; if (S[j] < z) { S[j] = z; a[j] = z * (u * u - v * v); b[j] = z * 2 * u * v; } } }
+    if (s.rim) { const f = blur(Float32Array.from(s.rim), w, h, 2); for (let j = 0; j < n; j++) if (f[j] > .02 && !(s.creases && S[j] > 1.3)) S[j] = 0; } // where the beam ends is not a ledge
     S = this.S = blur(S, w, h, 1); a = blur(a, w, h, 1); b = blur(b, w, h, 1);
     // the direction across the edge at a point
     const nrm = (x, y) => { const j = Math.round(y) * w + Math.round(x), t = .5 * Math.atan2(b[j], a[j]); return [Math.cos(t), Math.sin(t)]; };

@@ -6,6 +6,8 @@ import { blur, findHero } from './decode.js';
 import { crisp } from './deep.js';
 import { Figures, KIND } from './figures.js';
 import './builds.js';
+import { Stage } from './show/stage.js';
+import { SHOW } from './show/index.js';
 
 export const SCENES = [
   { id: 'undertow', name: 'Undertow', note: 'Dye that drifts around whatever sticks out' },
@@ -34,8 +36,9 @@ export const SCENES = [
   { id: 'drafting', name: 'Drafting', note: 'The structure drawn again, construction lines and all' },
   { id: 'megaclouds', name: 'Mega-Clouds', note: 'Clouds that lie in the hollows, slide round whatever stands out and spill off the ledges' },
   { id: 'ascent', name: 'Ascent', note: 'Every note draws a little more of the wall. It climbs, closes to one point of light, and opens' },
+  ...SHOW.map(({ id, name, note }) => ({ id, name, note })),
 ];
-export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], CLOUDS = 24, ORDER = [...BUILDS, ...FIGURES, ...FRACTALS, ...WASHES, CLOUDS];   // index into SCENES, as shown
+export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9, 10, 11, 12, 13, 14], FRACTALS = [15, 16, 17], WASHES = [7, 0, 1, 2, 3, 4, 5, 6], CLOUDS = 24, SHOWS = SHOW.map((_, i) => 26 + i), ORDER = [...SHOWS, ...BUILDS, ...FIGURES, ...FRACTALS, ...WASHES, CLOUDS];   // index into SCENES, as shown
 export const PALETTES = {                                // Vespers reads these as: wash, wash, pearl, wisp, ember
   'Night chapel': ['#2408c8', '#5b1391', '#dbeaff', '#3fe58f', '#d3185f'],
   'Overhead projector': ['#f2356d', '#ff9a1f', '#fbe36a', '#14b8a6', '#5b2bd9'],
@@ -47,8 +50,8 @@ export const PALETTES = {                                // Vespers reads these 
 const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 
 export const DEFAULTS = {
-  layers: { 18: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
-  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, follow: true, stir: 1, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
+  layers: { 26: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
+  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, cloud: { id: 'volumetric-cumulus', p: {}, wrap: .8 },
 };
 
 const NOISE = `
@@ -286,7 +289,7 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,d=uSt*1.5,D=uSt*5.; vec4 S=texture(uSurf
   float k=1.; if(uIn<1.){ float e=fbm(vec3(u*vec2(uAsp,1.)*2.2,uT*.02))*.75+.25*S.g; k=smoothstep(e-.12,e+.12,uIn*1.24-.12); }
   c*=uK*k; if(uKv>.001) c+=lin(texture(uVid,fit(u,uVidAsp)).rgb)*uKv; o=vec4(c,1); }`;
 
-const LAYERS = 26;   // as many as there are SCENES
+const LAYERS = SCENES.length;
 const PATS = { black: 0, white: 1, mid: 2, soft: 3, gray: 4, aim: 5, wave: 6, weave: 7 };
 
 export class Engine {
@@ -300,7 +303,7 @@ export class Engine {
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    this.hand?.free(); this.hand = null; const G = this.gl; for (const k of ['surf', 'photo', 'tint', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'e0', 'e1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
+    this.hand?.free(); this.hand = null; if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['surf', 'photo', 'tint', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'e0', 'e1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
     const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo }); if (f.tint) this.tint = G.tex({ w: f.mw, h: f.mh, data: f.tint });
     this.maskTex(s); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
@@ -309,7 +312,7 @@ export class Engine {
     for (const k of ['t0', 't1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' });
     for (const k of ['s0', 's1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F' }); this.aw = 120; this.ah = Math.round(120 / s.aspect); for (const k of ['a0', 'a1']) this[k] = G.target({ w: this.aw, h: this.ah, ifmt: 'RGBA16F' });
     this.ew = Math.round(w * 2.4); this.eh = Math.round(h * 2.4); this.figs = null; this.fig = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
-    if (!s.halo) s.halo = findHero(s); this.setHalo(s.halo);
+    if (!s.halo) s.halo = findHero(s); this.setHalo(s.halo); const fold = s.creases?.filter(c => c.tall && !c.cut).sort((a, b) => b.P.length - a.P.length)[0]; if (fold && !s.picked) { const p = fold.P[fold.P.length * .42 | 0]; this.hub = [(p[0] / s.mw - .5) * s.aspect, p[1] / s.mh - .5]; }   // in a corner, everything that has a middle has it on the fold
     for (const k of ['r0', 'r1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });
     this.rdSeed = 2; this.dyeWarm = 0; this.bubbles = new Bubbles(this.bubW, Math.round(this.bubW / s.aspect), s); this.bub = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.centre();
@@ -367,7 +370,7 @@ export class Engine {
   }
   // drift: the layer that has been up longest gives way to another of its kind
   wander() {
-    const old = this.order[0]; if (old === undefined) return; if (old === CLOUDS) return this.onwander?.(); const kind = [BUILDS.slice(1), FIGURES.filter(i => i !== 14), FRACTALS, WASHES.filter(i => i !== 6)].find(k => k.includes(old)) || FIGURES.slice(0, 6), pick = kind.filter(i => !(this.s.layers[i] > 0)); if (!pick.length) return;
+    const old = this.order[0]; if (old === undefined) return; if (old === CLOUDS) return this.onwander?.(); const kind = [SHOWS, BUILDS.slice(1), FIGURES.filter(i => i !== 14), FRACTALS, WASHES.filter(i => i !== 6)].find(k => k.includes(old)) || FIGURES.slice(0, 6), pick = kind.filter(i => !(this.s.layers[i] > 0)); if (!pick.length) return;
     const n = pick[Math.floor(Math.random() * pick.length)], L = { ...this.s.layers }; L[n] = L[old]; delete L[old]; this.set({ layers: L }); this.onscene?.(L);
   }
   setVideo(el) { this.video = el; }
@@ -446,7 +449,7 @@ export class Engine {
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
-    let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy);
+    let cloudy = this.uses(CLOUDS) && this.clouds && this.overcast(dt, st, sm); if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
     const { width: w, height: h } = this.canvas;
     G.draw(this.P.fin, null, w, h, {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
@@ -462,6 +465,10 @@ export class Engine {
     G.draw(this.P.dawn ||= G.prog(NOISE + PAL + DAWN), this.cl, this.cl.w, this.cl.h, { ...D.uniforms(), uSurf: this.surf, uField: this.inkT, uVid: this.vid, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uHub: this.hub, uT: this.t, uAsp: this.asp, uRelief: sm.uRelief, uPal: sm.uPal, uHush: s.hush, uReveal: s.reveal, uK: this.lay[ASCENT], uIn: this.inn[ASCENT], uKv: !over && this.uses(6) ? this.lay[6] * this.inn[6] : 0, uVidAsp: this.vidAsp });
     if (over) g.disable(g.BLEND); return true;
   }
+  // the big scenes, laid over whatever is already there
+  show(dt, st, sm, M, over) { this.pane(); if (!FRACTALS.some(i => this.uses(i))) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); return true; }
+  // let everything loose, wherever it has got to
+  go(x, y, size) { this.stage?.go(x, y, size); }
   pane() { if (this.cl) return; const G = this.gl, S = this.surface, w = Math.min(1280, Math.max(960, S.fine?.mw || S.mw)), h = Math.round(w / this.asp); this.cl = G.target({ w, h, ifmt: 'RGBA16F' }); }
   // one frame of Matt's clouds: ask for it, take in the last one, and fit it to the wall
   overcast(dt, st, sm) {

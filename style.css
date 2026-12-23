@@ -121,3 +121,9 @@ body.padded :is(button,input,select,summary,a,[role=slider]):focus{outline:3px s
 /* Ascent: the way up, and where it is on it */
 .scenes [data-ear=ascent]{grid-column:1/-1}
 #way{display:block;width:100%;height:58px;margin:0 0 2px;overflow:visible}#way path{fill:none;stroke:var(--sea);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}#here{display:block;width:14px;height:14px;margin:-67px 0 53px -7px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 5px color-mix(in srgb,var(--sun) 24%,transparent)}#wayname{margin:0 0 12px!important;min-height:1.4em}
+
+.row.burst{margin:10px 0 0}.row.burst .go{letter-spacing:.01em}
+.ck.fold{align-items:flex-start;margin:10px 0 12px;padding:10px 12px;border:1px solid #ffffff1f;border-radius:10px;line-height:1.4}.ck.fold input{margin:.15em 0 0;flex:none;width:18px;height:18px}.ck.fold b{color:#ffcf7a;font-weight:600}
+.sets .fresh{position:relative}.sets .fresh::after{content:'New';position:absolute;top:-9px;right:-5px;font-size:10px;line-height:1;padding:3px 5px;border-radius:8px;background:#ffcf7a;color:#1a1206;font-weight:700}
+#card .small.after{margin-top:12px}
+.sets button{padding-inline:3px;font-size:12.5px;letter-spacing:-.01em}

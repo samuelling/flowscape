@@ -30,6 +30,8 @@ export class Structure {
       mk(y0, e, l, q, (e - y0) * (up > .1 ? 2 : up < -.1 ? 1.1 : .35) * Math.min(1, (e - y0) / g / 3));
     }
     for (const c of K.limbs) { const P = c.P[0][1] < c.P[c.len - 1][1] ? c.P : [...c.P].reverse(), y0 = Math.ceil(P[0][1]), y1 = Math.floor(P[c.len - 1][1]), n = y1 - y0; if (n < 30 || n < c.len * .85) continue; const l = [], r = []; let k = 0; for (let y = y0; y <= y1; y++) { while (k < c.len - 1 && P[k][1] < y) k++; l.push(P[k][0] - P[k][2]); r.push(P[k][0] + P[k][2]); } const e = foot(y1, l, r); mk(y0, e, l, r, (e - y0) * 1.9); }
+    for (const c of this.s.creases || []) if (c.tall && c.P.length > 40) { // a corner is a column waiting to happen: half of it on each wall
+      const P = c.P[0][1] < c.P[c.P.length - 1][1] ? c.P : [...c.P].reverse(), y0 = Math.ceil(P[0][1]), y1 = Math.floor(P[P.length - 1][1]), W = Math.max(6, w * .021), l = [], r = []; let k = 0; for (let y = y0; y <= y1; y++) { while (k < P.length - 1 && P[k][1] < y) k++; l.push(P[k][0] - W); r.push(P[k][0] + W); } mk(y0, y1, l, r, (y1 - y0) * 4); found[found.length - 1].corner = true; }
     const keep = [], clash = (a, b) => { const y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0), A = a.l[a.n >> 1], B = a.r[a.n >> 1], C = b.l[b.n >> 1], D = b.r[b.n >> 1], x = Math.min(B, D) - Math.max(A, C); return y > .35 * Math.min(a.n, b.n) && x > .4 * Math.min(B - A, D - C); };
     for (const t of found.sort((p, q) => q.score - p.score)) if (keep.length < 9 && t.n > t.wid * 1.7 && t.score > 22 && !keep.some(k => clash(k, t))) keep.push(t);
     for (let t = 0; keep.length < 4 && t < 60; t++) { // a plain wall still gets something to build

@@ -1,6 +1,7 @@
 // Runs the scan: show a pattern, wait for it to reach the camera, look, repeat. A real camera is late, refocuses and gets jogged, so every picture is checked before it counts.
 import { StripeDecoder, levelsFor, buildSurface, percentile } from './decode.js';
 import { WaveDecoder, wideWave, deepSurface, tintOf } from './deep.js';
+import { surfaceOf } from './planes.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // a camera's numbers turned back into light
@@ -89,7 +90,7 @@ export async function scan(engine, eye, { cell = 4, frames = 2, settle = 0, thre
       if (drift <= (go ? 4 : 1.5)) break; if (go) throw new Error('moved'); care.moved = 1;   // a camera that keeps creeping a little is good enough the second time
     }
     await engine.pattern({ kind: 'soft' }); if (live) await sleep(900); const photo = await eye.photo(8); onProgress(.92, 'Working out the shape'); await engine.pattern({ kind: 'black' }); await sleep(30);
-    d = waves.finish(d, period, mids, threshold); if (d.slip > 12 || d.coverage < .01) throw new Error('moved'); if (d.mended > .5) throw new Error('late'); await sleep(0); const tint = tintOf(amp, d.valid, photo, w); onProgress(.95, 'Working out the shape'); await sleep(30); const s = deepSurface(d, photo, tint); Object.assign(s, { lag: live ? Math.round(wait) : 0, peak: d.peak, drift, cell: Math.max(...period) / 4, mended: d.mended, care }); onProgress(1, 'Done'); return { surface: s, decoded: d };
+    d = waves.finish(d, period, mids, threshold); if (d.slip > 12 || d.coverage < .01) throw new Error('moved'); if (d.mended > .5) throw new Error('late'); await sleep(0); const tint = tintOf(amp, d.valid, photo, w); onProgress(.95, 'Working out the shape'); await sleep(30); const s = surfaceOf(d, rel => deepSurface(d, photo, tint, rel || undefined)); Object.assign(s, { lag: live ? Math.round(wait) : 0, peak: d.peak, drift, cell: Math.max(...period) / 4, mended: d.mended, care }); onProgress(1, 'Done'); return { surface: s, decoded: d };
   }
   const period = d.effCell.map(c => Math.max(64, 4 * c)), waves = new WaveDecoder(w, h, 4); let k = 0; await rest(3000);
   for (let axis = 0; axis < 2; axis++) { const v = [], p = i => ({ kind: 'wave', axis, cell: period[axis], slide: i / 4 }); await flips([0, 1].map(i => [p(i), p(i + 2)]), frames + 1, (j, a, b) => { v[j] = a; v[j + 2] = b; }, { tick: () => onProgress(.68 + .22 * ++k / 4, 'Placing every point'), first: axis ? null : adapt }); v.forEach((f, i) => waves.add(axis, i, f)); }
@@ -97,7 +98,7 @@ export async function scan(engine, eye, { cell = 4, frames = 2, settle = 0, thre
   const photo = await eye.photo();
   onProgress(.95, 'Working out the shape');
   await engine.pattern({ kind: 'black' }); await sleep(30); d = waves.finish(d, period, [[], []], threshold); if (d.coverage < .01) throw new Error('dark'); if (d.mended > .5) throw new Error('late');
-  const s = buildSurface(d, photo); Object.assign(s, { lag: live ? Math.round(wait) : 0, peak: d.peak, exact: d.exact, mended: d.mended, care });
+  const s = surfaceOf(d, rel => buildSurface(d, photo, 480, rel ? { rel } : {})); Object.assign(s, { lag: live ? Math.round(wait) : 0, peak: d.peak, exact: d.exact, mended: d.mended, care });
   onProgress(1, 'Done');
   return { surface: s, decoded: d };
 }

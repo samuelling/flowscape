@@ -1,4 +1,5 @@
-import { Engine, SCENES, ORDER, BUILDS, FIGURES, FRACTALS, WASHES, CLOUDS, ASCENT, PALETTES, DEFAULTS } from './engine.js';
+import { Engine, SCENES, ORDER, SHOWS, BUILDS, FIGURES, FRACTALS, WASHES, CLOUDS, ASCENT, PALETTES, DEFAULTS } from './engine.js';
+import { describe, flatten, refold } from './planes.js';
 import { Room, SPACES } from './sim.js';
 import { scan, CameraEye } from './scan.js';
 import { growRegion, findHero } from './decode.js';
@@ -23,7 +24,7 @@ const MODES = {
 };
 const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', tool: 'tap', last: null, msg: '', undo: [] };
 const look = { ...DEFAULTS, ...store.get('look2', {}), hush: DEFAULTS.hush, ...store.get('look3', {}) };
-if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? 18]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
+if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? SHOWS[0]]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
 const lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
 const scanOpt = { cell: 4, frames: 2, settle: 0, threshold: .12, ...store.get('scan', {}) };
 const ear = new Ear(); ear.onend = () => { S.msg = 'The sound stopped.'; render(); };
@@ -43,7 +44,7 @@ function makeRoom(set = 'chapel') {
 }
 // the opening screen is the pretend chapel, already lit, and shows whichever mode is pointed at
 let seen = '', cycle = 0, bg = 0;
-function background() { S.pretend = false; const e = makeRoom(), id = ++bg; e.set({ layers: { 18: 1 }, palette: 'Night chapel', drift: false }); e.order = []; e.snap(); e.ear = ear; const k = room.known(); e.setSurface(k); e.cycle = 9; e.play(); e.start(touch ? 30 : 60); seen = ''; preview(S.mode); clearInterval(cycle); cycle = setInterval(() => { if (S.step !== 'hello' || id !== bg) return clearInterval(cycle); if (!document.hidden) preview(['exhibit', 'play', 'stars'][(['exhibit', 'play', 'stars'].indexOf(seen) + 1) % 3]); }, 9000); }
+function background() { S.pretend = false; const e = makeRoom(), id = ++bg; e.set({ layers: { 26: 1 }, palette: 'Night chapel', drift: false, every: 32 }); e.order = []; e.snap(); e.ear = ear; const k = room.known(); e.setSurface(k); e.cycle = 9; e.play(); e.start(touch ? 30 : 60); seen = ''; preview(S.mode); clearInterval(cycle); cycle = setInterval(() => { if (S.step !== 'hello' || id !== bg) return clearInterval(cycle); if (!document.hidden) preview(['exhibit', 'play', 'stars'][(['exhibit', 'play', 'stars'].indexOf(seen) + 1) % 3]); }, 9000); }
 const still = {}; const picture = src => still[src] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); ok(asVideo(c)); }; i.onerror = no; i.src = src; });
 const asVideo = c => { Object.defineProperties(c, { readyState: { get: () => 4, configurable: true }, videoWidth: { get: () => c.width, configurable: true }, videoHeight: { get: () => c.height, configurable: true } }); return c; };   // a canvas the engine takes for a video
 async function preview(m) {
@@ -58,7 +59,9 @@ const sky = { ...(p => ({ lat: p.lat, lon: p.lon, place: p.n, exact: false }))(g
 let skyKit = null; const skyFor = async e => { skyKit ||= import('../stars/sky.js').catch(x => { skyKit = null; throw x; }); const { Sky, loadSky } = await skyKit; const [d] = await Promise.all([loadSky(), document.fonts.load('400 28px Figtree').catch(() => {}), document.fonts.load('600 28px Figtree').catch(() => {})]); return e.sky ||= new Sky(e, d); };
 const turned = () => sky.up ? sky.faceUp : sky.face, aim = () => ({ ...sky, inset: S.kind === 'real' ? 0 : .13, az: sky.up ? (sky.faceUp + 180) % 360 : sky.face, tilt: sky.up ? 90 : sky.tilt });
 function setSky(o, draw = true) { Object.assign(sky, o); if ('lat' in o && over.w) over.place(sky.lat, sky.lon); if ('sats' in o && E?.sky?.lights) E.sky.lights.show = sky.sats; const { when, rate, ...keep } = sky; store.set('sky', keep); E?.sky?.set('when' in o ? { ...aim() } : (({ when, ...r }) => r)(aim())); if (('lat' in o || 'when' in o) && ear.score) ear.score.own?.(); if (draw) render(); }
-async function openSky() { const e = E; if (!e) return; try { const s = await skyFor(e), { Lights } = await import('../stars/lights.js'); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); s.lights ||= new Lights(s, over); s.lights.show = sky.sats; s.lights.cue = () => ear.score?.cue?.() || null; over.open(sky.lat, sky.lon); e.mode = 'sky'; if (S.pretend && !touch && !phone) Object.assign(e.canvas, { width: 1920, height: 1080 }); tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
+// The sky is a window, so it needs the wall as the camera saw it. Everything else wants the walls laid side by side
+function lay(window_) { const s = S.surface, on = E?.surface; if (!s?.flatOf || !E || (window_ ? on?.unfolded === s : on === s)) return; E.setSurface(window_ ? refold(s) : s); }
+async function openSky() { const e = E; if (!e) return; lay(true); try { const s = await skyFor(e), { Lights } = await import('../stars/lights.js'); if (E !== e || S.step !== 'stars' && S.step !== 'music') return; s.set(aim()); s.lights ||= new Lights(s, over); s.lights.show = sky.sats; s.lights.cue = () => ear.score?.cue?.() || null; over.open(sky.lat, sky.lon); e.mode = 'sky'; if (S.pretend && !touch && !phone) Object.assign(e.canvas, { width: 1920, height: 1080 }); tellSky(); } catch (x) { S.msg = 'The star data did not load. Check the connection and try again.'; console.warn(x); render(); } }
 // what the music hears
 const skyScore = () => { const k = E?.sky; if (!k) return { stars: [], planets: [] }; k.heavens(); const d = k.dat, R = 180 / Math.PI, m = k.sky, stars = []; for (let i = 0; i < d.n && d.mag[i] < 3.35; i++) { const r = d.ra[i] / R, q = d.de[i] / R, v = [Math.cos(q) * Math.cos(r), Math.cos(q) * Math.sin(r), Math.sin(q)], h = [0, 1, 2].map(j => m[j] * v[0] + m[3 + j] * v[1] + m[6 + j] * v[2]), alt = Math.asin(h[2]) * R; if (alt > 4) stars.push({ ra: d.ra[i], dec: d.de[i], mag: d.mag[i], alt, az: (Math.atan2(h[0], h[1]) * R + 360) % 360, top: 90 - Math.abs(sky.lat - d.de[i]) }); } return { stars, planets: [...k.bodies, k.moon].filter(b => b.alt > 4) }; };
 setInterval(() => { const k = E?.sky; if (k && E.mode === 'sky') { const w = ear.score?.sweep_?.(); k.sweep = w || [0, 0, .1, 0]; } }, 16);
@@ -119,7 +122,7 @@ let nth = 0; function stir(what, u, v) { if (!stirs()) { if (what === 'up' || wh
 function pictured(e) {
   const live = body.classList.contains('cam'), r = (live ? cam : $('#stage')).getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5; let k = 1, m = 1;
   if (live) { const q = r.width / r.height * cam.videoHeight / cam.videoWidth; k = Math.max(1, q); m = Math.max(1, 1 / q); } else if (room) { const q = r.width / r.height * room.h / room.w; k = Math.min(1, q); m = Math.min(1, 1 / q); } else return null;
-  const u = x * k + .5, v = y * m + .5; return u > 0 && v > 0 && u < 1 && v < 1 ? [u, v] : null;
+  const u = x * k + .5, v = y * m + .5; if (!(u > 0 && v > 0 && u < 1 && v < 1)) return null; const R = lightOf()?.surface?.room; if (!R || !lightOf().surface.flatOf) return [u, v]; const q = flatten(R, u, v); return q[0] > 0 && q[1] > 0 && q[0] < 1 && q[1] < 1 ? [q[0], q[1]] : null;
 }
 let press = null; const lightAt = t => t?.id === 'stage' || t?.id === 'cam';
 document.addEventListener('pointerdown', e => { press = null; if (e.button || !lightAt(e.target) || !stirs()) return; press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, far: 0, down: true }; const q = pictured(e); if (q) { try { e.target.setPointerCapture(e.pointerId); } catch { /* fine */ } stir('down', ...q); } });
@@ -194,7 +197,7 @@ function drawPaint() {
     const on = s.mask[j] > 127, X = j % s.mw, rim = on && (s.mask[j + 1] <= 127 || s.mask[j - 1] <= 127 || s.mask[j + s.mw] <= 127 || s.mask[j - s.mw] <= 127) && X;
     for (let c = 0; c < 3; c++) { const p = Math.min(255, s.photo[j * 4 + c] * 1.25); d[j * 4 + c] = rim ? [111, 240, 176][c] : s.halo?.[j] && on ? p * .35 + [225, 236, 255][c] * .65 : on ? p * .62 : p * .16; } d[j * 4 + 3] = 255;
   }
-  x.putImageData(im, 0, 0);
+  x.putImageData(im, 0, 0); for (const c of s.creases || []) { x.strokeStyle = '#ffcf7a'; x.lineWidth = 2; x.setLineDash(c.cut ? [3, 4] : []); x.beginPath(); c.P.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke(); }
 }
 const keep = () => { S.undo.push(S.surface.mask.slice()); if (S.undo.length > 20) S.undo.shift(); };
 const apply = m => { S.surface.mask = m; E?.setMask(m); drawPaint(); };
@@ -205,7 +208,7 @@ let brushing = false;
 function dab(p) { const s = S.surface, r = 9, v = S.tool === 'add' ? 255 : 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const X = p[0] + x, Y = p[1] + y; if (x * x + y * y <= r * r && X >= 0 && Y >= 0 && X < s.mw && Y < s.mh) s.mask[Y * s.mw + X] = v; } drawPaint(); }
 paint.onpointerdown = e => {
   const p = at(e); if (!p || !S.surface) return; keep();
-  if (S.tool === 'halo') { S.undo.pop(); const s = S.surface, m = growRegion(s, p[0], p[1], 1); const had = s.halo[p[1] * s.mw + p[0]]; if (!S.haloed) { S.haloed = true; s.halo = new Uint8Array(m.length); } for (let j = 0; j < m.length; j++) if (m[j]) s.halo[j] = had ? 0 : 255; E.setHalo(s.halo); drawPaint(); }
+  if (S.tool === 'halo') { S.undo.pop(); const s = S.surface, m = growRegion(s, p[0], p[1], 1); const had = s.halo[p[1] * s.mw + p[0]]; if (!S.haloed) { S.haloed = true; s.halo = new Uint8Array(m.length); } for (let j = 0; j < m.length; j++) if (m[j]) s.halo[j] = had ? 0 : 255; s.picked = true; E.setHalo(s.halo); drawPaint(); }
   else if (S.tool === 'tap') { const start = isAll(), g = growRegion(S.surface, p[0], p[1]); const m = start ? new Uint8Array(g.length) : S.surface.mask.slice(); const off = !start && m[p[1] * S.surface.mw + p[0]] > 127; for (let j = 0; j < g.length; j++) if (g[j]) m[j] = off ? 0 : 255; apply(m); render(); }
   else { brushing = true; paint.setPointerCapture(e.pointerId); dab(p); }
 };
@@ -231,9 +234,9 @@ function go(step) {
   if (step === 'place') { if (S.kind === 'demo' || S.kind === 'bare' || S.kind === 'last' || (!E && !room)) { dropRoom(); E = null; S.surface = null; S.kind = ''; S.pretend = false; background(); } else if (!E) preview(S.mode); }
   if (step === 'eye') { E?.pattern({ kind: 'aim' }); if (!stream) openCam(); }
   if (step === 'scan') { E?.pattern({ kind: 'aim' }); if (!S.pretend && !stream) return openCam(); }
-  if (step === 'play') return dance();
+  if (step === 'play') { lay(false); return dance(); }
   if (S.pretend && E && step !== 'stars' && step !== 'music' && E.canvas.width > 1280) Object.assign(E.canvas, { width: 1280, height: 720 });
-  if (step === 'shape' || step === 'flow') E?.play(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
+  if (step === 'shape' || step === 'flow' || (step === 'music' && S.mode !== 'stars')) lay(false); if (step === 'shape' || step === 'flow') E?.play(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
   render(); history.replaceState(null, '', step === 'hello' ? location.pathname : '#' + S.mode);
 }
 // choose from the menu, or switch while a surface is already lit
@@ -256,6 +259,7 @@ const h = (t, ...lines) => `<h1>${t}</h1>${lines.join('')}`;
 const when = d => new Date(d).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 // the set-up guide, open at the step you are on, in a window of its own so this one stays in front
 const how = (t = 'Show me how') => `<button class="link" data-a="guide">${t}</button>`;
+const cap = t => t[0].toUpperCase() + t.slice(1), corner = s => { const R = s.room || s.unfolded?.room; if (!R) return ''; const on = !!s.flatOf; return `<label class="ck fold"><input type="checkbox" id="fold" ${on ? 'checked' : ''}><span><b>${cap(describe(R))} meet here.</b> ${on ? 'They are laid flat below, like an opened box, so light runs round the corner instead of bending in it. The bright line is where they meet.' : 'Treated as one picture, as the camera sees it.'}</span></label>`; };
 const VIEW = {
   hello: () => '',
   place: () => h(MODES[S.mode].where, `<div class="own"><button data-a="mine"><b>${S.mode === 'stars' ? 'My own ceiling or wall' : 'My own wall'}</b><span>${touch ? 'Needs a Mac with Chrome, a camera and a projector' : 'With a projector, a camera and a dark room'}</span></button>${S.mode === 'play' && S.last ? `<button data-a="mylast"><b>The wall I scanned</b><span>${when(S.last.when)}. Plays on this screen</span></button>` : ''}${S.mode === 'stars' ? `<button data-a="bare"><b>This whole screen</b><span>No scan. Mirror it to a projector for a plain ceiling</span></button>` : ''}</div>${how('First time? Follow the set-up guide')}`,
@@ -272,16 +276,16 @@ const VIEW = {
     `<p class="small">A deep scan adds waves of light that place every point to a fraction of a pixel, then red, green and blue to learn the wall’s own colors. ${S.pretend ? 'It takes a little longer.' : 'It takes about 40 seconds, twice as long as a quick one.'} Both flash: look away, or skip this, if flashing patterns bother you.</p>`,
     `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Deep scan</button><button class="alt" data-a="quick" ${E ? '' : 'disabled'}>Quick scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>${S.pretend ? '' : how()}`,
     !E ? '<p class="small" style="margin-top:12px">Open the light window first.</p>' : ''),
-  shape: () => { const s = S.surface, deep = s.reliefPx > (s.deep ? 1.5 : 2.2 * s.cell); return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}${s.deep ? ', every point to a fraction of a pixel' : ''}</div>`,
+  shape: () => { const s = S.surface, deep = s.reliefPx > (s.deep ? 1.5 : 2.2 * s.cell); return h('Pick what glows', `<div class="state ${s.coverage > .1 ? 'ok' : ''}">${Math.round(s.coverage * 100)}% of the view mapped, ${deep ? 'with clear depth' : 'mostly flat'}${s.deep ? ', every point to a fraction of a pixel' : ''}</div>${corner(s)}`,
     `<p>${S.tool === 'tap' ? 'Tap an object to light only that. Tap more to add them.' : S.tool === 'halo' ? 'The bright part gets the halo in Vespers. Tap something else to move it there.' : S.tool === 'add' ? 'Paint where light should go.' : 'Rub out where light should not go.'}</p>`,
     `<div class="scenes" style="grid-template-columns:repeat(4,minmax(0,1fr))">${[['tap', 'Tap'], ['add', 'Paint'], ['rub', 'Erase'], ['halo', 'Halo']].map(([k, n]) => `<button data-tool="${k}" aria-pressed="${S.tool === k}">${n}</button>`).join('')}</div>`,
     `<div class="row"><button class="go" data-a="next">${{ exhibit: 'Let it flow', play: 'Dance here', stars: 'Open the sky' }[S.mode]}</button><button class="alt" data-a="everything">Everything</button>${S.undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>`); },
   flow: () => { const L = lit(), one = L.length === 1; return h(!L.length ? 'Dark' : L.length < 3 ? L.map(nameOf).join(' + ') : `${L.length} layers of light`,
-    `<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>${L.length ? STIR() : ''}`,
+    `<p>${!L.length ? 'Tap a scene to light it.' : one ? noteOf(L[0]) + ' Tap others to add them on top.' : 'They add up as light. Tap a scene again to take it away.'}</p>${L.length ? STIR() : ''}${has(SHOWS) ? `<div class="row burst"><button class="go" data-a="burst">Set it off</button></div><p class="small after">It also breaks loose by itself, and on the music’s big moments. Press and hold on the wall to set off one spot.${pad.live ? ` ${pad.sign('square')} does it too.` : ''}</p>` : ''}`,
     L.length > 1 ? `<div id="mix">${L.map(layerRow).join('')}</div>` : '',
-    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div>${shelf() === 4 ? cloudShelf() : `<div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`}`,
+    `<div class="sets" role="group" aria-label="Kind of scene">${SETS.map(([n, k], i) => `<button data-shelf="${i}" class="${has(k) ? 'lit' : ''}${!i && !store.get('spectacle', false) && shelf() ? ' fresh' : ''}" aria-pressed="${shelf() === i}">${n}</button>`).join('')}</div>${shelf() === SKYSHELF ? cloudShelf() : `<div class="scenes">${SETS[shelf()][1].map(sceneBtn).join('')}</div>`}`,
     `<div class="pals">${Object.entries(PALETTES).map(([n, c]) => `<button data-pal="${n}" aria-label="${n}" title="${n}" aria-pressed="${look.palette === n}" style="background:linear-gradient(100deg,${c.map((v, i) => `${v} ${i * 20}% ${i * 20 + 20}%`).join(',')})"></button>`).join('')}</div>`,
-    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4, CLOUDS], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
+    slider('speed', 'Pace', .1, 3, .05), has([0, 1, 2, 3, 4, CLOUDS], FIGURES, BUILDS) ? slider('hush', 'Darkness', 0, 1, .05) : '', has(FRACTALS) ? slider('glow', 'Fractal glow', .2, 2, .05) : '', has(SHOWS) ? slider('every', 'Seconds between', 12, 120, 2) : '', `<label class="ck"><input type="checkbox" data-k="drift" data-src="look" ${look.drift ? 'checked' : ''}>Drift: swap a layer now and then</label>`, `<div class="row"><button class="go" data-a="music">${ear.kind === 'off' ? 'Next: music' : 'Music: ' + EARS[ear.kind]}</button></div>`); },
   stars: () => { const d = new Date((E?.sky?.clock ?? Date.now()) - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16); return h(`The sky over ${sky.place}`, `<p id="skysay" aria-live="off">${skyLine()}</p>`,
     `<div class="pair"><button class="${sky.exact ? 'alt' : 'go'}" data-a="locate">Use my location</button><form id="where"><input id="city" list="cities" autocomplete="off" aria-label="City or coordinates" placeholder="City, or 42.37, -71.18"></form></div>`,
     `<h3>When</h3><div class="scenes four"><button data-when="now" aria-pressed="${sky.when === null && sky.rate === 1}">Now</button><button data-when="tonight" aria-pressed="${!!S.night && sky.when !== null}">Tonight</button><input type="datetime-local" id="moment" value="${d}" aria-label="Date and time" class="wide"></div><div class="scenes four">${[[1, 'Real time'], [60, 'Minute a second'], [600, 'Ten minutes'], [3600, 'Hour']].map(([r, n]) => `<button data-rate="${r}" aria-pressed="${sky.rate === r}">${n}</button>`).join('')}</div>`,
@@ -339,7 +343,7 @@ function cloudShelf() {
     ${on ? cloudSlide('wrap', 'Follow the wall') + cloudSlide('coverage', 'Cloud cover') + cloudSlide('scale', 'Size') + cloudSlide('light', 'Time of day') + (more.length ? `<details class="mc" ${S.moreCloud ? 'open' : ''}><summary>More for this one</summary>${cloudSlide('wind', 'Wind')}${more.map(x => cloudSlide(x.id, x.label)).join('')}</details>` : cloudSlide('wind', 'Wind')) : ''}
     <p class="small">${clouds.scenes.length} skies from <a href="${CLOUDHOME}" target="_blank" rel="noopener">Mega-Clouds</a> by Matt Crump, live from his page.${on ? ' <button class="link" data-a="anycloud">Surprise me</button>' : ''}</p>`;
 }
-const SETS = [['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES], ['Clouds', [CLOUDS]]], shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
+const SETS = [['Spectacle', SHOWS], ['Structures', BUILDS], ['Creatures', FIGURES], ['Fractals', FRACTALS], ['Washes', WASHES], ['Clouds', [CLOUDS]]], SKYSHELF = SETS.length - 1, shelf = () => S.shelf ??= Math.max(0, SETS.findIndex(([, k]) => has(k)));
 const sceneBtn = i => `<button data-scene="${i}" aria-pressed="${look.layers[i] > 0}">${SCENES[i].name}</button>`;
 async function hear(kind, file) {
   if (kind === 'song' && !file) return $('#song').click(); S.msg = '';
@@ -362,7 +366,7 @@ function render() {
   if (home) return; if ((st === 'flow' || st === 'music') && look.layers[CLOUDS] > 0) fetchClouds(); const y = card.scrollTop, act = mark(document.activeElement), list = steps(); if (!list.includes(st)) list.push(st);
   card.innerHTML = (list.length > 1 ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + VIEW[st]() + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
   const sel = $('#camsel'); if (sel) { [...sel.options].forEach((o, i) => { o.textContent = S.cams[i].label || `Camera ${i + 1}`; }); sel.onchange = () => openCam(S.cams[sel.value].deviceId); }
-  if (st === 'flow' && shelf() === 4) { for (const b of card.querySelectorAll('[data-cloud]')) { const p = clouds.shot(b.dataset.cloud); if (p) clouds.onshot(b.dataset.cloud); } const k = card.querySelector('.kinds [aria-pressed=true]'); if (k) k.parentNode.scrollLeft = k.offsetLeft - k.parentNode.clientWidth / 2 + k.offsetWidth / 2; const q = card.querySelector('details'); if (q) q.ontoggle = () => { S.moreCloud = q.open; }; }
+  if (st === 'flow' && shelf() === SKYSHELF) { for (const b of card.querySelectorAll('[data-cloud]')) { const p = clouds.shot(b.dataset.cloud); if (p) clouds.onshot(b.dataset.cloud); } const k = card.querySelector('.kinds [aria-pressed=true]'); if (k) k.parentNode.scrollLeft = k.offsetLeft - k.parentNode.clientWidth / 2 + k.offsetWidth / 2; const q = card.querySelector('details'); if (q) q.ontoggle = () => { S.moreCloud = q.open; }; }
   if (st === 'stars') dial(); if (st === 'music') mix.mount($('#ambit')); if (st === 'shape') drawPaint(); if (!$('#work').hidden) workshop();
 }
 // turn the dial by dragging round it, or with the arrow keys
@@ -373,10 +377,12 @@ function dial() {
   d.onpointerdown = e => { last = ang(e); at = sky[key]; d.setPointerCapture(e.pointerId); e.preventDefault(); d.focus(); }; d.onpointermove = e => { if (last === null) return; const q = ang(e), t = ((q - last + 540) % 360) - 180; last = q; at -= k * t; put(at); }; d.onpointerup = d.onpointercancel = () => { last = null; };
   d.onkeydown = e => { const q = { ArrowLeft: 5, ArrowUp: 5, ArrowRight: -5, ArrowDown: -5 }[e.key]; if (q) { e.preventDefault(); e.stopPropagation(); put(sky[key] + q * k); } };
 }
+// the big scenes, let go now rather than when they are ready
+function burst() { if (!E || !has(SHOWS) || E.mode !== 'play') return false; E.go(); ear.m.hits++; ear.m.kick = 1; try { ear.score?.accent?.('hint', { i: nth++ % 6, x: 0 }); } catch { /* not every score answers */ } return true; }
 const ACT = {
   clouds: () => { fetchClouds(); render(); }, anycloud: () => { const L = clouds.scenes.filter(q => q.id !== look.cloud.id); setCloud(L[Math.floor(Math.random() * L.length)].id); S.kindOf = sky1()?.kind; render(); },
   guide: () => { const u = 'setup/#' + ({ light: 'light', eye: 'camera', scan: 'scan' }[S.step] || 'gear'); if (touch) location.href = u; else window.open(u, 'fs-guide', `popup,width=440,height=${Math.min(860, screen.availHeight - 40)},left=${screenX + outerWidth - 460},top=${screenY + 40}`); },
-  rise: () => ear.score?.rise?.(), extras: () => pad.extras().catch(() => {}),
+  burst: () => burst(), rise: () => ear.score?.rise?.(), extras: () => pad.extras().catch(() => {}),
   mine: () => { S.kind = 'real'; go('light'); }, mylast: () => { S.kind = 'last'; S.surface = S.last; S.surface.halo ||= findHero(S.surface); go('play'); }, bare: openBare, noscan: () => { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; go('stars'); }, locate, compass, next: () => go(MODES[S.mode].step), light: () => go('light'), open: openLight, eye: () => go('eye'), cam: () => openCam(), scan: () => go('scan'), doscan: () => doScan(true), quick: () => doScan(false), flow: () => go('flow'), music: () => go('music'), bare_: () => { body.classList.add('bare'); refit(); }, pause: () => { const a = ear.audio; if (a) a.paused ? a.play() : a.pause(); render(); },
   last: () => { const s = S.last, z = E.size(); S.surface = s; E.setSurface(s); Object.assign(E.s, look); E.snap(); E.play(); go('shape'); S.msg = `From ${new Date(s.when).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}. It only fits if nothing has moved${s.projW !== z.width || s.projH !== z.height ? ', and the projector window is a different size now' : ''}.`; render(); },
   everything: () => { keep(); apply(all()); render(); }, undo: () => { const m = S.undo.pop(); if (m) apply(m); render(); },
@@ -387,7 +393,7 @@ document.addEventListener('click', e => {
   else if (d.when) { const night = d.when === 'tonight'; S.night = night; setSky({ when: night ? E?.sky?.tonight().getTime() ?? null : null, rate: 1 }); }
   else if (d.rate) { const r = +d.rate, k = E?.sky; setSky(r === 1 && sky.rate !== 1 && k ? { rate: 1, when: k.clock } : { rate: r }); } else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) setSky(d.fov === 'life' ? { life: true } : { life: false, fov: d.fov === 'all' ? 190 : 105, ...(d.fov === 'all' && !sky.up ? { tilt: 62 } : {}) }); else if (d.tool) { S.tool = d.tool; render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } }
-  else if (d.shelf) { S.shelf = +d.shelf; render(); }
+  else if (d.shelf) { S.shelf = +d.shelf; if (!S.shelf) store.set('spectacle', true); render(); }
   else if (d.kindof) { S.kindOf = d.kindof; render(); }
   else if (d.cloud) { const y = b.getBoundingClientRect().top; if (look.layers[CLOUDS] > 0 && look.cloud.id === d.cloud) { const L = { ...look.layers }; delete L[CLOUDS]; set({ layers: L }); } else setCloud(d.cloud); render(); card.scrollTop += (card.querySelector(`[data-cloud="${CSS.escape(d.cloud)}"]`)?.getBoundingClientRect().top ?? y) - y; }
   else if (d.only) { set({ layers: { [d.only]: look.layers[d.only] } }); render(); }
@@ -401,16 +407,17 @@ document.addEventListener('pointerover', e => { const b = e.target.closest?.('#m
 document.addEventListener('submit', e => { if (e.target.id !== 'where') return; e.preventDefault(); const p = find($('#city').value); if (p) { S.msg = ''; setSky({ lat: p.lat, lon: p.lon, place: p.n, exact: false }); } else { S.msg = 'That place is not in the list. Try a bigger city nearby, or coordinates such as 42.37, -71.18.'; render(); } });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'moment' && t.value) S.night = false, setSky({ when: new Date(t.value).getTime(), rate: sky.rate }); if (t.id === 'city' && find(t.value) && t.value.length > 3) $('#where').requestSubmit(); if (t.dataset.sky) { const k = t.dataset.sky; setSky({ [k]: k === 'lines' ? (t.checked ? .45 : 0) : t.checked }); } });
 document.addEventListener('input', e => {
-  const t = e.target; if (t.id === 'lead') { set({ follow: t.checked }); lead(t.checked); return; } if (t.dataset.ck) { const k = t.dataset.ck, v = +t.value; set({ cloud: k === 'wrap' ? { ...look.cloud, wrap: v } : { ...look.cloud, p: { ...look.cloud.p, [k]: v } } }); t.nextElementSibling.textContent = Math.round(v * 100); return; } if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
+  const t = e.target; if (t.id === 'fold') { const s = S.surface, to = t.checked ? s.unfolded : { ...s.flatOf, unfolded: s, mask: refold(s).mask }; if (!to) return; S.surface = to; S.undo = []; S.haloed = false; to.halo ||= findHero(to); E?.setSurface(to); render(); return; } if (t.id === 'lead') { set({ follow: t.checked }); lead(t.checked); return; } if (t.dataset.ck) { const k = t.dataset.ck, v = +t.value; set({ cloud: k === 'wrap' ? { ...look.cloud, wrap: v } : { ...look.cloud, p: { ...look.cloud.p, [k]: v } } }); t.nextElementSibling.textContent = Math.round(v * 100); return; } if (t.dataset.skyk) { const k = t.dataset.skyk; setSky({ [k]: +t.value, ...(k === 'fov' ? { life: false } : {}) }, false); t.nextElementSibling.textContent = skyOut(k); return; } if (t.id === 'threat') { ear.m.code.threat = +t.value; return; } if (t.dataset.layer) { set({ layers: { ...look.layers, [t.dataset.layer]: +t.value } }); return; } const k = t.dataset.k; if (!k) return; const v = t.type === 'checkbox' ? t.checked : +t.value;
   if (t.dataset.src === 'scan') { scanOpt[k] = v; store.set('scan', scanOpt); } else set({ [k]: v });
   const o = t.parentElement.querySelector('output'); if (o) o.textContent = +(+v).toFixed(3);
 });
 function key(k) {
   if (game) return; if (S.step === 'stars' || (S.step === 'music' && S.mode === 'stars')) { if (k === 'Escape') body.classList.remove('bare'), refit(); if (k === 'h') body.classList.toggle('bare'), refit(); if (k === 'f' && S.kind === 'bare') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); if (k === 'l') setSky({ lines: sky.lines ? 0 : .45 }); if (k === 'n') setSky({ names: !sky.names }); if (k === 's') setSky({ sats: !sky.sats }); if (k === 'c') ear.score?.rise?.(); return; }
   if (S.step !== 'flow' && S.step !== 'music') return;
-  if ((k === 'ArrowRight' || k === 'ArrowLeft') && E?.order.at(-1) === CLOUDS && shelf() === 4) return cloudy(k === 'ArrowRight' ? 1 : -1);
+  if ((k === 'ArrowRight' || k === 'ArrowLeft') && E?.order.at(-1) === CLOUDS && shelf() === SKYSHELF) return cloudy(k === 'ArrowRight' ? 1 : -1);
   if (k === 'ArrowRight' || k === 'ArrowLeft') { const O = ORDER.filter(i => i !== 14 && i !== CLOUDS && (i !== 6 || videoEl)); const now = E?.order.at(-1), L = { ...look.layers }, v = L[now] || 1; let n = O.indexOf(now); do n = (n + (k === 'ArrowRight' ? 1 : O.length - 1) + O.length) % O.length; while (L[O[n]] > 0 && O[n] !== now); delete L[now]; L[O[n]] = v; set({ layers: L }); render(); }
   if (k === 'c') return void ear.score?.rise?.();
+  if (k === 'Enter' || k === 'b') return void burst();
   if (k === ' ') { const P = Object.keys(PALETTES); set({ palette: P[(P.indexOf(look.palette) + 1) % P.length] }); render(); }
 }
 addEventListener('keydown', e => { if (!/INPUT|SELECT|BUTTON/.test(e.target.tagName)) key(e.key); });
@@ -440,9 +447,10 @@ pad.on = (c, dt) => {
   const show = on => { body.classList.toggle('bare', !on); refit(); }, w = c.step(dt, !live);
   const amb = sk && ear.kind === 'ambit'; if (amb && c.drag) mix.move([mix.at[0] + c.drag.x * 2.6, mix.at[1] + c.drag.y * 1.5]);
   if (w && hid && amb) mix.nudge(w); else if (w) { if (hid) show(true); const e = walk(home ? [$('#menu')] : work ? [$('#work')] : [card, $('#modes'), $('#shop')], w); const m = home && e?.dataset?.mode; if (m) { clearInterval(cycle); preview(m); } }
-  if (c.hit('cross')) { const e = document.activeElement; if (hid || !e || e === body) { if (hid && st !== 'stars') key(' '); else if (sk && hid) key('l'); else walk(home ? [$('#menu')] : [card], 'down'); } else if (!e.matches('input:not([type=checkbox])')) { e.click(); c.rumble(0, .2, 30); } }
+  if (c.hit('cross')) { const e = document.activeElement; if (hid || !e || e === body) { if (hid && st !== 'stars') { if (burst()) c.rumble(1, .7, 320); else key(' '); } else if (sk && hid) key('l'); else walk(home ? [$('#menu')] : [card], 'down'); } else if (!e.matches('input:not([type=checkbox])')) { e.click(); c.rumble(0, .2, 30); } }
   if (c.hit('circle')) { if (hid) show(true); else if (work) $('#workx').click(); else if (st === 'place') go('hello'); else if (st === 'music') go(S.mode === 'stars' ? 'stars' : 'flow'); else if (!home) { const L = steps(), i = L.indexOf(st); go(S.kind === 'real' && i > 0 ? L[i - 1] : 'place'); } }
   if (!home && (c.hit('l1') || c.hit('r1'))) { const M = Object.keys(MODES); pick(M[(M.indexOf(S.mode) + (c.hit('r1') ? 1 : 2)) % 3]); } if (live && c.hit('triangle') && ear.score?.rise?.()) c.rumble(.3, .1, 160); if (live && (c.hit('options') || (S.mode === 'stars' && c.hit('pad')))) show(hid);
+  if (live && !sk && c.hit('square') && burst()) c.rumble(1, .7, 320);
   if (stirs()) wand(c, dt); else if (thumb.down || thumb.id !== null) { thumb.down = false; thumb.id = null; stir('cancel'); }
   if (sk) { // turn with the left stick, widen with the right, and run the night forward and back with the triggers
     const { l, r } = c, v = c.r2 ** 2 - c.l2 ** 2, move = l.m || r.m; if (move) { const k = sky.up ? 'faceUp' : 'face'; sky[k] = (sky[k] + (sky.up ? -1 : 1) * l.x * l.m ** 1.5 * dt * 70 + 360) % 360; if (!sky.up) sky.tilt = Math.max(0, Math.min(85, sky.tilt + l.y * l.m ** 1.5 * dt * 45)); if (Math.abs(r.y) > .5) { sky.fov = Math.max(30, Math.min(200, sky.fov * Math.exp(-r.y * r.m * dt * .9))); sky.life = false; } const { when, rate, ...a } = aim(); sk.set(a); }

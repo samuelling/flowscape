@@ -123,7 +123,7 @@ export function sideOf(H, e, w, h, projW, projH) {
   } return vote > 2.5 ? 1 : vote < -2.5 ? -1 : 0;
 }
 // eigenvalues, largest first, and vectors of a symmetric 3x3 (Jacobi)
-function eigen(M) { const A = M.map(r => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; for (let k = 0; k < 24; k++) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) { if (Math.abs(A[p][q]) < 1e-14) continue; const t = .5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < 3; i++) { const a = A[i][p], b = A[i][q]; A[i][p] = c * a - s * b; A[i][q] = s * a + c * b; } for (let i = 0; i < 3; i++) { const a = A[p][i], b = A[q][i]; A[p][i] = c * a - s * b; A[q][i] = s * a + c * b; const x = V[i][p], y = V[i][q]; V[i][p] = c * x - s * y; V[i][q] = s * x + c * y; } } const o = [0, 1, 2].sort((a, b) => A[b][b] - A[a][a]); return { l: o.map(i => Math.max(0, A[i][i])), V: o.map(i => [V[0][i], V[1][i], V[2][i]]) }; }
+export function eigen(M) { const A = M.map(r => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; for (let k = 0; k < 24; k++) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) { if (Math.abs(A[p][q]) < 1e-14) continue; const t = .5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(t), s = Math.sin(t); for (let i = 0; i < 3; i++) { const a = A[i][p], b = A[i][q]; A[i][p] = c * a - s * b; A[i][q] = s * a + c * b; } for (let i = 0; i < 3; i++) { const a = A[p][i], b = A[q][i]; A[p][i] = c * a - s * b; A[q][i] = s * a + c * b; const x = V[i][p], y = V[i][q]; V[i][p] = c * x - s * y; V[i][q] = s * x + c * y; } } const o = [0, 1, 2].sort((a, b) => A[b][b] - A[a][a]); return { l: o.map(i => Math.max(0, A[i][i])), V: o.map(i => [V[0][i], V[1][i], V[2][i]]) }; }
 // the direction a symmetric 3x3 shrinks most, by turning it upside down a few times
 function least(M) { const t = (M[0][0] + M[1][1] + M[2][2]) * 1e-9 + 1e-15, A = M.map((r, i) => r.map((v, j) => v + (i === j ? t : 0))), c = (i, j) => { const a = (i + 1) % 3, b = (i + 2) % 3, p = (j + 1) % 3, q = (j + 2) % 3; return A[a][p] * A[b][q] - A[a][q] * A[b][p]; }, D = A[0][0] * c(0, 0) + A[0][1] * c(0, 1) + A[0][2] * c(0, 2); if (!Number.isFinite(1 / D)) return null; let v = [.3, .5, .8]; for (let k = 0; k < 40; k++) { const u = [0, 1, 2].map(i => c(0, i) * v[0] + c(1, i) * v[1] + c(2, i) * v[2]), l = Math.hypot(...u); if (!l) return null; v = u.map(x => x / l); } return v; }
 
@@ -146,7 +146,7 @@ export function crisp(s, mask) {
 }
 
 // Everything a quick scan gives, for the parts that think about shape, plus a finer picture of the same wall for the parts that draw on it
-export function deepSurface(dec, photo, tint) {
-  const rel = heights(dec), s = buildSurface(dec, photo, 480, { rel }), w = Math.min(1280, dec.w), f = buildSurface(dec, photo, w, { rel, fine: true, tint }), inv = invertSharp(dec, Math.min(960, Math.round(dec.projW / 2)));
+export function deepSurface(dec, photo, tint, rel = heights(dec)) {
+  const s = buildSurface(dec, photo, 480, { rel }), w = Math.min(1280, dec.w), f = buildSurface(dec, photo, w, { rel, fine: true, tint }), inv = invertSharp(dec, Math.min(960, Math.round(dec.projW / 2)));
   return { ...s, ...inv, fine: { mw: f.mw, mh: f.mh, surf: f.surf, photo: f.photo, tint: f.tint, reach: f.mask }, sharp: 4.5 / inv.gw, exact: dec.exact, deep: true };
 }

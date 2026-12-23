@@ -84,6 +84,32 @@ vec3 tint(float m,vec3 P,vec3 N){ if(m==0.) return vec3(.66,.63,.58)*(.95+.07*fb
   if(m==5.) return mix(vec3(.36,.55,.66),vec3(.78,.70,.48),smoothstep(.48,.54,fb(P.xy*7.+P.z*5.))); if(m==6.) return vec3(.72,.56,.28); if(m==7.) return vec3(.62,.50,.36)*(.85+.2*step(.5,fract(P.x*14.))); if(m==8.) return vec3(.80,.78,.72);
   float k=m-10.; vec3 c=k<.18?vec3(.52,.16,.14):k<.36?vec3(.18,.30,.38):k<.52?vec3(.24,.38,.27):k<.68?vec3(.74,.62,.40):k<.84?vec3(.78,.75,.69):vec3(.36,.24,.34); if(N.y>.7) return vec3(.86,.82,.72); float yy=fract((P.y+1.02)/.52)*.52; float bd=smoothstep(.006,.003,abs(yy-.05))+smoothstep(.006,.003,abs(yy-.24)); return mix(c,vec3(.80,.66,.36),bd*.75); }` },
 
+{ id: 'corner', name: 'Room corner', note: 'Two walls that meet, a door, frames, a cabinet', corner: true, cam: [.34, .04, 3.05], at: [-.02, -.02, -1.0], atTall: [-.02, -.02, -1.0], fov: 2.55, tall: 2.2, lamp: [-.42, -.10, 3.2], aim: [.0, .0, -1.1], zoom: 2.42, glsl: `
+// each wall has its own frame: how far along from where they meet, how high, how far out
+const vec2 A=vec2(-.7547,.6561),B=vec2(.6561,.7547),F0=vec2(-.08,-1.30);
+vec3 onA(vec3 p){ vec2 q=p.xz-F0; return vec3(dot(q,A),p.y,dot(q,B)); }
+vec3 onB(vec3 p){ vec2 q=p.xz-F0; return vec3(dot(q,B),p.y,dot(q,A)); }
+float frame(vec3 q,vec2 h,float w,float t){ float o=box(q,vec3(h+w,t),.006); return max(o,-box(q-vec3(0,0,t),vec3(h,t*1.25),.004)); }
+vec2 map(vec3 p){ vec3 a=onA(p),b=onB(p); float up=1.20,dn=-1.26;
+  vec2 r=vec2(min(a.z,b.z),a.z<b.z?0.:1.); r=U(r,vec2(up-p.y,2.)); r=U(r,vec2(p.y-dn,3.));
+  // a moulding along the ceiling and a board along the floor, on both walls
+  float e=min(max(a.z,0.),1e3),f=max(b.z,0.),k=min(e,f); r=U(r,vec2(max(max(k-.050,up-.085-p.y),k*.8+(up-.105-p.y)*.9-.02),4.)); r=U(r,vec2(max(k-.022,p.y-dn-.15),4.));
+  // left: a wide picture, a round mirror, and a cabinet standing on the floor with a lamp and books on it
+  vec3 q=a-vec3(1.36,.34,.03); r=U(r,vec2(frame(q,vec2(.42,.30),.055,.030),5.)); r=U(r,vec2(box(q,vec3(.42,.30,.012),.002),6.));
+  q=a-vec3(.46,.40,.03); r=U(r,vec2(ring(q,.175,.026),5.)); r=U(r,vec2(disc(q,.17,.010,.003),7.));
+  q=a-vec3(1.36,-.86,.19); float c=box(q,vec3(.66,.40,.18),.010); vec3 d=vec3(abs(q.x)-.325,q.y,q.z-.18); c=max(c,-max(box(d,vec3(.295,.335,.014),.004),-box(d,vec3(.255,.295,.03),.004))); c=min(c,length(vec3(abs(q.x)-.06,q.y-.06,q.z-.195))-.018); r=U(r,vec2(c,8.)); r=U(r,vec2(box(q-vec3(0,.415,.01),vec3(.70,.018,.20),.006),8.));
+  q=a-vec3(1.84,-.43,.17); float l=min(cone(q,.075,.05,.03),cyl(q-vec3(0,.14,0),.013,.14,.003)); r=U(r,vec2(l,9.)); r=U(r,vec2(abs(cone(q-vec3(0,.22,0),.135,.085,.18))-.004,10.));
+  q=a-vec3(1.02,-.33,.15); r=U(r,vec2(min(box(q-vec3(-.10,0,0),vec3(.026,.105,.08),.004),min(box(q-vec3(-.04,-.012,0),vec3(.028,.093,.075),.004),box(q-vec3(.025,.008,0),vec3(.032,.113,.082),.004))),11.));
+  // right: a panelled door in its casing, and a shelf beyond it
+  q=b-vec3(.98,-.285,.0); float dr=box(q,vec3(.385,.975,.022),.003); vec3 z=vec3(abs(q.x)-.175,q.y,q.z-.022); float pn=min(box(z-vec3(0,.60,0),vec3(.125,.27,.012),.003),min(box(z-vec3(0,-.02,0),vec3(.125,.27,.012),.003),box(z-vec3(0,-.62,0),vec3(.125,.23,.012),.003))); dr=max(dr,-pn); r=U(r,vec2(dr,12.));
+  float cs=max(box(q-vec3(0,.03,.0),vec3(.475,1.035,.042),.006),-box(q-vec3(0,-.03,0),vec3(.392,1.010,.09),.002)); r=U(r,vec2(cs,4.)); r=U(r,vec2(length((q-vec3(.32,-.05,.055)))-.030,13.));
+  q=b-vec3(1.92,-.02,.11); r=U(r,vec2(box(q,vec3(.34,.018,.11),.004),8.)); r=U(r,vec2(length((q-vec3(.14,.115,0))*vec3(1,1,1))-.098,14.)); r=U(r,vec2(max(cyl(q-vec3(-.14,.13,0),.060,.112,.01),-cyl(q-vec3(-.14,.20,0),.045,.10,.01)),15.)); r=U(r,vec2(cap(q,vec3(-.14,.22,0),vec3(-.20,.46,.03),.010),16.)); r=U(r,vec2(cap(q,vec3(-.14,.22,0),vec3(-.06,.50,-.02),.009),16.));
+  return r; }
+vec3 tint(float m,vec3 P,vec3 N){ vec3 a=onA(P),b=onB(P);
+  if(m==0.||m==1.) return vec3(.70,.69,.66)*(.95+.07*fb(vec2(m<.5?a.x:b.x+7.,P.y)*5.)); if(m==2.) return vec3(.80,.80,.79); if(m==3.){ float s=P.x*.7071+P.z*.7071; return vec3(.36,.24,.15)*(.72+.4*h1(floor(s*9.)))*(.9+.2*fb(vec2(s*60.,P.x*3.))); }
+  if(m==4.) return vec3(.86,.85,.83); if(m==5.) return vec3(.42,.28,.13); if(m==6.){ vec2 q=a.xy-vec2(1.36,.34); float h=q.y+.05*sin(q.x*9.)+.03*sin(q.x*21.); vec3 s=mix(vec3(.75,.55,.38),vec3(.32,.42,.52),smoothstep(-.05,.28,q.y)); return h<-.06?mix(vec3(.13,.19,.17),vec3(.26,.31,.20),fb(q*16.)):s; }
+  if(m==7.) return vec3(.55,.60,.63); if(m==8.) return vec3(.46,.33,.22)*(.85+.25*fb(vec2(P.x*4.,P.y*40.))); if(m==9.) return vec3(.55,.45,.25); if(m==10.) return vec3(.82,.76,.62); if(m==11.) return .25+.5*fract(vec3(.9,.35,.6)*floor(a.x*17.)*.37); if(m==12.) return vec3(.80,.80,.78); if(m==13.) return vec3(.65,.52,.28); if(m==14.) return vec3(.66,.34,.22); if(m==15.) return vec3(.32,.42,.46); return vec3(.25,.36,.18); }` },
+
 { id: 'stairs', name: 'Staircase', note: 'A climb, with balusters and frames', cam: [.15, -.06, 3.45], at: [.02, .06, -.3], atTall: [.05, .04, -.3], fov: 2.75, tall: 2.3, lamp: [-.85, .15, 3.4], aim: [0, .05, -.3], zoom: 2.5, glsl: `
 vec2 map(vec3 p){ vec2 r=vec2(min(p.z+.75,p.y+1.08),0.); r.y=p.z+.75<p.y+1.08?0.:1.;
   float run=.29,rise=.175; float k=clamp(floor((p.x+1.18)/run),0.,7.); float st=1e3; 

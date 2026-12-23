@@ -11,9 +11,9 @@ export class GL {
     this.floatRT = !!g.getExtension('EXT_color_buffer_float'); g.getExtension('EXT_color_buffer_half_float');
     g.bindVertexArray(g.createVertexArray()); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
   }
-  prog(fs) {
+  prog(fs, vs) {
     const g = this.g, p = g.createProgram();
-    for (const [t, s] of [[g.VERTEX_SHADER, VS], [g.FRAGMENT_SHADER, HEAD + fs]]) {
+    for (const [t, s] of [[g.VERTEX_SHADER, vs ? HEAD + vs : VS], [g.FRAGMENT_SHADER, HEAD + fs]]) {
       const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o);
       if (!g.getShaderParameter(o, g.COMPILE_STATUS) && !g.isContextLost()) throw new Error(g.getShaderInfoLog(o));
       g.attachShader(p, o);
@@ -37,7 +37,8 @@ export class GL {
   }
   image(x, src) { const g = this.g; g.bindTexture(g.TEXTURE_2D, x.t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, src); }
   free(x) { if (!x) return; this.g.deleteTexture(x.t); if (x.f) this.g.deleteFramebuffer(x.f); }
-  draw(pr, tgt, w, h, U) {
+  // everything a program needs, short of drawing: for whoever brings a shape of their own
+  bind(pr, tgt, w, h, U) {
     const g = this.g; g.bindFramebuffer(g.FRAMEBUFFER, tgt ? tgt.f : null); g.viewport(0, 0, w, h); g.useProgram(pr.p);
     let unit = 0;
     for (const k in U) {
@@ -45,9 +46,9 @@ export class GL {
       switch (u.t) {
         case g.SAMPLER_2D: g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, v.t); g.uniform1i(u.l, unit++); break;
         case g.FLOAT: v.length ? g.uniform1fv(u.l, v) : g.uniform1f(u.l, v); break; case g.INT: g.uniform1i(u.l, v); break;
-        case g.FLOAT_VEC2: g.uniform2fv(u.l, v); break; case g.FLOAT_VEC3: g.uniform3fv(u.l, v); break; case g.FLOAT_VEC4: g.uniform4fv(u.l, v); break;
+        case g.FLOAT_VEC2: g.uniform2fv(u.l, v); break; case g.FLOAT_VEC3: g.uniform3fv(u.l, v); break; case g.FLOAT_VEC4: g.uniform4fv(u.l, v); break; case g.INT_VEC2: g.uniform2iv(u.l, v); break; case g.FLOAT_MAT3: g.uniformMatrix3fv(u.l, false, v); break;
       }
     }
-    g.drawArrays(g.TRIANGLES, 0, 3);
   }
+  draw(pr, tgt, w, h, U) { this.bind(pr, tgt, w, h, U); this.g.drawArrays(this.g.TRIANGLES, 0, 3); }
 }
