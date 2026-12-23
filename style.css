@@ -137,3 +137,7 @@ body.padded :is(button,input,select,summary,a,[role=slider]):focus{outline:3px s
 table.how{width:100%;border-collapse:collapse;font-size:14px;margin:0 0 12px}.how th{font-weight:600;color:var(--soft);text-align:left;padding:0 8px 6px 0}.how td{padding:7px 8px 7px 0;border-top:1px solid var(--ink2);vertical-align:top}.how td:first-child{color:var(--soft)}
 body[data-step=play] #stage{cursor:crosshair}body[data-kind=last] #stage{object-fit:contain;background:#000}
 @media (max-width:640px){.join{grid-template-columns:84px minmax(0,1fr)}.join canvas{width:84px;height:84px}}
+/* phones as laser pointers, over a game that has the screen to itself */
+#laser{position:fixed;inset:0;width:100%;height:100%;z-index:55;pointer-events:none}
+/* on this screen the card would hide the lights a phone has to be aimed at */
+.aiming #card,.aiming #modes{opacity:0;pointer-events:none;transition:opacity .3s}

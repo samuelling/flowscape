@@ -72,7 +72,7 @@ void main(){ float a=B.x,bank=B.y,th=B.z,alive=B.w,ca=cos(a),sa=sin(a); vec2 v=v
   else { float f=.35+.35*step(.4,vn(vec3(uT*9.,A.x*50.,1.))); c+=body*in_*.35*f; al=in_*.6; float af=fract(atan(q.x,-q.y)/6.283185); c+=col*arc(r,1.9,.05)*(af<E.w?.8:.08); c+=vec3(1.)*arc(r,2.25,.09)*(af<D.w?1.6:.05); c+=col*.25*exp(-r*r*.6)*(.5+.5*sin(uT*7.)); }
   o=vec4(c,al); }`;
 
-const THINGS = NOISE + `in vec2 q; flat in vec4 A,B,C,D,E; uniform float uT,uAsp; uniform vec3 uLine,uHot; out vec4 o; vec3 c=vec3(0); float al=0.;
+const THINGS = NOISE + `in vec2 q; flat in vec4 A,B,C,D,E; uniform float uBig; uniform float uT,uAsp; uniform vec3 uLine,uHot; out vec4 o; vec3 c=vec3(0); float al=0.;
 void put(vec3 k,float a){ a=clamp(a,0.,1.); c=mix(c,k,a); al=max(al,a); } float ring(float r,float R,float w){ return exp(-pow((r-R)/w,2.)); } float ab(float d,float px){ return clamp(.5-d/px,0.,1.); }
 float seg(vec2 p,vec2 a,vec2 b){ vec2 d=b-a; return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.)); }
 void main(){ int k=int(A.w+.5); float r=length(q),px=max(fwidth(q.x),1e-4);
@@ -91,7 +91,7 @@ void main(){ int k=int(A.w+.5); float r=length(q),px=max(fwidth(q.x),1e-4);
   else if(k==20){ float t=B.x,w=B.y; c+=C.rgb*(ring(r,t,.035*w)*1.5+smoothstep(t,t*.55,r)*0.+ring(r,t*.94,.13*w)*.38)*pow(1.-t,1.25)*C.w; }
   else if(k==21){ c+=mix(C.rgb,vec3(1.),.6)*(exp(-r*r*6.)*1.6+ring(r,1.,.10)*.4); }
   else if(k==22){ c+=C.rgb*(ring(r,1.,.10)*.7+exp(-r*r*30.)*1.2); }
-  o=vec4(c,al); }`;
+  c*=smoothstep(1.,.90,max(abs(q.x),abs(q.y))/uBig); o=vec4(c,al); }`;
 
 export class View extends Brush {
   // game: { W (the world), step(dt, M), calm (no words, for the menu), photo (how much of the wall itself to show, on a screen), words }

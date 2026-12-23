@@ -12,6 +12,23 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 
 Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
+## A phone is a laser pointer
+
+Scan the square code (on the wall in the games menu, and on the card), tap Start, allow motion, and aim the phone at two lights, one after the other. From then on a point of light on the wall goes where the phone points, whatever is showing:
+
+| On the wall | Aim | Press | Buttons |
+| --- | --- | --- | --- |
+| Games menu | Choose one | Start it | |
+| Sanguine | | Hold and draw her path, let go and she dances it | Take it back, Show a way |
+| Kessler | Your ship follows the light | Dash; hold for the nova | Hold: line, Two thumbs |
+| Carom | | Each half of the glass is a flipper. A push at the phone is a push at the table | Shove |
+| Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
+| Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
+
+Up to four phones at once, each with a color of its own. **Centre** puts a light that has drifted back in the middle. Without motion, a finger slides the light about instead. The code stays the same from day to day, so a phone that still has the page open finds its way back by itself.
+
+`join/aim.js` turns the phone's own idea of how it is held into two arrows, along its top edge and out of its back: still when the hand is still, a touch ahead when it moves, and holding on for the moment the thumb comes down. `js/remote.js` keeps the link, finds two places where the projector's light really lands for the phone to be aimed at, works out from the two presses which arrow is the laser and what it means on a wall or a ceiling, and draws the lights. The phone and the computer find each other in a room of Sam's [Invisible Hands](https://github.com/samuelling/InvisibleHands) relay, and then talk directly over WebRTC (`kessler/wire.js`). The relay only passes on short labels and numbers, so the introduction goes through it in pieces. If a network won't let the two talk directly, everything goes through the relay as numbers instead, about twenty times a second. Nothing is stored there.
+
 ## The big scenes
 
 The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Seconds between"), on the arrival in Ascent, with **Set it off** (Enter, or Square on a controller), or in one spot when you press and hold on the wall.
@@ -33,7 +50,7 @@ The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Sec
 
 **The flock** (`js/show/birds.js`) flies by the model in [Splatterhaus](https://github.com/samuelling/splatterhouse): seven nearest neighbours, separation, alignment and cohesion, turning only by banking, turns and alarm passing from bird to bird as waves, a falcon, and wingbeats in bursts. New here: 720 birds in a sky that goes on behind the wall, closed outlines that hide whatever is behind them, rings round one thing at a time, and landing. Places to sit are found along level edges with nothing above them. A wall without any gets three wires. Hold a hand on the wall and they circle it; lift it and they scatter.
 
-No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before. Kessler opens a room at Sam's Invisible Hands relay while it is on, so that phones can find it.
+No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Exhibit loads Matt Crump's clouds from his page when you open that shelf, and not before. Play opens a room at Sam's Invisible Hands relay, so that phones can find it; Exhibit and Stars do when you ask for a phone, or if one has been used in the last month.
 
 ## Matt's clouds
 
@@ -51,14 +68,14 @@ A game is one entry in `GAMES` (`js/arcade.js`). One that is played in light on 
 
 A space game for one to four, named after the chain reaction that debris in orbit could set off. The wall is a window onto deep space with a net of light stretched over it, and whatever really stands on it is solid. Stones, shots and ships bounce off your door frame, waves on the net break round it, crawlers walk along its edge, and a line thrown at it holds, so you can swing. In a corner the fold is alive: a shot that crosses it splits in two, and stones come out of it.
 
-| | Controller | Mouse and keys | Phone |
-| --- | --- | --- | --- |
-| Fly | Left stick | W A S D | Left thumb |
-| Aim and fire | Right stick (or R2, which aims for you) | Mouse, left button | Right thumb; left alone, it shoots by itself |
-| Dash, through anything | R1 or ○ | Space | Dash, or a tap on the left |
-| Throw a line at a ledge, a stone or a friend | Hold L2 | Hold the right button, or Shift | Hold Line |
-| Nova, when the ring round the ship has closed | △ or □ | E | Nova |
-| Pause | Options | P or Escape | |
+| | Controller | Mouse and keys | Phone, pointing | Phone, two thumbs |
+| --- | --- | --- | --- | --- |
+| Fly | Left stick | W A S D | Aim: the ship follows the light | Left thumb |
+| Aim and fire | Right stick (or R2, which aims for you) | Mouse, left button | By itself | Right thumb; left alone, it shoots by itself |
+| Dash, through anything | R1 or ○ | Space | Press | Dash, or a tap on the left |
+| Throw a line at a ledge, a stone or a friend | Hold L2 | Hold the right button, or Shift | Hold: line | Hold Line |
+| Nova, when the ring round the ship has closed | △ or □ | E | Hold | Nova |
+| Pause | Options | P or Escape | | |
 
 With only a mouse or one finger, the ship flies to wherever you point, finds its own way round things and shoots by itself. Click to dash, hold for the nova.
 
@@ -71,7 +88,6 @@ Ten waves, with a Warden at the fifth and two at the tenth, then round again, ha
 | `kessler/view.js` | The light: space in true perspective through the wall, the net (a real wave equation with the real objects as its walls), stones cut from sixteen planes, words drawn with strokes where there is room for them |
 | `kessler/players.js` | Controllers, keys, mouse, fingers and phones, each turned into the same few wishes, with a little help aiming |
 | `kessler/sound.js` | The recorded stone, glass and steel from Sanguine, and every hit rings a note of the chord the score is on |
-| `kessler/wire.js`, `join/` | Phones |
 | `kessler/brush.js`, `kessler/letters.js` | What every game on the wall draws with: strokes, letters, sparks, shade, and the skin that carries waves |
 
 ### Carom
@@ -84,7 +100,7 @@ C, A, R, O, M are lamps to roll over: all five raise what everything is worth. W
 | --- | --- | --- | --- |
 | Left flipper | L1 or L2 | ←, A, left Shift, or the left button | Left half |
 | Right flipper | R1, R2, ✕ or ○ | →, D, right Shift, or the right button | Right half |
-| Shove, not too often | Flick the left stick | Space | Shove |
+| Shove, not too often | Flick the left stick | Space | Push the phone itself, or Shove |
 | Pause | Options | P or Escape | |
 
 On a touch screen, touch the side of the flipper you want. "A flipper each" shares the two flippers out between everybody; "Take turns" gives each player three balls of their own. The machine can play too.
@@ -98,8 +114,6 @@ On a touch screen, touch the side of the flipper you want. "A flipper each" shar
 | `carom/view.js` | Bulbs, paint, steel. The bulbs really light the relief beside them, and the ball mirrors them |
 | `carom/play.js`, `carom/hands.js` | The game on this wall, and who holds which flipper |
 | `carom/sound.js`, `carom/assets/` | Recorded vibraphone, glockenspiel and tubular bells on notes of the chord the score is playing, and recorded switches, wood, rubber and steel (VCSL and FilmCow) |
-
-**Phones.** A square code on the wall and on the card opens [linglab.org/flowscape/join](https://linglab.org/flowscape/join/), which turns a phone into two sticks and three buttons. The phone and the computer find each other in a room of Sam's [Invisible Hands](https://github.com/samuelling/InvisibleHands) relay, and then talk directly over WebRTC. The relay only passes on short labels and numbers, so the introduction goes through it in pieces. If a network won't let the two talk directly, the sticks go through the relay as numbers instead, about twenty times a second. Nothing is stored, and the code is new for every game.
 
 ## Sanguine
 

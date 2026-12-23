@@ -1,5 +1,6 @@
 // How a phone finds the wall. They meet in a room of Sam's Invisible Hands relay, which passes on only short labels and numbers, so the few hundred characters two browsers need to reach each other directly go through it in pieces.
-// Once they have, the phone talks straight to this computer and the relay is out of it. If a network won't let them, the sticks themselves go through the relay as numbers: a little later, but it plays.
+// Once they have, the phone talks straight to this computer and the relay is out of it. If a network won't let them, what the hands do goes through the relay as numbers: a little later, but it plays.
+// A phone says one of four things: [mx, my, ax, ay, buttons], two thumbs or two flippers; ['p', six numbers, buttons, token, n], how it is held, as aim.js has it; ['q', x, y, buttons, token, n], a finger that carries the light about; ['a', what, n], a word, said more than once so that it is heard. n: so that what arrives late can be told from what is new.
 const RELAY = 'wss://invisible-hands.samuelling.workers.dev/room/', ICE = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }], HOST = 'flowscape', PHONE = 'flowscape-pad', PIECE = 60, LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => LETTERS[b % LETTERS.length]).join('');
 export const tidy = c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
@@ -18,13 +19,13 @@ const unpack = (m, kind) => { const P = m.params || []; if (!P.length || !P[0].i
 const gathered = (pc, most = 1800) => new Promise(ok => { if (pc.iceGatheringState === 'complete') return ok(); const t = setTimeout(ok, most); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } }); });
 const N = v => Math.max(0, Math.min(1, v));
 
-// ---- at the wall. on: { phone(id, name) says whether there is room, gone(id), sticks(id, c), state(s) }
+// ---- at the wall. taken(): another window of FlowScape already has this code. on: { phone(id) says which of four it is, or -1, gone(id), sticks(id, c), aim(id, a), word(id, what), state(s) }
 export class Host {
-  constructor(code, on) { this.on = on; this.code = code; this.P = new Map(); this.state = 'opening'; this.line = new Line(code, HOST, 'The wall', m => this.hear(m)); }
+  constructor(code, on) { this.on = on; this.code = code; this.P = new Map(); this.others = new Set(); this.state = 'opening'; this.line = new Line(code, HOST, 'The wall', m => this.hear(m)); }
   set(s) { if (this.state !== s) { this.state = s; this.on.state?.(s); } }
   async hear(m) {
-    if (m.t === 'welcome') { this.set('open'); for (const p of m.peers) if (p.app === PHONE) this.meet(p.id); } if (m.t === 'lost') this.set(m.no ? 'shut' : 'opening'); if (m.t === 'join' && m.peer.app === PHONE) this.meet(m.peer.id); if (m.t === 'leave') { const p = this.P.get(m.id); if (p && !p.live) this.lose(m.id); }
-    if (m.t === 'state' && this.P.has(m.from)) { const o = m.outs, p = this.P.get(m.from), f = k => o[k] === undefined ? 0 : o[k] * 2 - 1; if (!p.live) this.take(p, [f('mx'), f('my'), f('ax'), f('ay'), Math.round((o.b || 0) * 15)]); }
+    if (m.t === 'welcome') { this.set('open'); this.others = new Set(m.peers.filter(p => p.app === HOST).map(p => p.id)); if (this.others.size) setTimeout(() => { if (this.others.size && !this.line.over) this.on.taken?.(); }, 2600); for (const p of m.peers) if (p.app === PHONE) this.meet(p.id); } if (m.t === 'lost') this.set(m.no ? 'shut' : 'opening'); if (m.t === 'join' && m.peer.app === PHONE) this.meet(m.peer.id); if (m.t === 'leave') { this.others.delete(m.id); const p = this.P.get(m.id); if (p && !p.live) this.lose(m.id); }
+    if (m.t === 'state' && this.P.has(m.from)) { const o = m.outs, p = this.P.get(m.from), f = k => o[k] === undefined ? 0 : o[k] * 2 - 1, i = (k, n) => Math.round((o[k] || 0) * n); if (!p.live) this.take(p, o.k === undefined ? [f('mx'), f('my'), f('ax'), f('ay'), i('b', 15)] : i('k', 3) === 3 ? ['a', i('b', 31), i('n', 1000)] : i('k', 3) === 2 ? ['q', o.x, o.y, i('b', 15), o.tk, i('n', 1000)] : ['p', f('p0'), f('p1'), f('p2'), f('p3'), f('p4'), f('p5'), i('b', 15), o.tk, i('n', 1000)]); }
     if (m.t === 'describe') { const d = unpack(m, 'o'); if (d) this.answer(m.from, d).catch(e => console.warn('phone', e)); }
   }
   meet(id) { if (this.P.has(id)) return this.P.get(id); const p = { id, live: false, seen: performance.now() }; this.P.set(id, p); return p; }
@@ -32,11 +33,14 @@ export class Host {
     const p = this.meet(id); p.pc?.close(); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); pc.ondatachannel = e => { const d = p.dc = e.channel; const up = () => { p.live = true; this.greet(p); }; if (d.readyState === 'open') up(); else d.onopen = up; d.onmessage = q => { try { const v = JSON.parse(q.data); if (v === 'bye') return this.lose(id); this.take(p, v); } catch { /* not ours */ } }; d.onclose = () => { if (p.dc === d) { p.live = false; this.lose(id); } }; };
     pc.onconnectionstatechange = () => { if (pc === p.pc && ['failed', 'closed'].includes(pc.connectionState)) { p.live = false; if (pc.connectionState === 'closed') this.lose(id); } }; await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); this.line.tell(id, 'a', pc.localDescription);
   }
-  // the first word from a phone, by whichever way, is somebody taking a seat
-  take(p, v) { p.seen = performance.now(); if (p.seat === undefined || p.seat < 0) { p.seat = this.on.phone(p.id) ?? -1; this.greet(p); if (p.seat < 0) return; } const [mx, my, ax, ay, b] = v; this.on.sticks(p.id, { mx, my, ax, ay, fire: !!(b & 1), dash: !!(b & 2), tether: !!(b & 4), nova: !!(b & 8) }); }
-  greet(p) { if (p.seat !== undefined) this.say(p.id, { seat: p.seat }); }
-  // m: { seat, pips, max, nova, left, up, buzz }: only numbers, so either way will carry it
-  say(id, m) { const p = this.P.get(id); if (!p) return; if (p.live && p.dc?.readyState === 'open') { try { p.dc.send(JSON.stringify(m)); } catch { /* full */ } return; } const o = {}; for (const k in m) o[k] = N((m[k] + 1) / (k === 'buzz' ? 1001 : 17)); this.line.send({ t: 'state', to: id, outs: o }); }
+  // the first word from a phone, by whichever way, is somebody picking it up
+  take(p, v) {
+    p.seen = performance.now(); if (p.seat === undefined || p.seat < 0) { p.seat = this.on.phone(p.id) ?? -1; this.greet(p); if (p.seat < 0) return; } const late = n => { const d = ((n - (p.n ?? n - 1)) % 1001 + 1001) % 1001; if (d === 0 || d > 500) return true; p.n = n; return false; };
+    if (v[0] === 'a') { if (v[2] !== p.word) { p.word = v[2]; this.on.word(p.id, v[1]); } return; } if (v[0] === 'p' || v[0] === 'q') { const m = v[0] === 'p' ? 7 : 3, q = v.slice(1, m); if (!late(v[m + 2]) && q.every(Number.isFinite)) this.on.aim(p.id, { held: m > 3 ? q : null, at: m > 3 ? null : q, bits: v[m] | 0, token: v[m + 1] }); return; } const [mx, my, ax, ay, b] = v; this.on.sticks(p.id, { mx, my, ax, ay, fire: !!(b & 1), dash: !!(b & 2), tether: !!(b & 4), nova: !!(b & 8) });
+  }
+  greet(p) { if (p.seat !== undefined) this.say(p.id, { n: p.seat }); if (p.seat >= 0) this.on.met?.(p.id); }
+  // m: small numbers, so that either way will carry it: n, ctx, seat, cal, pips, max, nova, left, up, side, buzz. Words only go straight across
+  say(id, m) { const p = this.P.get(id); if (!p) return; if (p.live && p.dc?.readyState === 'open') { try { p.dc.send(JSON.stringify(m)); } catch { /* full */ } return; } const o = {}; for (const k in m) if (typeof m[k] === 'number') o[k] = N((m[k] + 1) / (k === 'buzz' ? 1001 : 17)); this.line.send({ t: 'state', to: id, outs: o }); }
   lose(id) { const p = this.P.get(id); if (!p) return; this.P.delete(id); p.pc?.close(); this.on.gone(id); }
   tick() { const t = performance.now(); for (const [id, p] of this.P) if (p.seat >= 0 && t - p.seen > 9000) this.lose(id); }   // a phone says something every second, even when nobody touches it
   close() { for (const id of [...this.P.keys()]) this.lose(id); this.line.close(); }
@@ -44,16 +48,20 @@ export class Host {
 
 // ---- in the hand. on: { say(m), state(s) }
 export class Phone {
-  constructor(code, on) { this.on = on; this.live = false; this.t = 0; this.last = ''; this.host = null; this.line = new Line(code, PHONE, 'Phone', m => this.hear(m)); this.watch = setTimeout(() => { if (!this.host) this.on.state('nobody'); }, 7000); }
+  constructor(code, on) { this.on = on; this.live = false; this.t = 0; this.last = ''; this.host = null; this.n = Math.floor(Math.random() * 1000); this.w = Math.floor(Math.random() * 1000); this.line = new Line(code, PHONE, 'Phone', m => this.hear(m)); this.watch = setTimeout(() => { if (!this.host) this.on.state('nobody'); }, 7000); }
   async hear(m) {
-    if (m.t === 'welcome') { const h = m.peers.find(p => p.app === HOST); if (h) this.call(h.id); } if (m.t === 'join' && m.peer.app === HOST) this.call(m.peer.id); if (m.t === 'leave' && m.id === this.host && !this.live) { this.host = null; this.on.state('nobody'); } if (m.t === 'lost') { if (m.no) this.on.state('shut'); else if (!this.live) this.on.state('looking'); }
+    if (m.t === 'welcome') { const h = m.peers.find(p => p.app === HOST); if (h) this.call(h.id); } if (m.t === 'join' && m.peer.app === HOST) this.call(m.peer.id); if (m.t === 'leave' && m.id === this.host) { this.host = null; if (!this.live) this.on.state('nobody'); } if (m.t === 'lost') { if (m.no) this.on.state('shut'); else if (!this.live) this.on.state('looking'); }
     if (m.t === 'describe' && m.from === this.host) { const d = unpack(m, 'a'); if (d && this.pc?.signalingState === 'have-local-offer') this.pc.setRemoteDescription(d).catch(() => {}); } if (m.t === 'state' && m.from === this.host) { const o = {}; for (const k in m.outs) o[k] = Math.round(m.outs[k] * (k === 'buzz' ? 1001 : 17) * 10) / 10 - 1; if (o.nova !== undefined) o.nova = Math.round(o.nova * 10) / 10; this.on.say(o); }
   }
   async call(id) {
-    this.host = id; clearTimeout(this.watch); this.on.state('found'); try { this.pc?.close(); const pc = this.pc = new RTCPeerConnection({ iceServers: ICE }), d = this.dc = pc.createDataChannel('pad', { ordered: false, maxRetransmits: 0 }); d.onopen = () => { this.live = true; this.on.state('direct'); this.last = ''; }; d.onclose = () => { if (this.dc !== d) return; this.live = false; this.on.state('looking'); setTimeout(() => { if (this.dc === d && !this.live && this.line.id && this.host) this.call(this.host); }, 1500); }; d.onmessage = e => { try { this.on.say(JSON.parse(e.data)); } catch { /* not ours */ } }; await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); if (this.pc === pc) this.line.tell(id, 'o', pc.localDescription); } catch (e) { console.warn(e); }
+    this.host = id; clearTimeout(this.watch); this.on.state('found'); try { this.pc?.close(); const pc = this.pc = new RTCPeerConnection({ iceServers: ICE }), d = this.dc = pc.createDataChannel('pad', { ordered: false, maxRetransmits: 0 }); d.onopen = () => { this.live = true; this.on.state('direct'); this.last = ''; }; d.onclose = () => { if (this.dc !== d) return; this.live = false; this.on.state(this.host ? 'looking' : 'nobody'); setTimeout(() => { if (this.dc === d && !this.live && this.line.id && this.host) this.call(this.host); }, 1500); }; d.onmessage = e => { try { this.on.say(JSON.parse(e.data)); } catch { /* not ours */ } }; await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); if (this.pc === pc) this.line.tell(id, 'o', pc.localDescription); } catch (e) { console.warn(e); }
     await wait(5000); if (!this.live && this.host === id) this.on.state('relayed');
   }
   // the sticks, as often as it is worth: straight away when they change, and now and then when they don't. hot: this must not get lost, so say it several times
   sticks(v, hot = false) { const t = performance.now(), s = JSON.stringify(v), gap = this.live ? (hot ? 8 : 15) : 50; if (!this.host || t - this.t < (s === this.last && !hot ? (this.live ? 400 : 1000) : gap)) return; this.t = t; this.last = s; if (this.live) { try { this.dc.send(s); } catch { /* full */ } } else this.line.send({ t: 'state', to: this.host, outs: { mx: (v[0] + 1) / 2, my: (v[1] + 1) / 2, ax: (v[2] + 1) / 2, ay: (v[3] + 1) / 2, b: v[4] / 15 } }); }
+  // how it is held (six numbers), or a finger's place (two). The same rules, but these are numbered
+  aim(v, bits, token, hot = false) { const t = performance.now(), gap = this.live ? (hot ? 4 : 11) : 50; if (!this.host || t - this.t < gap) return; this.t = t; this.last = ''; this.n = (this.n + 1) % 1001; const six = v.length > 2; if (this.live) { try { this.dc.send(JSON.stringify([six ? 'p' : 'q', ...v.map(q => Math.round(q * 1e5) / 1e5), bits, token, this.n])); } catch { /* full */ } } else this.line.send({ t: 'state', to: this.host, outs: { k: six ? 1 / 3 : 2 / 3, ...(six ? Object.fromEntries(v.map((q, i) => ['p' + i, N((q + 1) / 2)])) : { x: N(v[0]), y: N(v[1]) }), b: bits / 15, tk: token, n: this.n / 1000 } }); }
+  // one word, three times over, because nothing here is sent twice by itself
+  word(what) { const n = this.w = (this.w + 1) % 1001, say = () => { if (!this.host) return; if (this.live) { try { this.dc.send(JSON.stringify(['a', what, n])); } catch { /* full */ } } else this.line.send({ t: 'state', to: this.host, outs: { k: 1, b: what / 31, n: n / 1000 } }); }; say(); setTimeout(say, 45); setTimeout(say, 110); }
   close() { try { if (this.live) this.dc.send('"bye"'); } catch { /* gone */ } this.pc?.close(); this.line.close(); }
 }

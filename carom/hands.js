@@ -13,7 +13,7 @@ export class Hands extends Players {
   read(dt) {
     const pads = [...(navigator.getGamepads?.() || [])].filter(g => g && g.connected && g.buttons.length > 5), here = new Set(pads.map(g => 'pad' + g.index)); for (const id of [...this.seats.keys()]) if (id.startsWith('pad') && !here.has(id)) this.rise(id);
     for (const g of pads) { const id = 'pad' + g.index, B = i => { const b = g.buttons[i]; return b ? (typeof b === 'number' ? b : Math.max(b.value, b.pressed ? 1 : 0)) : 0; }, L = B(4) > .5 || B(6) > .35 || B(14) > .5, R = B(5) > .5 || B(7) > .35 || B(15) > .5 || B(1) > .5 || B(0) > .5, x = g.axes[0] || 0, y = g.axes[1] || 0; if (!this.seats.has(id) && !this.idle.get(id + '-')) { if (!L && !R) this.idle.set(id + '-', 1); continue; } this.hold(id, 'pad', g.id, L, R, Math.hypot(x, y) > .75 ? (Math.abs(x) > .3 ? Math.sign(x) : .01) : 0); }
-    for (const [id, p] of this.phones) if (this.seats.has(id)) { const c = p.c; this.hold(id, 'phone', 'Phone', !!c.fire, !!c.dash, c.tether ? -1 : c.nova ? 1 : 0); }
+    for (const [id, p] of this.phones) { const c = p.c; this.hold(id, 'phone', 'Phone', !!c.fire, !!c.dash, c.tether ? -1 : c.nova ? 1 : 0); }
     for (const [id, s] of this.seats) { if (s.kind === 'bot') this.think(id, s); else if (this.W.rule === 'versus' && this.W.role(s.slot) === 'wait') this.idle.set(id, 0); else if ((this.idle.get(id) || 0) > 100 && this.seats.size > 1) this.rise(id); else this.idle.set(id, (this.idle.get(id) || 0) + dt); }
   }
   // the machine plays by looking, like everybody else, and only its own flippers. When turns are taken it tires, so nobody waits long for it

@@ -30,3 +30,5 @@
 @keyframes sgin{from{opacity:0;transform:translateY(16px)}}
 @media (max-aspect-ratio:11/10){.sg-title{right:0;left:0;top:auto;bottom:max(7vh,calc(env(safe-area-inset-bottom) + 34px));transform:none;width:auto;text-align:center;padding:0 20px;isolation:isolate}.sg-title::before{content:"";position:absolute;z-index:-1;inset:-150px 0 -20vh;background:linear-gradient(#03020800,#030208b8 34%,#030208ec 62%)}.sg-title.off{transform:translateY(20px)}.sg-title h1{font-size:clamp(58px,19vw,120px)}.sg-title p{margin:.7em 0 1.2em}.sg-mus{margin-top:22px}.sg-mus div{justify-content:center;gap:0 18px}}
 @media (prefers-reduced-motion:reduce){.sg *{transition-duration:.01s!important;animation-duration:.01s!important}}
+.sg .sg-join{display:grid;grid-template-columns:84px minmax(0,32ch);justify-content:start;gap:16px;align-items:center;margin:0}.sg .sg-join[hidden],.sg .sg-join canvas[hidden]{display:none}.sg .sg-join canvas{width:84px;height:84px;image-rendering:pixelated;border-radius:6px}.sg .sg-join p{margin:0;font-size:14px;line-height:1.45;opacity:.8}.sg .sg-join canvas[hidden]+p{grid-column:1/-1}
+@media (max-width:700px),(max-height:560px){.sg .sg-join{display:none}}

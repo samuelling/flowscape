@@ -406,8 +406,9 @@ export class Engine {
     const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 1, g.RED, g.UNSIGNED_BYTE, B);
   }
   uses(i) { return this.inn[i] > 0; }
-  tick(dt) {
-    dt = Math.min(dt, .05);
+  // over: lights that lie on top of everything, wherever the projector reaches: the phones' laser dots. Never while the wall is being read
+  tick(dt) { this.scene(dt = Math.min(dt, .05)); if (this.over && this.mode !== 'pattern') this.over.draw(this, dt); }
+  scene(dt) {
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
     if (this.mode === 'sky' && this.sky) { if (this.ear?.score?.arc) { this.music = this.ear.step(dt); this.sky.follow(this.s.follow ? this.music.arc : null, dt); } else this.sky.follow(null, dt); return this.sky.tick(dt); }
     const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;

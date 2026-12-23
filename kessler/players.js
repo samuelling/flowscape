@@ -1,4 +1,4 @@
-// Everybody who flies, whatever they hold: a controller each, the keyboard and mouse, one hand on the wall, or a phone. Each turns into the same few wishes.
+// Everybody who flies, whatever they hold: a controller each, the keyboard and mouse, one hand on the wall, or a phone, which points like a laser or has a thumb on each side. Each turns into the same few wishes.
 import { NAMES, pilot } from './world.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), hyp = Math.hypot, turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 const KEYS = { w: 'u', arrowup: 'u', s: 'd', arrowdown: 'd', a: 'l', arrowleft: 'l', d: 'r', arrowright: 'r', ' ': 'dash', shift: 'tether', e: 'nova', q: 'nova', f: 'fire', enter: 'fire', x: 'fire' };
@@ -29,13 +29,18 @@ export class Players {
     for (const g of pads) { const id = 'pad' + g.index, c = this.stick(g); if (!this.seats.has(id)) { if (!c.any) { this.idle.set(id + '-', 1); continue; } if (!this.idle.get(id + '-')) continue; this.sit(id, 'pad', g.id); }   // let go of everything once first, so the press that opened the game does nothing in it
       this.put(out, id, c, true, dt); }
     for (const id of [...this.seats.keys()]) if (id.startsWith('pad') && !here.has(id)) this.rise(id);
-    if (this.seats.has('desk')) this.put(out, 'desk', this.hands(now), false, dt); for (const [id, p] of this.phones) if (this.seats.has(id)) { let c = p.c; if (!c.ax && !c.ay && !c.fire && this.game.fight) { const q = this.ship(this.seats.get(id)), a = q?.alive ? this.prey(q, .5) : null; if (a !== null) c = { ...c, ax: Math.cos(a), ay: Math.sin(a), fire: true, own: true }; } this.put(out, id, c, true, dt); }   // a phone whose right thumb rests shoots by itself
+    if (this.seats.has('desk')) this.put(out, 'desk', this.hands(now), false, dt); for (const [id, p] of this.phones) if (this.seats.has(id)) { if (p.D) { const c = this.follow(p.D, this.ship(this.seats.get(id)), p.at, now); c.own = !(p.D.buttons & 1); this.put(out, id, c, false, dt); continue; } let c = p.c; if (!c.ax && !c.ay && !c.fire && this.game.fight) { const q = this.ship(this.seats.get(id)), a = q?.alive ? this.prey(q, .5) : null; if (a !== null) c = { ...c, ax: Math.cos(a), ay: Math.sin(a), fire: true, own: true }; } this.put(out, id, c, true, dt); }   // a phone whose right thumb rests shoots by itself
     for (const [id, s] of this.seats) if (s.kind === 'bot') { const q = this.ship(s); if (q) out.set(s.slot, pilot(W, q, .55)); } return out;
   }
   put(out, id, c, help, dt) {
     const s = this.seats.get(id), q = s && this.ship(s); if (!q) return; const busy = c.mx || c.my || (c.fire && !c.own) || c.dash || c.tether || c.nova; this.idle.set(id, busy ? 0 : (this.idle.get(id) || 0) + dt); if (this.idle.get(id) > 75 && this.W.ships.length > 1) return this.rise(id);   // asleep, or gone: somebody else can have the seat
     if (help && c.fire) { let a = c.ax || c.ay ? Math.atan2(c.ay, c.ax) : q.a; a = c.ax || c.ay ? this.bend(q, a, .20, .65) : this.bend(q, a, .60, .9); c = { ...c, ax: Math.cos(a), ay: Math.sin(a) }; } out.set(s.slot, c);
   }
+
+  // ---- phones. Whatever they send, there is a place to keep it
+  phone(id, say) { let p = this.phones.get(id); if (!p) this.phones.set(id, p = { c: {}, D: null, at: null, buzz: (ms, s) => { if (s > .22) say({ buzz: Math.min(400, ms) }); } }); p.D = null; return p; }
+  // one that points. at: where in the scan's picture, or nothing. The first press takes a seat, and a short one is a dash
+  aimed(id, at, bits, say) { const p = this.phones.get(id) || this.phone(id, say), D = p.D ||= { buttons: 0, down: 0, dash: 0, nova: 0, held: true }, was = D.buttons, t = performance.now(); p.at = at ? [(at[0] - .5) * this.W.A.asp, at[1] - .5] : null; D.buttons = bits & 3; if (bits & 1 && !(was & 1)) { D.down = t; D.held = !this.seats.has(id); if (D.held) this.sit(id, 'phone', 'Phone'); } if (!(bits & 1) && was & 1 && !D.held && t - D.down < 340) D.dash = t + 90; }
 
   // ---- keyboard and mouse, or one hand alone: then the ship flies to wherever it points, and shoots by itself
   key(k, down) { if (k === null) { this.keys.clear(); return true; } const w = KEYS[k.toLowerCase()]; if (!w) return false; if (down) { if (!this.keys.has(w) && 'udlr'.includes(w)) this.desk.keyed = performance.now(); this.keys.add(w); this.sit('desk', 'desk', 'Keyboard and mouse'); } else this.keys.delete(w); return true; }
@@ -44,8 +49,13 @@ export class Players {
   hands(now) {
     const K = this.keys, D = this.desk, s = this.ship(this.seats.get('desk')), c = { mx: 0, my: 0, ax: 0, ay: 0 }; if (!s) return c; const x = K.has('r') - K.has('l'), y = K.has('d') - K.has('u'); if (x || y) D.keyed = now; const twin = now - D.keyed < 9000, at = this.at, fight = this.game.fight;
     if (twin) { const m = hyp(x, y) || 1; c.mx = x / m; c.my = y / m; if (at && !D.touch) { c.ax = at[0] - s.x; c.ay = at[1] - s.y; c.fire = !!(D.buttons & 1) || K.has('fire'); } else { const a = this.prey(s); if (a !== null) { c.ax = Math.cos(a); c.ay = Math.sin(a); c.fire = fight || K.has('fire'); } } if (D.buttons & 1 && at && !D.touch) c.fire = true; }
-    else { if (at) { let dx = at[0] - s.x, dy = at[1] - s.y; const d = hyp(dx, dy), m = clamp((d - .012) / .11); if (d > .05 && !this.W.A.sees(s.x, s.y, at[0], at[1])) { if (!(now < this.mapT)) { this.map = this.W.A.flow([{ x: at[0], y: at[1] }], this.map); this.mapT = now + 160; } const q = this.W.A.way(this.map, s.x, s.y); if (q && (q[0] || q[1])) { dx = q[0]; dy = q[1]; } } const l = hyp(dx, dy) || 1; c.mx = dx / l * m; c.my = dy / l * m; } const a = this.prey(s); if (a !== null && (fight || D.buttons & 1)) { c.ax = Math.cos(a); c.ay = Math.sin(a); c.fire = true; } else if (D.buttons & 1 && !fight) c.fire = true; if (D.buttons & 1 && now - D.down > 480 && !D.held) { D.held = true; D.nova = now + 90; } }
-    c.dash = K.has('dash') || (!twin && now < D.dash); c.tether = K.has('tether') || !!(D.buttons & 2); c.nova = K.has('nova') || now < D.nova; return c;
+    else Object.assign(c, this.follow(D, s, at, now)); c.dash ||= K.has('dash'); c.tether = K.has('tether') || !!(D.buttons & 2); c.nova ||= K.has('nova'); if (twin) c.nova ||= now < D.nova; return c;
+  }
+  // round whatever is in the way to where a hand points. D: what that hand presses, and its map of the way there
+  follow(D, s, at, now) {
+    const c = { mx: 0, my: 0, ax: 0, ay: 0 }, fight = this.game.fight; if (!s) return c;
+    if (at) { let dx = at[0] - s.x, dy = at[1] - s.y; const d = hyp(dx, dy), m = clamp((d - .012) / .11); if (d > .05 && !this.W.A.sees(s.x, s.y, at[0], at[1])) { if (!(now < D.mapT)) { D.map = this.W.A.flow([{ x: at[0], y: at[1] }], D.map); D.mapT = now + 160; } const q = this.W.A.way(D.map, s.x, s.y); if (q && (q[0] || q[1])) { dx = q[0]; dy = q[1]; } } const l = hyp(dx, dy) || 1; c.mx = dx / l * m; c.my = dy / l * m; }
+    const a = this.prey(s); if (a !== null && (fight || D.buttons & 1)) { c.ax = Math.cos(a); c.ay = Math.sin(a); c.fire = true; } else if (D.buttons & 1 && !fight) c.fire = true; if (D.buttons & 1 && now - D.down > 480 && !D.held) { D.held = true; D.nova = now + 90; } c.dash = now < D.dash; c.nova = now < D.nova; c.tether = !!(D.buttons & 2); return c;
   }
 
   // ---- what they feel
