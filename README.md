@@ -20,14 +20,14 @@ The Spectacle shelf in Exhibit. Each gathers, then breaks loose: by itself ("Sec
 | --- | --- | --- |
 | Breach | The wall, lit as itself, cracks along its own lines | It bursts out into the room, hangs there, and flies back together |
 | Lanterns | Three pierced lanterns turn in the room and throw their patterns on every wall | They fly together and flash |
-| Pistons | The wall is blocks that carry its own colors | A slam runs outward |
-| High water | The room fills from below | A wave breaks out of the corner, meets the far ends, comes back |
+| Basalt | The wall is hundreds of black six-sided columns that rise and sink in waves, with light seeping between them | The middle caves in and the light comes through in beams |
+| High water | The room fills from the foot of the wall, and a whale swims past behind it | The whale leaps, lands, and the wave puts the whole room under water |
 | Kindling | Real fire (a gas, solved each frame) on the edges that are there | Everything catches |
-| Quicksilver | Liquid metal in the hollows, with real ripples | A drop hits it |
-| Beyond | The wall is gone, and an endless hall stands behind it | Light runs down the hall |
+| Molten gold | Gold pours down, stops on every real ledge until it runs over, and sets on whatever is there | The skin tears open and flies off as gold leaf, which settles on the ledges |
+| Beyond | The wall is gone: a cathedral stands in still water, open to the sky, with small lights drifting to its great window | You go through the window, out over a night sea, and it all rises again around you |
 | Murmuration | A flock flies round the things on the wall and behind them, under a rising moon, and lands along the ledges that are there | A falcon comes through, and everything that was sitting bursts into the air |
 | Fireflies | 22,500 points draw every edge | The drawing takes off and flies |
-| Storm | Sparks crawl on the edges, lightning climbs the corner | Strike after strike, each throwing real shadows |
+| Storm | A thunderhead builds, rain breaks on the real ledges, and lightning strikes what stands highest | The cloud opens and a shaft of gold light comes down through the rain |
 | Book of light | Pages turn through the air from wall to wall, the corner is the spine | A flurry of pages |
 | Event horizon | A black hole hangs in the room and bends the wall's own lines round itself | It flares |
 

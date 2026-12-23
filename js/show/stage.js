@@ -24,23 +24,23 @@ vec3 facing(vec2 u,int k,float s){ vec2 d=uSt*1.5; float gx=texture(uSurf,u+vec2
 // a thing in the room, as it falls on wall k when seen from the eye
 vec4 onto(vec3 X,int k){ vec3 d=X-uEye; float D=-dot(uO[k]-uEye,uN[k]), w=-dot(d,uN[k])/D; vec3 e=uEye-uO[k]; return vec4((dot(e,uA[k])*w+dot(d,uA[k]))*2./uAsp,(dot(e,uC[k])*w+dot(d,uC[k]))*2.,w*1.0067-.0801,w); }
 `;
-export const DOWN = `uniform sampler2D uSrc; uniform vec2 uTx,uPx; uniform float uCut; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uTx; vec3 c=vec3(0); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec3 s=texture(uSrc,u+(vec2(x,y)*2.-1.)*uPx).rgb; if(uCut>0.){ float l=max(s.r,max(s.g,s.b)); s*=smoothstep(uCut*.4,uCut*1.6,l)/(1.+l*.12); } c+=s; } c*=.5; c+=texture(uSrc,u).rgb*(uCut>0.?0.:2.)*.5*.0; o=vec4(c*.5,1); }`;
+export const DOWN = `uniform sampler2D uSrc; uniform vec2 uTx,uPx; uniform float uCut; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uTx; vec3 c=vec3(0); for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec3 s=texture(uSrc,u+(vec2(x,y)*2.-1.)*uPx).rgb; if(any(isnan(s))||any(isinf(s))) s=vec3(0); if(uCut>0.){ float l=max(s.r,max(s.g,s.b)); s*=smoothstep(uCut*.4,uCut*1.6,l)/(1.+l*.12); } c+=s; } c*=.5; c+=texture(uSrc,u).rgb*(uCut>0.?0.:2.)*.5*.0; o=vec4(c*.5,1); }`;
 export const UP = `uniform sampler2D uSrc; uniform vec2 uTx,uPx; uniform float uGain; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uTx; vec3 c=texture(uSrc,u).rgb*4.; for(int i=0;i<4;i++){ vec2 a=i<2?vec2(float(i)*2.-1.,0):vec2(0,float(i)*2.-5.); c+=texture(uSrc,u+a*uPx).rgb*2.; vec2 b=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.); c+=texture(uSrc,u+b*uPx).rgb; } o=vec4(c/16.*uGain,1); }`;
-const COPY = `uniform sampler2D uSrc; uniform vec2 uTx,uFit; uniform float uGain,uPow; out vec4 o; void main(){ vec2 u=(gl_FragCoord.xy*uTx-.5)*uFit+.5; vec3 c=texture(uSrc,u).rgb; if(uPow!=1.) c=pow(c,vec3(uPow)); o=vec4(c*uGain,1); }`;
+const COPY = `uniform sampler2D uSrc; uniform vec2 uTx,uFit; uniform float uGain,uPow; out vec4 o; void main(){ vec2 u=(gl_FragCoord.xy*uTx-.5)*uFit+.5; vec3 c=texture(uSrc,u).rgb; if(any(isnan(c))) c=vec3(0); if(uPow!=1.) c=pow(c,vec3(uPow)); o=vec4(c*uGain,1); }`;
 // sparks: short strokes of light, each drawn along the way it is going
 const SPARK_V = ROOM + `uniform sampler2D uDots; uniform int uRow; out vec2 q; out vec4 c; void main(){ int i=gl_VertexID/6, v=gl_VertexID%6; vec4 a=texelFetch(uDots,ivec2(i%uRow*2,i/uRow),0), b=texelFetch(uDots,ivec2(i%uRow*2+1,i/uRow),0); vec2 e=vec2(v==1||v==2||v==4?1.:-1.,v==2||v==4||v==5?1.:-1.); float L=length(a.zw), r=fract(b.w)*.1; vec2 d=L>1e-5?a.zw/L:vec2(1,0); float s=r+L; q=e; q.x*=s/r; c=vec4(b.rgb,s/r); vec2 p=a.xy+d*e.x*s+vec2(-d.y,d.x)*e.y*r; gl_Position=r>0.?vec4(p.x*2./uAsp,p.y*2.,0,1):vec4(9,9,9,1); }`;
 const SPARK_F = `in vec2 q; in vec4 c; out vec4 o; void main(){ float x=max(0.,abs(q.x)-(c.w-1.)); float d=x*x+q.y*q.y; o=vec4(c.rgb*(exp(-d*7.)*1.2+max(0.,1.-d)*.10),1); }`;
 
 export class Stage {
   constructor(e) { this.e = e; this.G = e.gl; this.g = e.gl.g; this.P = {}; this.on = new Map(); this.q = 1; this.ms = 12; this.since = 26; this.wind = 0; this.ago = 99; this.vao = this.g.getParameter(this.g.VERTEX_ARRAY_BINDING); this.prog('copy', COPY); }
-  close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); return null; }
+  close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); this.G.free(this.lines?.B?.tex); return null; }
   prog(name, fs, vs) { return (this.G.made ||= {})[name] ||= this.G.prog(fs, vs); }   // kept with the canvas, so coming back costs nothing
   // the wall, as this needs it
   meet() {
     const e = this.e, S = e.surface; if (this.S === S) return; for (const s of this.on.values()) s.free?.(); this.on.clear(); this.S = S; const G = this.G, n = S.mw * S.mh, w = new Uint8Array(n * 4), R = this.R = S.wall ? S.room : null;
     if (R) { const W = S.wall.slice(), Q = []; for (let j = 0; j < n; j++) if (W[j] !== 255) Q.push(j); for (let h = 0; h < Q.length; h++) { const j = Q[h], x = j % S.mw; for (const k of [x ? j - 1 : -1, x < S.mw - 1 ? j + 1 : -1, j - S.mw, j + S.mw]) if (k >= 0 && k < n && W[k] === 255) { W[k] = W[j]; Q.push(k); } } for (let j = 0; j < n; j++) w[j * 4] = W[j] === 255 ? 0 : W[j]; }
     G.free(this.wall); this.wall = G.tex({ w: S.mw, h: S.mh, data: w, filter: 'NEAREST' }); const L = R?.place || [{ O: [0, 0, 1.7], A: [1, 0, 0], C: [0, 1, 0], n: [0, 0, -1], d: 1.7 }], f = k => new Float32Array([0, 1, 2, 3].flatMap(i => (L[i] || L[0])[k])); this.walls = L; this.m = L.length; this.where = w;
-    this.U = { uWall: this.wall, uWs: [S.mw, S.mh], uSt: [1 / S.mw, 1 / S.mh], uO: f('O'), uA: f('A'), uC: f('C'), uN: f('n'), uEye: [0, 0, 0] }; this.tall = R ? Math.max(.02, Math.min(.35, R.tall || .1)) : .085; this.lines = null;
+    this.U = { uWall: this.wall, uWs: [S.mw, S.mh], uSt: [1 / S.mw, 1 / S.mh], uO: f('O'), uA: f('A'), uC: f('C'), uN: f('n'), uEye: [0, 0, 0] }; this.tall = R ? Math.max(.02, Math.min(.35, R.tall || .1)) : .085; G.free(this.lines?.B?.tex); this.lines = null;
     const { lo, hi } = e.way; this.box = [lo[0], lo[1], hi[0], hi[1]]; this.cn = null;
   }
   // the lines on the wall and the shapes they make, worked out when somebody first asks
