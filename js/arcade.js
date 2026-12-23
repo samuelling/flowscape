@@ -1,6 +1,6 @@
 // What Play puts on the wall. First a menu: every game hangs in a free place between the things that are really there, one on each wall of a corner. Then, for a game that is flown on the wall itself, the game.
 // To add a game: one more entry in GAMES. If it runs on the wall like Kessler or Carom it is started here; if it takes over the screen like Sanguine, app.js starts it.
-import { Contours } from './contours.js';
+import { contoursOf } from './lay.js';
 import { Arena } from '../kessler/arena.js';
 import { World, pilot, COLORS, NAMES } from '../kessler/world.js';
 import { View } from '../kessler/view.js';
@@ -12,7 +12,7 @@ export const GAMES = [
   { id: 'sanguine', name: 'Sanguine', line: 'Draw one line, and she dances it with blades. One player', img: 'img/game-sanguine.jpg', theme: 4 },
 ];
 // a wall is worked out once, and again only if what is to be lit on it has changed
-const made = new WeakMap(), arenaOf = (s, hub) => { let q = made.get(s); if (!q || q.mask !== s.mask) made.set(s, q = { mask: s.mask, A: new Arena(s, new Contours(s), s.aspect, hub) }); return q.A; };
+const made = new WeakMap(), arenaOf = (s, hub) => { let q = made.get(s); if (!q || q.mask !== s.mask) made.set(s, q = { mask: s.mask, A: new Arena(s, contoursOf(s), s.aspect, hub) }); return q.A; };
 const hyp = Math.hypot, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 export class Arcade {

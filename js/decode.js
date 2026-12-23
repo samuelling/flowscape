@@ -229,6 +229,18 @@ export function blur(a, w, h, r) {
 // a light smoothing that will not cross a step
 function calm(H, w, h) { const o = H.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, c = H[i]; let s = 2 * c, n = 2; for (const j of [i - 1, i + 1, i - w, i + w]) { const k = 1 / (1 + ((H[j] - c) / .035) ** 2); s += H[j] * k; n += k; } o[i] = s / n; } return o; }
 
+// The camera sees more than the light reaches. What matters is the part the light falls on, so that part becomes the whole picture: everything is traced finer there, and every scene and game is laid out to fill it.
+// Never narrower than the surface is stored, and never a very tall or very wide strip
+export function closeUp(dec, photo = null, tint = null, mw = 480) {
+  const { w, h, valid } = dec, X = new Uint32Array(w), Y = new Uint32Array(h); let n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (valid[y * w + x]) { X[x]++; Y[y]++; n++; } if (n < 400) return { dec, photo, tint, part: 1 };
+  const ends = L => { let a = 0, b = L.length - 1, s = 0; while (a < b && (s += L[a]) < n * .002) a++; s = 0; while (b > a && (s += L[b]) < n * .002) b--; return [a, b + 1]; }, m = Math.round(w * .02); let [x0, x1] = ends(X), [y0, y1] = ends(Y); x0 -= m; x1 += m; y0 -= m; y1 += m;
+  const grow = (a, b, want, most) => { const d = Math.max(0, want - (b - a)) / 2; a -= d; b += d; if (a < 0) { b -= a; a = 0; } if (b > most) { a -= b - most; b = most; } return [Math.max(0, Math.round(a)), Math.min(most, Math.round(b))]; };
+  [x0, x1] = grow(x0, x1, mw, w); [y0, y1] = grow(y0, y1, mw * .5, h); [x0, x1] = grow(x0, x1, (y1 - y0) * 1.25, w); [y0, y1] = grow(y0, y1, (x1 - x0) / 2.3, h);
+  const W = x1 - x0, H = y1 - y0; if (W > w * .94 && H > h * .94) return { dec, photo, tint, part: 1 };
+  const cut = (A, k = 1) => { if (!A) return A; const o = new A.constructor(W * H * k); for (let y = 0; y < H; y++) o.set(A.subarray(((y + y0) * w + x0) * k, ((y + y0) * w + x1) * k), y * W * k); return o; }, d = { ...dec, w: W, h: H }; for (const [k, v] of Object.entries(dec)) if (ArrayBuffer.isView(v) && v.length === w * h) d[k] = cut(v);
+  return { dec: d, photo: cut(photo, 4), tint: cut(tint, 4), part: W / w, box: [x0 / w, y0 / h, x1 / w, y1 / h] };
+}
+
 // Everything the visuals need, in camera space at a modest size. photo: Uint8 RGBA (w*h) or null
 // fine: a sharper picture of the same wall, for drawing on; gradients are kept to the scale of the 480 one
 export function buildSurface(dec, photo, mw = 480, { rel = relief(dec), fine = false, tint = null } = {}) {

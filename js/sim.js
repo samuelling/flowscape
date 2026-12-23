@@ -1,6 +1,6 @@
 // A pretend room with a pretend projector and camera, so the whole pipeline runs with no hardware.
 import { GL } from './gl.js';
-import { buildSurface } from './decode.js';
+import { buildSurface, closeUp } from './decode.js';
 import { SPACES, ROOM } from './spaces.js';
 import { surfaceOf } from './planes.js';
 export { SPACES };
@@ -42,6 +42,6 @@ export class Room {
     const T = this.truth(), n = this.w * this.h, { width: W, height: H } = this.e.size(), d = { w: this.w, h: this.h, projW: W, projH: H, px: new Float32Array(n), py: new Float32Array(n), valid: new Uint8Array(n), light: new Float32Array(n), effCell: [2, 2], coverage: .5, peak: 200 };
     this.e.pattern({ kind: 'soft' }); const p = this.photo();
     for (let i = 0; i < n; i++) { d.px[i] = (T[i * 4] + .5) * W; d.py[i] = (T[i * 4 + 1] + .5) * H; d.valid[i] = T[i * 4 + 2] > .06 ? 1 : 0; d.light[i] = (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2]) / 3; }
-    return this.space.corner ? surfaceOf(d, rel => buildSurface(d, p, 480, rel ? { rel } : {})) : buildSurface(d, p);
+    if (this.space.corner) return surfaceOf(d, (rel, q) => buildSurface(q.dec, q.photo, 480, rel ? { rel } : {}), p); const q = closeUp(d, p); return Object.assign(buildSurface(q.dec, q.photo), { part: q.part, box: q.box });
   }
 }

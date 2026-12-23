@@ -1,6 +1,6 @@
 // Things that live on the contours. Everything else stays dark.
 // Drawn into a small canvas whose red, green and blue mean "pearl", "main colour" and "accent"; the engine tints and lights them.
-import { Contours } from './contours.js';
+import { contoursOf } from './lay.js';
 
 const TAU = Math.PI * 2, R = Math.random, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, ss = (a, b, x) => { x = cl((x - a) / (b - a)); return x * x * (3 - 2 * x); }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const KIND = { 8: 'serpent', 9: 'ghosts', 10: 'ivy', 11: 'strider', 12: 'shoal', 13: 'struck', 14: 'codered', 18: 'opus', 19: 'pillars', 20: 'overgrowth', 21: 'rosettes', 22: 'cascade', 23: 'drafting', 25: 'ascent' };
@@ -10,7 +10,7 @@ export class Figures {
     this.k = w / s.mw; this.c = document.createElement('canvas'); this.c.width = w; this.c.height = Math.round(s.mh * this.k); this.x = this.c.getContext('2d'); this.s = s;
     this.live = {}; this.sparks = []; this.waves = []; this.swell = -1; this.t = 0; this.blobs = new Float32Array(64); this.blobv = new Float32Array(64); this.remap();
   }
-  remap() { this.K = new Contours(this.s); this.live = {}; this.sparks = []; this.waves = []; const h = Float32Array.from(this.K.H).sort(); this.h0 = h[(h.length * .3) | 0]; this.h1 = h[(h.length * .97) | 0]; }
+  remap() { this.K = contoursOf(this.s); this.live = {}; this.sparks = []; this.waves = []; const h = Float32Array.from(this.K.H).sort(); this.h0 = h[(h.length * .3) | 0]; this.h1 = h[(h.length * .97) | 0]; }
   get empty() { return !this.K.all.length; }
   // m: what the music is doing. on: { sceneId: weight }
   step(dt, m, o, on) {

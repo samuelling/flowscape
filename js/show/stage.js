@@ -1,6 +1,6 @@
 // The big scenes. Everything here happens in the room, not on a picture of it: each wall knows where it stands, so lamps hang in the air, pieces fall out towards you,
 // and whatever is drawn "behind" the wall is seen through it from where the camera stood, round a corner too.
-import { Contours } from '../contours.js';
+import { contoursOf } from '../lay.js';
 import { Structure } from '../structure.js';
 
 export const NOISE = `
@@ -45,7 +45,7 @@ export class Stage {
     const { lo, hi } = e.way; this.box = [lo[0], lo[1], hi[0], hi[1]]; this.cn = null;
   }
   // the lines on the wall and the shapes they make, worked out when somebody first asks
-  get K() { this.lines ||= {}; return this.lines.K ||= this.e.figs?.K || new Contours(this.S); }
+  get K() { this.lines ||= {}; return this.lines.K ||= contoursOf(this.S); }
   get Z() { this.lines ||= {}; return this.lines.Z ||= this.e.figs?.Z || new Structure(this.K, this.S); }
   // surface pixels to p, and back
   p(x, y) { return [(x / this.S.mw - .5) * this.e.asp, y / this.S.mh - .5]; }

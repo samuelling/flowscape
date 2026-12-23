@@ -37,6 +37,7 @@ export class Arena {
     // a gate is a smooth way cut through, as wide all along
     const g = this.gate || SHIP / CELL * 2.5, cut = way => { let P = way; for (let t = 0; t < 14; t++) P = P.map((p, i) => i && i < P.length - 1 ? [(P[i - 1][0] + p[0] * 2 + P[i + 1][0]) / 4, (P[i - 1][1] + p[1] * 2 + P[i + 1][1]) / 4, p[2]] : p); const tight = P.map((_, i) => way.slice(Math.max(0, i - 7), i + 8).some(q => q[2])); for (let i = 0; i < P.length; i++) { if (!tight[i]) continue; for (let v = Math.max(0, P[i][1] - g - 3 | 0); v <= Math.min(h - 1, P[i][1] + g + 3); v++) for (let u = Math.max(0, P[i][0] - g - 3 | 0); u <= Math.min(w - 1, P[i][0] + g + 3); u++) { const j = v * w + u; o[j] = Math.max(o[j], Math.min((g - Math.hypot(u + .5 - P[i][0], v + .5 - P[i][1])) * CELL, lit[j] > .98 ? 1 : (lit[j] * 2 - 1) * CELL * 1.2)); } } }; for (const way of this.gates) cut(way);
     // Last word: measured exactly, can a ship really get everywhere? Whatever is cut off gets a gate of its own, and what can't have one is closed
+    if (this.rooms) return o;   // every place is kept, whether or not one can get there
     if (this.seal) { const p = pieces(Uint8Array.from(o, v => v > this.seal ? 1 : 0), w, h), main = p.L.reduce((a, q) => q.length > a.length ? q : a, []); this.seat = new Uint8Array(n); for (const j of main) this.seat[j] = 1; const s = far(this.seat, w, h); for (let j = 0; j < n; j++) if (s[j] * CELL > this.seal + CELL * 1.5) o[j] = Math.min(o[j], this.seal + CELL * 1.5 - s[j] * CELL); return o; }   // no gates here: what can't be reached is closed
     const need = SHIP * 1.55; for (let pass = 0; pass < 12; pass++) {
       const p = pieces(Uint8Array.from(o, v => v > need ? 1 : 0), w, h); if (!p.L.length) break; const main = p.L.reduce((a, q, i) => q.length > p.L[a].length ? i : a, 0), other = p.L.map((q, i) => [q.length, i]).filter(([l, i]) => i !== main && l > this.room * .004).sort((a, b) => b[0] - a[0])[0]; this.seat = Uint8Array.from(p.lab, v => v === main ? 1 : 0); if (!other) break;
@@ -46,7 +47,7 @@ export class Arena {
     return o;
   }
   // the same wall with another choice of what stands on it. lines: traced edges that are solid; whole: every solid cell; seal: how wide something has to be to be let in
-  recast(S, lines, whole, seal) { const T = Object.create(Object.getPrototypeOf(this)); Object.assign(T, this, { lines, whole, gates: [], gate: 0, pass: null, sum: null, seal, tight: seal * 1.05 }); T.sdf = T.exact(S); return T; }
+  recast(S, lines, whole, seal, rooms = false) { const T = Object.create(Object.getPrototypeOf(this)); Object.assign(T, this, { lines, whole, gates: [], gate: 0, pass: null, sum: null, seal, rooms, tight: seal * 1.05 }); T.sdf = T.exact(S); return T; }
   idx(x, y) { return clamp((y + .5) * this.h | 0, 0, this.h - 1) * this.w + clamp((x / this.asp + .5) * this.w | 0, 0, this.w - 1); }
   build(C, S, inside, relief) {
     const { w, h } = this, n = w * h, wall = new Uint8Array(n), X = w / S.mw, Y = h / S.mh, dot = (x, y, r) => { for (let v = Math.floor(y - r); v <= y + r; v++) for (let u = Math.floor(x - r); u <= x + r; u++) if (u >= 0 && v >= 0 && u < w && v < h && (u + .5 - x) ** 2 + (v + .5 - y) ** 2 <= r * r) wall[v * w + u] = 1; };

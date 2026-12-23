@@ -1,7 +1,7 @@
 // Finds the walls of a room in a scan, and lays them flat.
 // Seen from one side, every flat surface shifts the projector's picture by a rule of its own. Take the largest one's rule away, and what is left (d) is a plain slope over each of the others,
 // whatever the lenses and wherever things stand. So a room is a few slopes, and two walls meet exactly where their slopes agree. Lenses only matter afterwards, for turning slopes into angles and lengths.
-import { applyH, percentile, relief } from './decode.js';
+import { applyH, percentile, relief, closeUp } from './decode.js';
 import { heights, eigen } from './deep.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]), unit = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -134,7 +134,7 @@ export function unfold(s) {
 export function refold(s) { const f = s.flatOf; if (!f) return s; const R = s.room, m = new Uint8Array(f.mw * f.mh); for (let y = 0; y < f.mh; y++) for (let x = 0; x < f.mw; x++) { const p = flatten(R, (x + .5) / f.mw, (y + .5) / f.mh), X = p[0] * s.mw | 0, Y = p[1] * s.mh | 0; if (X >= 0 && Y >= 0 && X < s.mw && Y < s.mh && s.mask[Y * s.mw + X] > 127 && f.surf[(y * f.mw + x) * 4 + 2]) m[y * f.mw + x] = 255; } return { ...f, mask: m, unfolded: s }; }
 
 // Turn what a scan decoded into a surface. build gets the heights to use, or nothing where the wall is simply a wall
-export function surfaceOf(dec, build) { let rel = null, R = null; try { rel = heights(dec); R = findRoom(dec, rel); if (R) { rel = reliefOf(dec, R, rel); R.tall = rel.tall; } } catch (e) { console.warn('no corner', e); R = null; } const s = build(R ? rel : null); if (!R) return s; s.room = R; try { return unfold(s); } catch (e) { console.warn('not laid flat', e); delete s.room; return s; } }
+export function surfaceOf(dec, build, photo = null, tint = null) { let rel = null, R = null; try { rel = heights(dec); R = findRoom(dec, rel); if (R) { rel = reliefOf(dec, R, rel); R.tall = rel.tall; } } catch (e) { console.warn('no corner', e); R = null; } if (!R) { const q = closeUp(dec, photo, tint); return Object.assign(build(null, q), { part: q.part, box: q.box }); } const s = build(rel, { dec, photo, tint }); s.room = R; try { return unfold(s); } catch (e) { console.warn('not laid flat', e); delete s.room; return s; } }
 
 // What was found, in words
 export function describe(R) { if (!R) return ''; const c = R.kind.filter(k => k === 'ceiling').length, f = R.kind.filter(k => k === 'floor').length, w = R.m - c - f, L = [w > 1 ? ['', '', 'two walls', 'three walls', 'four walls'][w] : w ? 'a wall' : '', c ? 'the ceiling' : '', f ? 'the floor' : ''].filter(Boolean); return L.length > 2 ? L[0] + ', ' + L[1] + ' and ' + L[2] : L.join(' and '); }

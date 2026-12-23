@@ -92,10 +92,13 @@ function fitBare() { fit($('#stage'), 2200); whole(bare); }
 function openBare() { closeLight(); dropRoom(); S.pretend = false; S.surface = null; S.kind = 'bare'; const c = fresh(); fit(c, 2200); E = bare = new Engine(c, { simW: 240, state: { ...look } }); fitBare(); E.start(60); wire(E); if (!store.get('sky', null)) sky.up = true; sky.camFov = 45; go('stars'); }
 const flat = () => S.kind === 'bare' || !!E?.ident;
 
+// how wide a view the scanned picture is, in degrees: the camera's, less what was cut away round the light
+const angle = (full, s) => { sky.full = full || 66; sky.camFov = 2 * Math.atan((s?.part || 1) * Math.tan(sky.full * Math.PI / 360)) * 360 / 2 / Math.PI; };
+
 // a demo room, with the exact answer a perfect scan would give
 function demo(id) {
   closeLight(); S.kind = 'demo'; S.pretend = true; S.set = id; S.haloed = false; S.undo = []; E = makeRoom(id); wire(E); const k = room.known(); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
-  const sp = SPACES.find(x => x.id === id), asp = room.w / room.h; sky.camFov = 2 * Math.atan(asp / Math.min(sp.fov, asp * sp.tall)) * 180 / Math.PI; if (S.mode === 'stars') sky.up = !!sp.up; go(MODES[S.mode].step);
+  const sp = SPACES.find(x => x.id === id), asp = room.w / room.h; angle(2 * Math.atan(asp / Math.min(sp.fov, asp * sp.tall)) * 180 / Math.PI, k); if (S.mode === 'stars') sky.up = !!sp.up; go(MODES[S.mode].step);
 }
 function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; if (videoEl) e.setVideo(videoEl); }
 
@@ -223,7 +226,7 @@ async function doScan(deep) {
     if (cancel) throw new Error('cancelled');
     eye = S.pretend ? room.eye : new CameraEye(cam, deep ? 1920 : 1280);
     const { surface } = await scan(E, eye, { ...scanOpt, deep, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
-    S.surface = surface; S.noscan = false; if (!S.pretend) sky.camFov = 66; S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
+    S.surface = surface; S.noscan = false; angle(S.pretend ? sky.full : 66, surface); S.haloed = false; S.undo = []; E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
