@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -32,6 +32,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Carom | | Each half of the glass is a flipper. A push at the phone is a push at the table | Shove |
 | Moths, with the light | The light on the wall | A flash that lights all of it once | |
 | Moths, as a moth | The wall is drawn on the phone, with you on it. Touch where you want to fly | Let go to sit still | |
+| Wanderers | The wall is drawn on the phone. Touch the end of a ledge, and what fits there shows on both | Let go, and it is built. Tap it for it back | Bridge, Ladder, Umbrella, Sign, Open the door, Faster, Again |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -146,6 +147,22 @@ Hide and seek for one to eight. Flames burn on the real ledges of the wall. One 
 | `moths/play.js` | Who sits where, what each phone is told, the card |
 | `moths/sound.js` | Wings (recorded cloth and paper, beaten as fast as wings beat), crickets that stop when the light comes near, a heartbeat when one of them is close to a flame |
 | `join/moth.js` | The wall on the phone of a moth |
+
+### Wanderers
+
+A small door opens somewhere on the wall, and one after another they come out with their lanterns and walk along whatever is really there: the top of a frame, a shelf, the edge of a panel. They turn round where something stands in the way and walk off the end where nothing does, and a long fall puts a lantern out. Bridges, ladders, umbrellas and signs, a few of each, bring them to the warm door. One player, or everybody together with mouse, controller, hands and phones.
+
+**What a level is.** `Land` in `wanderers/road.js` picks out every real edge one can stand on, says where each one ends and whether it ends at a wall or at a drop, and adds a few ledges of light where the wall is bare. For every end it works out what would fit there: a bridge to another ledge within reach, a ladder up or down, an umbrella. `Level.roads` then goes through every way of getting about with those, and a level is one of these roads: a door, a home, and the number of things it takes to get from one to the other. That number is the grade: one at the start, five by level ten. Spares get fewer, and wind, rising water and ledges that are only solid while somebody's light is on them come in one at a time.
+
+**The game walks it first.** `make` tries up to ninety walls full of ledges for each level, lets a whole procession walk the best of them with everything in place, and again with nothing, and keeps only what works with help and fails without. It looks at the levels before, so that no road comes twice. The same wall always has the same levels, and remembers how far you got.
+
+| File | Job |
+| --- | --- |
+| `wanderers/road.js` | Ledges, roads, levels, and those who walk them |
+| `wanderers/view.js` | Cloaks and lanterns that light the relief beside them, the two doors, water and wind, the tray |
+| `wanderers/play.js` | Who points where, what fits there, stars, what each phone is told |
+| `wanderers/sound.js` | Small feet on wood and stone, and a note of the chord for everybody who gets home |
+| `join/wander.js` | The wall as a drawing on the phone, and the things to build with |
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
