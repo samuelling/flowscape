@@ -2,6 +2,9 @@
 name = "flowscape-look"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+# one address, and none for older versions
+workers_dev = true
+preview_urls = false
 
 [vars]
 # the sites that may ask
