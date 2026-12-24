@@ -3,7 +3,7 @@
 //
 // a: what the app lends it. S (the app's state), store, look, ear, remote, editor, go, demo, render, and pieces of its cards.
 const PICKS = [26, 37, 27, 38, 10, 2];   // six scenes that have little in common
-const SOUNDS = { exhibit: ['ascent', 'chamber', 'frisky', 'guitar', 'orbit'], stars: ['orbit', 'frisky', 'ascent', 'chamber'] };
+const SOUNDS = { exhibit: ['ascent', 'slow', 'ground', 'day', 'stoop'], stars: ['orbit', 'frisky', 'ascent', 'slow'] };
 const NEED = { gear: 'place', stand: 'light', light: 'light', camera: 'eye', eye: 'eye', scan: 'scan', glow: 'shape', scene: 'flow', sound: 'music', look: 'flow', touch: 'flow', here: 'stars', up: 'stars', night: 'stars', done: 'flow' };
 const SEE = { gear: 'gear', stand: 'projector', light: 'cable', camera: 'camera' };   // which picture of the set-up guide stands beside the words
 
