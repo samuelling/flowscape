@@ -46,7 +46,9 @@ export class Gate extends DurableObject {
 // how large a JPEG really is, whatever anybody says about it; null for anything that isn't one
 export function sizeOf(b) { if (b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null; for (let i = 2; i + 9 < b.length;) { if (b[i] !== 0xff) return null; const m = b[i + 1]; if (m === 0xff) { i++; continue; } if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { h: b[i + 5] << 8 | b[i + 6], w: b[i + 7] << 8 | b[i + 8] }; if (m === 0xd9 || m === 0xda) return null; i += 2 + (b[i + 2] << 8 | b[i + 3]); } return null; }
 const bytes = s => { try { const t = atob(s), o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i); return o; } catch { return null; } };
-const person = req => mark(`${dayOf(Date.now())}|flowscape|${req.headers.get('cf-connecting-ip') || 'nobody'}`);
+// a home with the newer, long addresses has a whole street of them, one for every device and a new one every day: the first half is the home
+export const home = ip => { if (!ip.includes(':')) return ip; const [a, b] = ip.split('::').map(s => s ? s.split(':') : []); return (b ? [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b] : a).slice(0, 4).map(s => s.replace(/^0+(?=.)/, '')).join(':'); };
+const person = req => mark(`${dayOf(Date.now())}|flowscape|${home(req.headers.get('cf-connecting-ip') || 'nobody')}`);
 
 export default {
   async fetch(req, env) {

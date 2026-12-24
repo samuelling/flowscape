@@ -14,7 +14,7 @@ DOLLARS_PER_MONTH = "75"
 # what Claude costs for a million tokens, read and written (Opus 5.6). If the model in js/ask.js changes, so do these
 DOLLARS_PER_MILLION_IN = "4"
 DOLLARS_PER_MILLION_OUT = "20"
-# How many looks there are. One costs about ten cents, at the very most twenty
+# How many looks there are. One costs about three cents, at the very most twenty
 LOOKS_PER_PERSON = "3"    # a day
 LOOKS_PER_HOUR = "12"     # for everybody together
 LOOKS_PER_DAY = "30"      # for everybody together; then it is closed until nine in the morning, Eastern time

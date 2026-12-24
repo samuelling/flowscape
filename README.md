@@ -48,7 +48,7 @@ There are two ways for a thing to get its name.
 
 What is asked, and how the answer is checked, is all in `js/ask.js`: only kinds, music and palettes the app knows, only places inside the picture, and everything Claude writes is shown as plain text, never as part of the page. It is told to leave out people and animals.
 
-**Whose key.** The app walks you through making one, four steps, with a spending limit before the key. A key of your own stays in your browser, until the tab is closed or for as long as you like, and goes with the photo straight to Anthropic and nowhere else: not to FlowScape, not to a paired phone, not into a saved scan. Kept for good, it lies in the browser's storage for linglab.org, which Sam's other pages there share. One look costs about ten cents. Without a key, a few looks a day go by way of FlowScape's own helper, which has Sam's, up to $75 a month for everybody together ([`worker/`](worker/)).
+**Whose key.** The app walks you through making one, four steps, with a spending limit before the key. A key of your own stays in your browser, until the tab is closed or for as long as you like, and goes with the photo straight to Anthropic and nowhere else: not to FlowScape, not to a paired phone, not into a saved scan. Kept for good, it lies in the browser's storage for linglab.org, which Sam's other pages there share. One look costs about three cents. Without a key, a few looks a day go by way of FlowScape's own helper, which has Sam's, up to $75 a month for everybody together ([`worker/`](worker/)).
 
 ## A phone is the remote, and a laser pointer
 
