@@ -380,6 +380,18 @@ Two choices are made here that the app leaves to you. The weather picks the scal
 
 **Ascent** was written for FlowScape (`js/scores/ascent`). It moves in long journeys: wide synth pads drift, something stirs, an arpeggio climbs, everything holds its breath, and it arrives in a major key. `compose.js` writes it a beat at a time from a seed: chord paths chosen by how far the new key lies above the old one, voicings found by searching for the smoothest way from the last chord, a bass that is often silent, and drums that are rare. `dsp.js` is the instrument, all synthesized: pads, a formant choir, plucks, glass bells, bass, a lead, a modelled drum and cymbal, and a feedback-network reverb that can fold in its own octave. The light (`js/dawn.js`) doesn't guess from the sound. It reads the same page, so each note lands on the wall as it is heard, high notes high up. Under the stars, they go out one by one as the music holds its breath, and more come back than were there. "Climb now", the C key or △ on a controller sends it up at the next beat.
 
+More pieces are being written for the wall. Each is a folder with a `compose.js`, which writes it a beat at a time from a seed, and all of them are played by one instrument, the studio.
+
+- **Slow Weather** (`js/scores/slow`): loops of tape, each with one phrase on it and none as long as another, so what they say to one another is never said twice. A soft grand piano at half speed, voices that hold one note each, a Rhodes in a long echo, bowed metal and glass, and real weather outside. Every few minutes the weather changes to one that shares most of its notes.
+
+The studio (`js/scores/studio`):
+
+| File | Job |
+| --- | --- |
+| `core.js` | The instrument, in an audio worklet: a desk of strips, a player for recordings, a synthesizer, clouds of grains, a string ensemble, a tape echo, a large room and a small one, a limiter. It runs in Node too, so a piece can be played through and measured without a browser |
+| `page.js` | What every composer has in common: repeatable chance, a clock that may breathe, chords and voice leading, and where in its journey the music is |
+| `score.js` | Runs the page two seconds ahead of the sound and tells the light about every note at the moment it is heard |
+
 Six engines from Sam's other apps play in all three modes (`js/scores`), and Ambit plays in Stars. There the music box is pinned with the bright stars overhead.
 
 ## Credits
@@ -390,6 +402,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- Instruments in Slow Weather: VCSL (grand piano, bowed vibraphone, wine glasses, hand chimes, organ pedals) and VSCO 2 CE (contrabass, flute), all CC0. The Rhodes is based on [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) by Jeffrey Learman ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): single notes, shortened and leveled. Its weather: danialarcon0698 (rain), kijjaz (the sea), kvgarlic (crickets), Maxyspb (birds) and teadrinker (a brook) on Freesound, all CC0, by way of FSD50K. Its voices are Echo's choir.
 - Music engines: see `js/scores/vendor/README.md`.
 
 ## How it works
