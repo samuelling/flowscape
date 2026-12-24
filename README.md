@@ -250,6 +250,12 @@ In Chrome on a computer, "Use the controller's touchpad, light and triggers" on 
 
 41,487 stars in their own colors, the planets, the Moon in its phase, the Milky Way and the meteor showers of the date, all placed for a latitude, longitude and time. So are the satellites: every active one above the horizon, moving as it really moves, brighter while the Sun is on it, with the space stations named. Sources and accuracy are in [stars/README.md](stars/README.md).
 
+### What happens up there
+
+The sky doesn't stand still for long. By itself every few minutes, or when somebody asks (**What happens** on the Sky card, V, triangle, or the phone), one of these begins (`stars/happen.js`):
+
+- **Lift off** (`stars/voyage.js`): every star has its real distance, so the ship flies out among them. The constellations come apart, one great star of the season fills the wall and rakes its light over the relief, then the whole Galaxy lies below with home marked in it, and the figures close up again on the way back. Under Ascent it reaches the star exactly when the music arrives.
+
 ### Ambit under the stars
 
 Sam's four ambient instruments ([Orbitakt](https://github.com/samuelling/orbitakt), and Aether, Bellweathered and Leitmotif from [Ambit](https://github.com/samuelling/aether)) play whatever sky is showing (`js/scores/ambit`, drawn by `stars/lights.js`). Their synths are carried over from Swift number for number, and they keep the app's division of labour and its mix pad.

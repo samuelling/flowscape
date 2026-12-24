@@ -190,3 +190,5 @@ body[data-mode=stars] .part{grid-template-columns:56px minmax(0,1fr) 16px}body[d
 @media (prefers-reduced-motion:reduce){.walk[data-walk=done] :is(#modes,#editb,#pairb,#shop),.ticks .on i{animation:none!important}}
 .walk .join{grid-template-columns:148px minmax(0,1fr)}.walk .join canvas{width:148px;height:148px}#card .row+h3{margin-top:20px}
 .points+.small{margin-top:12px!important}
+
+.row.top{margin:2px 0 14px}
