@@ -51,6 +51,7 @@ const front = d => d / THROW, LOOK = {
   scan: { p: 'scan', lamp: .02, hemi: .12, rim: .10, beam: 4.6, at: () => [0, 1.24, .3], az: 8, el: 2, fov: 56, w: d => front(d) * 1.10, h: d => front(d) * .72 },
   pick: { p: 'pick', lamp: .02, hemi: .20, rim: .16, beam: 3.4, at: () => [0, 1.25, .3], az: 6, el: 2, fov: 56, w: d => front(d) * 1.04, h: d => front(d) * .66 },
   flow: { p: 'flow', lamp: .01, hemi: .10, rim: .12, beam: 7, at: () => [0, 1.25, .3], az: 5, el: 2, fov: 56, w: d => front(d) * 1.06, h: d => front(d) * .68, gone: true },
+  key: { p: 'flow', lamp: .03, hemi: .20, rim: .2, beam: 6, at: () => [0, 1.25, .3], az: -9, el: 4, fov: 56, w: d => front(d) * 1.12, h: d => front(d) * .74, gone: true },
   more: { p: 'night', lamp: .05, hemi: .42, rim: .4, beam: 5.5, cone: .05, at: () => [0, 1.95, .5], az: 7, el: -14, fov: 66, dist: 4.3, w: 1, h: 1, gone: true },
 };
 const now = {}; let V = null, last = 0, shown = '', busy = 0;

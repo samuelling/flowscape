@@ -95,7 +95,7 @@
 <li><b>Nobody moves or crosses the light</b> for about 40 seconds.</li>
 <li>A rising chime means it worked.</li>
 </ul>
-<details><summary>Should Claude look at the room?</summary><p>There is a switch for it on the scan’s card. If it is on, one plain photo goes to Claude as the scan begins. Claude names what is there and gives each thing something to do: candles burn, the clock shows its works, birds fly out of a painting. It needs a key, and FlowScape walks you through making one. The scan itself is the same with it or without.</p></details>
+<details><summary>Should Claude look at the room?</summary><p>There is a switch for it on the scan’s card. If it is on, one plain photo goes to Claude as the scan begins. Claude names what is there and gives each thing something to do: candles burn, the clock shows its works, birds fly out of a painting. The scan itself is the same with it or without. <a href="#key">Use your own API key</a></p></details>
 <details><summary>“The camera could not see the stripes”</summary><p>Darken the room, check that the camera faces the lit area, or move the projector closer.</p></details>
 <details><summary>“Something moved”</summary><p>Steady the camera and the projector, then scan again. A tripod on a bouncy floor is the usual cause.</p></details>
 <details><summary>“The camera’s picture kept arriving late”</summary><p>A webcam on a hub shares its line. Plug it straight into the computer. An iPhone chosen under <i class="b">This&nbsp;computer’s</i> sends its picture over Wi-Fi: choose <i class="b">My&nbsp;phone</i> instead, and nothing has to be sent.</p></details>
@@ -130,6 +130,20 @@
 <details class="win"><summary>It stutters</summary><p>Many laptops have two graphics chips, and Windows may give Chrome the slower one. Open Settings &gt; System &gt; Display &gt; Graphics, choose Google Chrome, set it to <b>High performance</b>, then close Chrome and open it again. In Chrome’s own settings, under System, graphics acceleration has to be on.</p></details>
 <details class="win"><summary>A scene takes a while to appear</summary><p>The first time a scene is chosen, Windows has to prepare it for your graphics chip. After that it starts at once.</p></details>
 <details><summary>I closed or refreshed the page</summary><p>Open the light window again, go through to Scan and press <b>Use the last scan</b>. It fits as long as nothing has moved.</p></details>
+</section>
+
+<section class="step" id="key" data-name="Claude"><h1>Use your own Claude key</h1>
+<p>You can skip this one. Everybody gets a few looks a day on FlowScape’s own key. With an API key of your own, Claude can look at your room at every scan, for about three cents a time.</p>
+<ul class="do">
+<li><b>Open an API account</b> at <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a>, if you don’t have one. It’s separate from the Claude app, and it bills by use.</li>
+<li><b>Put in a little.</b> On <a href="https://platform.claude.com/spending/billing" target="_blank" rel="noopener">Billing</a>, buy $5 of credits and leave auto-reload off.</li>
+<li><b>Put a lid on it.</b> On <a href="https://platform.claude.com/spending/spend-limits" target="_blank" rel="noopener">Spend limits</a>, set the most you ever want to pay in a month.</li>
+<li><b>Make the key.</b> On <a href="https://platform.claude.com/keys/api-keys" target="_blank" rel="noopener">API keys</a>, press <b>Create key</b> and call it FlowScape. Link it to yourself, and choose the <b>Default</b> workspace as its scope. Copy it right away: it’s shown only once.</li>
+<li><b>Paste it.</b> On the computer with the projector, <a href="../#key">open FlowScape’s key window</a>, choose <i class="b">I have a key</i> and paste it there. FlowScape tests it for you, and that costs nothing.</li>
+</ul>
+<details><summary>Where does my key go?</summary><p>It stays in your browser and goes only to Anthropic. FlowScape never gets it, and neither do your phone or a saved scan. On a computer other people use, choose <i class="b">Until I close this tab</i>.</p></details>
+<details><summary>I have a Max, Ultra or Team plan</summary><p>Some API use is included each month. You claim it by linking your API account to the plan, under Billing in the Claude app’s settings.</p></details>
+<details><summary>How do I take it away again?</summary><p>Open the same window and press <i class="b">Forget it here</i>. To make the key useless everywhere, delete it on the API keys page.</p></details>
 </section>
 
 <section class="step" id="more" data-name="More"><h1>Then try these</h1>
