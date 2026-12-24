@@ -6,6 +6,11 @@ compatibility_date = "2026-12-01"
 [vars]
 # the sites that may ask
 ALLOWED_ORIGINS = "https://linglab.org,https://samuelling.github.io"
+# What all the looks of a calendar month may cost together. It adds up what each one really came to, and closes until the first when another might go over
+DOLLARS_PER_MONTH = "75"
+# what Claude costs for a million tokens, read and written (Opus 5.6). If the model in js/ask.js changes, so do these
+DOLLARS_PER_MILLION_IN = "4"
+DOLLARS_PER_MILLION_OUT = "20"
 # How many looks there are. One costs about ten cents, at the very most twenty
 LOOKS_PER_PERSON = "3"    # a day
 LOOKS_PER_HOUR = "12"     # for everybody together
