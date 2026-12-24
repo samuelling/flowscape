@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -60,6 +60,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Swing | The whole phone is one button | Hold: her silk catches an edge. Let go: she flies | Again |
 | Vines | A thumb anywhere on the glass says which way your vine grows | A short tap, or a second finger: the leap | |
 | Prism | The light on the wall | Hold the lamp, a mirror or the prism, and it looks where you point | Show a way, Next one |
+| Downhill | Tilt the phone like a tray, and your marble rolls that way | Tap anywhere: a hop. Again in the air: a slam | |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -240,7 +241,25 @@ A lamp stands on a real ledge, and crystals hang from the edges. One ray of ligh
 | `prism/play.js`, `prism/sound.js` | Hands, puzzles in a row and how far you got on this wall; every crystal that is awake hums a note of the chord on the rim of a glass |
 | `prism/make/` | The traced flecks |
 
-`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines and Prism share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
+### Downhill
+
+A marble race down the wall, one to eight players, one phone each. Tilt to roll, tap to hop, tap again in the air to slam: that throws everybody near about, and breaks the thin glass, under which there is a short cut. Bells stand in the way, golden bars push. At the bottom a lift takes everybody up again for the next lap; in a room with a corner it runs up the corner. There is a new course after every race, and ten points win the cup. Alone, one races the wall's own marbles.
+
+**Real edges are the track.** `downhill/track.js` takes every ledge, roof, handrail and sofa back on the wall, whatever its slope, and lays some hundreds of ways down from one to the next, with bars of light and half-pipe turns in between, and round the rims of things that stand in the way. The best have the most of the real wall in them and make use of all of it. Then each is rolled down once by a marble with nobody at its hand, and where the way forks at a corner two are picked that take the same time. At last marbles rain on it from everywhere, and a ledge on which one of them comes to rest is taken out. That is worked out during the race before, a few thousandths of a second at a time.
+
+**The marbles** are solid balls with grip and spin, 240 small steps a second, and tilting the phone tilts gravity, for one's own marble only. Whoever is behind rolls a little more easily.
+
+**The course is a marimba.** Every bar has a note of the chord the score is playing, high ones high up on the wall, and lights up in the color of whoever rolls over it. On a real edge one hears the rolling itself.
+
+| File | Job |
+| --- | --- |
+| `downhill/track.js` | Real ledges, ways down between them, turns, loops round real things, the gutter and the lift |
+| `downhill/race.js` | Touching, rolling, hopping, slamming; laps, places and points; the wall's own marbles; choosing a course |
+| `downhill/view.js`, `downhill/marbles.js` | Bars, half pipes, the lift, bells, and glass marbles one can look through |
+| `downhill/play.js`, `downhill/sound.js` | Hands, what comes next, what the phones hear; marimba, kalimba, glass, and something that really rolled |
+| `join/tilt.js` | The phone as a tray with a marble on it |
+
+`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism and Downhill share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
@@ -320,7 +339,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 ## Credits
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
-- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64 on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
+- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64, and what rolls in Downhill: domestophonics, all on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
