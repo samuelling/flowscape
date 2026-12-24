@@ -47,7 +47,7 @@ export const SHELVES = [
   ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22]],
   ['Alive', 'They land, climb and hide on what is really there.', [37, 33, 12, 8, 11, 9, 10, 20, 4]],
   ['Light', 'Light that knows the shape of things.', [27, 30, 7, 13, 15, 14]],
-  ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 41, 40]],
+  ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 41, 40]],
   ['Drawn', 'Your own edges, drawn over and built on.', [18, 19, 23, 21, 16]],
   ['Trance', 'Patterns that grow out of every real outline.', [17, 2, 1, 0, 3, 5, 6]],
 ], ORDER = SHELVES.flatMap(q => q[2]);

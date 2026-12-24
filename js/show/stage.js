@@ -34,19 +34,25 @@ const SPARK_F = `in vec2 q; in vec4 c; out vec4 o; void main(){ float x=max(0.,a
 export class Stage {
   constructor(e) { this.e = e; this.G = e.gl; this.g = e.gl.g; this.P = {}; this.on = new Map(); this.q = 1; this.ms = 12; this.since = 26; this.wind = 0; this.ago = 99; this.vao = this.g.getParameter(this.g.VERTEX_ARRAY_BINDING); this.prog('copy', COPY); }
   static early = [[COPY], [DOWN], [UP], [SPARK_F, SPARK_V]];
-  close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); this.G.free(this.lines?.B?.tex); return null; }
+  close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); this.G.free(this.lines?.B?.tex); this.G.free(this.lines?.F?.tex); return null; }
   prog(name, fs, vs) { return (this.G.made ||= {})[name] ||= this.G.prog(fs, vs); }   // kept with the canvas, so coming back costs nothing
   // the wall, as this needs it
   meet() {
     const e = this.e, S = e.surface; if (this.S === S) return; for (const s of this.on.values()) s.free?.(); this.on.clear(); this.S = S; const G = this.G, n = S.mw * S.mh, w = new Uint8Array(n * 4), R = this.R = S.wall ? S.room : null;
     if (R) { const W = S.wall.slice(), Q = []; for (let j = 0; j < n; j++) if (W[j] !== 255) Q.push(j); for (let h = 0; h < Q.length; h++) { const j = Q[h], x = j % S.mw; for (const k of [x ? j - 1 : -1, x < S.mw - 1 ? j + 1 : -1, j - S.mw, j + S.mw]) if (k >= 0 && k < n && W[k] === 255) { W[k] = W[j]; Q.push(k); } } for (let j = 0; j < n; j++) w[j * 4] = W[j] === 255 ? 0 : W[j]; }
     G.free(this.wall); this.wall = G.tex({ w: S.mw, h: S.mh, data: w, filter: 'NEAREST' }); const L = R?.place || [{ O: [0, 0, 1.7], A: [1, 0, 0], C: [0, 1, 0], n: [0, 0, -1], d: 1.7 }], f = k => new Float32Array([0, 1, 2, 3].flatMap(i => (L[i] || L[0])[k])); this.walls = L; this.m = L.length; this.where = w;
-    this.U = { uWall: this.wall, uWs: [S.mw, S.mh], uSt: [1 / S.mw, 1 / S.mh], uO: f('O'), uA: f('A'), uC: f('C'), uN: f('n'), uEye: [0, 0, 0] }; this.tall = R ? Math.max(.02, Math.min(.35, R.tall || .1)) : .085; G.free(this.lines?.B?.tex); this.lines = null;
+    this.U = { uWall: this.wall, uWs: [S.mw, S.mh], uSt: [1 / S.mw, 1 / S.mh], uO: f('O'), uA: f('A'), uC: f('C'), uN: f('n'), uEye: [0, 0, 0] }; this.tall = R ? Math.max(.02, Math.min(.35, R.tall || .1)) : .085; G.free(this.lines?.B?.tex); G.free(this.lines?.F?.tex); this.lines = null;
     const { lo, hi } = e.way; this.box = [lo[0], lo[1], hi[0], hi[1]]; this.cn = null;
   }
   // the lines on the wall and the shapes they make, worked out when somebody first asks
   get K() { this.lines ||= {}; return this.lines.K ||= contoursOf(this.S); }
   get Z() { this.lines ||= {}; return this.lines.Z ||= this.e.figs?.Z || new Structure(this.K, this.S); }
+  // Things with an outline of their own that stand out, however little: a clock, a frame, a plate. Each pixel says which one it belongs to (0: none), the smallest on top, so that what grows or flies behind them is hidden by them
+  get front() {
+    this.lines ||= {}; if (this.lines.F) return this.lines.F; const S = this.S, w = S.mw, h = S.mh, d = new Uint8Array(w * h * 4), T = Math.PI * 2; let n = 0;
+    for (const l of [...this.Z.loops].sort((a, b) => b.m - a.m)) { const at = a => { const k = ((a / T * 96) % 96 + 96) % 96, i = k | 0; return l.r[i] + (l.r[(i + 1) % 96] - l.r[i]) * (k - i); }, deep = q => { const L = []; for (let i = 0; i < 48; i++) { const a = i / 48 * T, r = at(a) * q, x = Math.round(l.x + Math.cos(a) * r), y = Math.round(l.y + Math.sin(a) * r), j = (y * w + x) * 4; if (x >= 0 && y >= 0 && x < w && y < h && S.surf[j + 2] > 0) L.push(S.surf[j]); } L.sort((a, b) => a - b); return L.length > 8 ? L[L.length >> 1] : null; }, a = deep(.82), b = deep(1.22); if (a === null || b === null || a - b < .014) continue; n++; const R = Math.max(...l.r) + 1; for (let y = Math.max(0, l.y - R | 0); y < Math.min(h, l.y + R); y++) for (let x = Math.max(0, l.x - R | 0); x < Math.min(w, l.x + R); x++) { const dx = x - l.x, dy = y - l.y; if (Math.hypot(dx, dy) < at(Math.atan2(dy, dx)) + .6) d[(y * w + x) * 4] = n * 20; } }
+    return this.lines.F = { d, n, tex: this.G.tex({ w, h, data: d, filter: 'NEAREST' }) };
+  }
   // surface pixels to p, and back
   p(x, y) { return [(x / this.S.mw - .5) * this.e.asp, y / this.S.mh - .5]; }
   px(x, y) { return [(x / this.e.asp + .5) * this.S.mw, (y + .5) * this.S.mh]; }

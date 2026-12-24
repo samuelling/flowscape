@@ -17,6 +17,7 @@ import { Patch } from './patch.js';
 import { Block } from './block.js';
 import { Weather } from './weather.js';
 import { Loom } from './loom.js';
+import { Foxfire } from './foxfire.js';
 export const SHOW = [
   { id: 'breach', kind: Breach, name: 'Breach', note: 'The wall cracks along its own lines, bursts open on a furnace of light, and flies back together' },
   { id: 'lanterns', kind: Lamps, name: 'Lanterns', note: 'Pierced lanterns turn in the room, and their patterns sweep over every wall' },
@@ -36,4 +37,5 @@ export const SHOW = [
   { id: 'block', kind: Block, name: 'Night block', note: 'Every ledge is a street at night. Notes light the windows, the houses hop on the kick, and the moon is the record. Made with Stoop' },
   { id: 'weather', kind: Weather, name: 'Weather', note: 'First light, mist, rain, open water, snow, evening, wind and thaw, on your own ledges. Every voice is a lamp, and every note leaves something behind. Made with Slow Weather' },
   { id: 'loom', kind: Loom, name: 'Loom', note: 'Every instrument draws its line across the wall and lights what it passes, in front of eight columns that light up in turn, a chord each. Made with Chaconne' },
+  { id: 'foxfire', kind: Foxfire, name: 'Foxfire', note: 'Mushrooms glow on your ledges, one for every note of two thumb pianos. Ferns unroll, bells hang under the shelves, and a moth flies the tune. Made with Understory' },
 ];
