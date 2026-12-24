@@ -10,7 +10,7 @@
 ## Putting it up
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages): **Create application**, **GitHub**, choose `flowscape`. The name has to be `flowscape-look`, the root directory `worker`, no build command, and `npx wrangler deploy` to deploy. From then on a change to `main` puts it up again; with `worker/*` and `js/ask.js` as the build watch paths, only one that matters to it. Or by hand: `cd worker && npx wrangler deploy`.
-2. In the [Claude Console](https://platform.claude.com/keys/api-keys): make a key called FlowScape helper for a workspace of its own, and hold that workspace to $75 a month under Spend limits. That is the second lock: the helper stops by itself before it gets there.
-3. On the Worker's **Settings**, at the very top under **Runtime variables and secrets** (not the ones further down under Builds): **Add variable**, type **Secret**, called `ANTHROPIC_API_KEY`, with that key. Until it is there the app doesn't offer the shared key at all.
+2. In the [Claude Console](https://platform.claude.com/keys/api-keys): make a workspace of its own, then a key called FlowScape helper with that one workspace as its scope (not the whole organization: such a key would have to say each time which workspace it means), and hold that workspace to $75 a month under Spend limits. That is the second lock: the helper stops by itself before it gets there.
+3. On the Worker's **Settings**, at the very top under **Runtime variables and secrets** (not the ones further down under Builds): **Add variable**. In the box called Key goes the name, `ANTHROPIC_API_KEY`; in Value goes the key itself. Tick **Secret**, then **Add variable and deploy**. Until it is there the app doesn't offer the shared key at all.
 
 To close it at any time, take the secret away. `npx wrangler dev` in this folder runs it on your own computer; keep a test key in `.dev.vars`, which is not checked in.
