@@ -42,7 +42,7 @@ export class Composer extends Page {
   }
   // the parts as the light sees them: neighbors with the same name are one part
   order(at) { this.secs = this.secs.filter(s => s.at < at).slice(-5).map(s => s.end > at ? { ...s, end: at } : s); let b = at; for (const p of this.plan.slice(this.i)) { const n = (p.bars || 8) * 3, q = this.secs.at(-1); if (q && q.name === p.name && q.end === b && b > at) q.end += n; else this.secs.push({ name: p.name, at: b, end: b + n, key: this.key, word: p.word }); b += n; } this.end = b; }
-  arc(t) { const A = super.arc(t); for (const v of this.vars) if (this.time(v.at) <= t) A.word = v.word; return A; }
+  arc(t) { const A = super.arc(t); for (const v of this.vars) if (this.time(v.at) <= t) { A.word = v.word; A.from = v.at; A.bars = v.n / 3; } return A; }
   next() { return 'next'; }
   leap(name, t) {
     this.T.length = this.b + 1; this.T[this.b] = t; this.book = []; this.vend = this.b; if (name !== 'next') { let j = this.plan.findIndex((p, i) => i >= this.i && p.name === name); if (j < 0) { this.turn(this.b); j = this.plan.findIndex(p => p.name === name); } this.i = j; } if (this.i >= this.plan.length) this.turn(this.b); else this.order(this.b);
