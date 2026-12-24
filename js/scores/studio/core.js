@@ -86,6 +86,31 @@ class Bell {
   run(n) { const T = this.d.T.sine, { ph, inc, a, dn } = this, L = this.S.L, R = this.S.R; const w = 2 ** (this.S.wob / 12); let top = 0; for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < this.n; k++) { if (a[k] < 1e-6) continue; const x = ph[k] * SIZE, j = x | 0; s += (T[j] + (T[j + 1] - T[j]) * (x - j)) * a[k]; a[k] *= dn[k]; let q = ph[k] + inc[k] * w; if (q >= 1) q -= 1; ph[k] = q; } if (this.up < 1) { this.up = Math.min(1, this.up + this.da); s *= this.up; } if (this.hold-- <= 0) this.o *= this.rel; s *= this.o; L[i] += s * this.gL; R[i] += s * this.gR; } for (let k = 0; k < this.n; k++) top = Math.max(top, a[k]); if (top * this.o < 1.5e-5) this.live = false; }
 }
 
+// ---- a voice from the west coast: one oscillator bends another, the result is folded back on itself, and a gate that closes like an eye lets it through. The louder, the brighter
+class West {
+  constructor(d) { this.d = d; this.F = [new Pole2(), new Pole2()]; this.live = false; this.p1 = 0; this.p2 = 0; }
+  // fold: how often it is folded, idx and ratio: the other oscillator, dec: how long the eye takes to close, sym: how lopsided, drop and dt: a fall onto the note
+  on(e, P, S) { const d = this.d, o = { fold: .3, idx: 0, ratio: 1.5, dec: .4, sym: 0, drop: 0, dt: .03, open: 1, g: .3, a: .0015, ...P, ...e }, pan = clamp(e.pan || 0, -1, 1); this.o = o; this.S = S; this.id = e.id; this.age = d.clock; this.live = true; this.v = e.v ?? 1; this.y = this.keep ? this.y : 0; this.up = true; this.t = 0; this.gate = (e.d || 0) * d.sr; this.p1 = 0; this.p2 = d.rnd() * (o.loose ? 1 : 0); this.lv = 0; for (const f of this.F) f.still(); this.gL = Math.cos((pan + 1) * Math.PI / 4) * 1.4142; this.gR = Math.sin((pan + 1) * Math.PI / 4) * 1.4142; }
+  off(r) { this.gate = 0; if (r) this.o = { ...this.o, dec: Math.min(this.o.dec, r) }; }
+  run(n) {
+    const { d, o, S } = this, L = S.L, R = S.R, T = d.T.sine, sr = d.sr, dt = n / sr; this.t += dt; const f = hz(o.m + S.wob + o.drop * Math.exp(-this.t / o.dt)) / sr, y0 = this.y; if (this.up) { this.y += dt / o.a; if (this.y >= 1) { this.y = 1; this.up = false; } } else if ((this.gate -= n) <= 0) this.y -= this.y * Math.min(.9, dt / (o.dec * (.30 + 1.15 * (1 - this.y) ** 1.5))); const y1 = this.y; if (!this.up && y1 < 4e-4) { this.live = false; return; }
+    const env = this.v * (.35 + .65 * y1), dep = 1 + o.fold * S.p.env.v * 5.2 * env, ix = o.idx * env / TAU * 2, sy = o.sym * o.fold * .30, fc = 70 + (o.open * S.p.cut.v * 9500) * (this.v * y1) ** 1.7; const g = wind(fc, sr); this.F[0].set(g, .62); this.F[1].set(g, .62); const v0 = this.lv, v1 = y1 ** 1.15 * this.v * o.g, dv = (v1 - v0) / n; this.lv = v1; let v = v0, p1 = this.p1, p2 = this.p2; const f2 = f * o.ratio, si = x => { x -= Math.floor(x); const z = x * SIZE, j = z | 0; return T[j] + (T[j + 1] - T[j]) * (z - j); };
+    for (let i = 0; i < n; i++) { const b = si(p2), a = si(p1 + b * ix), x = si(a * dep * .25 + sy) * .8 + a * .2; p1 += f; if (p1 >= 1) p1 -= 1; p2 += f2; if (p2 >= 1) p2 -= 1; v += dv; const s = this.F[1].low(this.F[0].low(x)) * v; L[i] += s * this.gL; R[i] += s * this.gR; } this.p1 = p1; this.p2 = p2; void y0;
+  }
+}
+
+// ---- a string, or something that behaves like one: a short noise goes round and round and loses a little each time
+class Wire {
+  constructor(d) { this.d = d; this.b = [new Float32Array(4096), new Float32Array(4096)]; this.live = false; this.ex = new Pole2(); }
+  on(e, P, S) { const d = this.d, o = { long: 3, damp: 5200, hard: .5, stiff: 0, g: .5, det: 4, ...P, ...e }, pan = clamp(e.pan || 0, -1, 1); this.o = o; this.S = S; this.id = e.id; this.age = d.clock; this.live = true; this.v = e.v ?? 1; const f = hz(o.m); this.n = [d.sr / f * 2 ** (o.det / 2400), d.sr / f * 2 ** (-o.det / 2400)]; this.w = 0; for (const b of this.b) b.fill(0); this.lp = [0, 0]; this.ap = [0, 0]; this.ax = [0, 0]; this.i = 0; this.len = Math.floor(d.sr / f * (1.2 + .8 * (1 - o.hard))) + 24; this.ex.still(); this.ex.set(wind(900 + 9000 * o.hard * (.35 + .65 * this.v), d.sr), .7); this.q = 1; this.e = 1; this.quiet = 0; this.gL = Math.cos((pan * .6 + 1) * Math.PI / 4) * 1.4142; this.gR = Math.sin((pan * .6 + 1) * Math.PI / 4) * 1.4142; this.hold = e.d === undefined ? Infinity : e.d * d.sr; }
+  off(r) { this.hold = 0; this.rel = r; }
+  run(n) {
+    const { d, o, S, b, lp, ap, ax } = this, sr = d.sr, f = hz(o.m), dull = 1 - Math.exp(-TAU * Math.min(sr * .4, o.damp * S.p.cut.v * Math.max(1, f / 200) ** .75) / sr), long = (this.hold -= n) <= 0 ? .12 : o.long * 2 ** ((60 - o.m) / 30), g = 10 ** (-3 / (long * f)), L = S.L, R = S.R, st = o.stiff, w = 2 ** (-S.wob / 12), lag = (1 - dull) / dull; let top = 0;
+    for (let i = 0; i < n; i++) { let x = 0; if (this.i < this.len) { const u = this.i / this.len; x = this.ex.low(d.rnd() * 2 - 1) * Math.sin(Math.PI * u) * 1.6; this.i++; } for (let k = 0; k < 2; k++) { const B = b[k], p = this.w - Math.max(2, this.n[k] * w - lag - (st ? (1 + st) / (1 - st) : 0)), j = Math.floor(p), t = p - j, A = B[(j - 1) & 4095], C = B[j & 4095], D = B[(j + 1) & 4095], E = B[(j + 2) & 4095], c1 = .5 * (D - A), c2 = A - 2.5 * C + 2 * D - .5 * E, c3 = .5 * (E - A) + 1.5 * (C - D); let y = ((c3 * t + c2) * t + c1) * t + C; lp[k] += (y - lp[k]) * dull; y = lp[k]; if (st) { const z = -st * y + ax[k] + st * ap[k]; ax[k] = y; ap[k] = z; y = z; } B[this.w & 4095] = x + y * g; const s = (y + x * .25) * this.v * o.g; if (k) R[i] += s * this.gR; else L[i] += s * this.gL; if (Math.abs(y) > top) top = Math.abs(y); } this.w++; }
+    if (top < 3e-4 && this.i >= this.len && ++this.quiet > 20) this.live = false; else if (top >= 3e-4) this.quiet = 0;
+  }
+}
+
 // ---- a cloud: many short pieces of one recording, scattered over time, pitch and the room
 class Cloud {
   constructor(d) { this.d = d; this.G = Array.from({ length: 24 }, () => ({ on: false })); this.live = false; this.e = new Env(d.sr); }
@@ -98,15 +123,25 @@ class Cloud {
   }
 }
 
+// ---- mist: what has just been played, taken apart into grains and scattered again, some of them an octave up. It can be told to stop listening, and then it holds what it has
+class Mist {
+  constructor(d) { this.d = d; const n = d.sr > 50000 ? 524288 : 262144; this.m = n - 1; this.L = new Float32Array(n); this.R = new Float32Array(n); this.w = 0; this.next = 0; this.G = Array.from({ length: 28 }, () => ({ on: false })); }
+  run(iL, iR, oL, oR, hL, hR, n, P) {
+    const { d, m, L, R } = this, T = d.T.sine, hold = P['mist.hold'].v > .5, g = P['mist.g'].v, hall = P['mist.hall'].v; for (let i = 0; i < n; i++) { if (!hold) { const j = (this.w + i) & m; L[j] = iL[i]; R[j] = iR[i]; } } if (!hold) this.w = (this.w + n) & m;
+    if (g > .001 && (this.next -= n) <= 0) { this.next += d.sr / P['mist.dens'].v * (.35 + 1.3 * d.rnd()); const q = this.G.find(q => !q.on); if (q) { const len = P['mist.size'].v * (.5 + d.rnd()) * d.sr, r = d.rnd(), up = P['mist.up'].v, st = r < up ? 12 : r < up * 1.4 ? 7 : r > 1 - up * .5 ? -12 : 0, inc = 2 ** ((st + (d.rnd() - .5) * .1) / 12), far = len * Math.max(0, inc - 1) + 256 + d.rnd() * P['mist.far'].v * d.sr, pan = d.rnd() * 1.8 - .9; Object.assign(q, { on: true, p: this.w - far, inc: d.rnd() < P['mist.back'].v ? -inc : inc, w: 0, dw: .5 / len, l: Math.cos((pan + 1) * Math.PI / 4) * 1.4142, r: Math.sin((pan + 1) * Math.PI / 4) * 1.4142 }); } }
+    for (const q of this.G) if (q.on) for (let i = 0; i < n; i++) { const w = T[(q.w * SIZE) | 0], j = Math.floor(q.p), f = q.p - j, e = w * w * g, a = (L[j & m] + (L[(j + 1) & m] - L[j & m]) * f) * e * q.l, b = (R[j & m] + (R[(j + 1) & m] - R[j & m]) * f) * e * q.r; oL[i] += a; oR[i] += b; hL[i] += a * hall; hR[i] += b * hall; q.p += q.inc; if ((q.w += q.dw) >= .5) { q.on = false; break; } }
+  }
+}
+
 // ---- a strip of the desk
-const STRIP = { g: 1, lo: 16, hi: 20000, res: 1, drv: 0, wd: 1, bal: 0, hall: 0, room: 0, echo: 0, ens: 0, duck: 0, wow: 0, cut: 1, env: 1, spread: 1, spin: 1, old: 0 };
+const STRIP = { g: 1, lo: 16, hi: 20000, res: 1, drv: 0, wd: 1, bal: 0, hall: 0, room: 0, echo: 0, mist: 0, ens: 0, duck: 0, wow: 0, cut: 1, env: 1, spread: 1, spin: 1, old: 0 };
 class Strip {
   constructor(d, name, o) { this.d = d; this.name = name; this.L = new Float32Array(N); this.R = new Float32Array(N); this.p = {}; for (const [k, v] of Object.entries({ ...STRIP, ...o })) this.p[k] = d.par(name + '.' + k, v); this.F = [0, 1, 2, 3].map(() => new Pole2()); this.wob = 0; this.wa = d.rnd() * TAU; this.wb = d.rnd() * TAU; this.wn = 0; this.busy = 0; this.g0 = 0; this.op = 0; this.ol = 0; this.or = 0; }
   clear(n) { this.L.fill(0, 0, n); this.R.fill(0, 0, n); const w = this.p.wow.v; if (w) { const dt = n / this.d.sr; this.wa += .46 * TAU * dt; this.wb += 5.3 * TAU * dt; this.wn += (this.d.rnd() - .5) * .35 - this.wn * .012; this.wob = w / 100 * (.62 * Math.sin(this.wa) + .10 * Math.sin(this.wb) + .9 * this.wn); } else this.wob = 0; }
   mix(n, B, dk) {
     const { d, L, R, p, F } = this, sr = d.sr, g1 = p.g.v, g0 = this.g0; if (!this.busy && g1 === 0) { this.g0 = g1; return; } const lo = p.lo.v > 18, hi = p.hi.v < 19500; if (lo) { const g = wind(p.lo.v, sr); F[0].set(g, .7); F[1].set(g, .7); } if (hi) { const g = wind(p.hi.v, sr), q = .7 * p.res.v; F[2].set(g, q); F[3].set(g, q); }
-    const dr = p.drv.v, wd = p.wd.v, bal = clamp(p.bal.v, -1, 1), bl = bal > 0 ? 1 - bal : 1, br = bal < 0 ? 1 + bal : 1, sH = p.hall.v, sR = p.room.v, sE = p.echo.v, sN = p.ens.v, du = p.duck.v, old = p.old.v ? p.old.v / sr : 0, { ol, or, hl, hr, rl, rr, el, er, nl, nr } = B; const dg = (g1 - g0) / n; let g = g0; this.g0 = g1;
-    for (let i = 0; i < n; i++) { let l = L[i], r = R[i]; if (old) { if ((this.op += old) >= 1) { this.op -= 1; this.ol = Math.round(l * 2048) / 2048; this.or = Math.round(r * 2048) / 2048; } l = this.ol; r = this.or; } if (dr) { l = Math.tanh(l * dr) / dr; r = Math.tanh(r * dr) / dr; } if (lo) { l = F[0].high(l); r = F[1].high(r); } if (hi) { l = F[2].low(l); r = F[3].low(r); } g += dg; const k = g * (1 - du * dk[i]); l *= k * bl; r *= k * br; if (wd !== 1) { const m = (l + r) * .5, s = (l - r) * .5 * wd; l = m + s; r = m - s; } if (sN) { nl[i] += l * sN; nr[i] += r * sN; const c = 1 - sN; ol[i] += l * c; or[i] += r * c; } else { ol[i] += l; or[i] += r; } hl[i] += l * sH; hr[i] += r * sH; rl[i] += l * sR; rr[i] += r * sR; el[i] += l * sE; er[i] += r * sE; }
+    const dr = p.drv.v, wd = p.wd.v, bal = clamp(p.bal.v, -1, 1), bl = bal > 0 ? 1 - bal : 1, br = bal < 0 ? 1 + bal : 1, sH = p.hall.v, sR = p.room.v, sE = p.echo.v, sN = p.ens.v, sM = p.mist.v, du = p.duck.v, old = p.old.v ? p.old.v / sr : 0, { ol, or, hl, hr, rl, rr, el, er, nl, nr, ml, mr } = B; const dg = (g1 - g0) / n; let g = g0; this.g0 = g1;
+    for (let i = 0; i < n; i++) { let l = L[i], r = R[i]; if (old) { if ((this.op += old) >= 1) { this.op -= 1; this.ol = Math.round(l * 2048) / 2048; this.or = Math.round(r * 2048) / 2048; } l = this.ol; r = this.or; } if (dr) { l = Math.tanh(l * dr) / dr; r = Math.tanh(r * dr) / dr; } if (lo) { l = F[0].high(l); r = F[1].high(r); } if (hi) { l = F[2].low(l); r = F[3].low(r); } g += dg; const k = g * (1 - du * dk[i]); l *= k * bl; r *= k * br; if (wd !== 1) { const m = (l + r) * .5, s = (l - r) * .5 * wd; l = m + s; r = m - s; } if (sN) { nl[i] += l * sN; nr[i] += r * sN; const c = 1 - sN; ol[i] += l * c; or[i] += r * c; } else { ol[i] += l; or[i] += r; } hl[i] += l * sH; hr[i] += r * sH; rl[i] += l * sR; rr[i] += r * sR; el[i] += l * sE; er[i] += r * sE; if (sM) { ml[i] += l * sM; mr[i] += r * sM; } }
   }
 }
 
@@ -134,13 +169,13 @@ export class Room {
 }
 const SMALL = [[7.1, .34, -.6], [11.3, .30, .7], [13.9, .26, .2], [17.7, .24, -.8], [22.9, .20, .5], [27.1, .17, -.2], [33.7, .14, .9], [41.3, .11, -.7]], LARGE = [[19.3, .20, -.7], [23.9, .18, .8], [31.7, .16, .3], [38.9, .15, -.4], [47.3, .13, .6], [58.1, .11, -.9], [71.9, .09, .2], [86.3, .07, -.2]];
 
-const DESK = { 'hall.t': 6, 'hall.glow': 0, 'hall.damp': 5200, 'hall.pre': .026, 'hall.g': 1, 'room.t': .8, 'room.damp': 6500, 'room.g': 1, 'echo.t': .5, 'echo.fb': .4, 'echo.lo': 240, 'echo.hi': 3400, 'echo.hall': .3, 'echo.g': 1, 'air': 0, 'air.f': 900, 'air.q': 1.1, 'dust': 0, 'hiss': 0, 'glue': 0, 'glue.at': .22, 'tilt': 0, 'side': 1, 'master': .5 };
+const DESK = { 'hall.t': 6, 'hall.glow': 0, 'hall.damp': 5200, 'hall.pre': .026, 'hall.g': 1, 'room.t': .8, 'room.damp': 6500, 'room.g': 1, 'echo.t': .5, 'echo.fb': .4, 'echo.lo': 240, 'echo.hi': 3400, 'echo.hall': .3, 'echo.g': 1, 'mist.g': 0, 'mist.size': .18, 'mist.dens': 16, 'mist.far': 1.6, 'mist.up': .25, 'mist.back': .15, 'mist.hold': 0, 'mist.hall': .5, 'air': 0, 'air.f': 900, 'air.q': 1.1, 'dust': 0, 'hiss': 0, 'glue': 0, 'glue.at': .22, 'tilt': 0, 'side': 1, 'master': .5 };
 
 export class Studio {
   constructor(sr, seed = 1, made = null, banks = [], rig = {}) {
     this.sr = sr; let s = (seed * 2654435761 >>> 0) || 1; this.rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; this.T = made?.T || tables(sr); this.rig = rig; this.clock = 0; this.q = []; this.P = {}; for (const [k, v] of Object.entries({ ...DESK, ...rig.desk })) this.par(k, v);
     this.S = {}; for (const [k, o] of Object.entries(rig.strips || {})) this.S[k] = new Strip(this, k, o); this.L = Object.values(this.S); this.bank = {}; this.turn = {}; for (const b of banks) this.load(b); for (const [k, x] of Object.entries(made?.kit || {})) this.kit(k, x);
-    this.takes = []; this.syns = []; this.bells = []; this.clouds = []; const F = () => new Float32Array(N); this.B = { ol: F(), or: F(), hl: F(), hr: F(), rl: F(), rr: F(), el: F(), er: F(), nl: F(), nr: F() }; this.dk = F(); this.duck = 0; this.dn = 0;
+    this.takes = []; this.syns = []; this.bells = []; this.clouds = []; const F = () => new Float32Array(N); this.B = { ol: F(), or: F(), hl: F(), hr: F(), rl: F(), rr: F(), el: F(), er: F(), nl: F(), nr: F(), ml: F(), mr: F() }; this.wests = []; this.wires = []; this.mist = rig.mist ? new Mist(this) : null; this.dk = F(); this.duck = 0; this.dn = 0;
     this.ens = [new Float32Array(4096), new Float32Array(4096)]; this.ei = 0; this.ep = 0; this.eq = 0; this.em = (sr > 50000 ? 524288 : 262144) - 1; this.dly = [new Float32Array(this.em + 1), new Float32Array(this.em + 1)]; this.di = 0; this.wow = 0; this.eF = [0, 1, 2, 3].map(() => new Pole2()); this.dt = 0; const o = rig.rooms || {}; this.hall = new Room(sr, this.rnd, o.hall ?? 1.34, o.early === false ? null : LARGE, o.drift ?? 20); this.room = rig.small === false ? null : new Room(sr, this.rnd, o.room ?? .36, SMALL, 5);
     this.airp = [new Pole2(), new Pole2()]; this.gust = .7; this.gt = 0; this.gto = .7; this.dc = [0, 0]; this.sd = 0; this.env = this.hold = 1; this.look = [new Float32Array(256), new Float32Array(256)]; this.li = 0; this.ge = 0; this.gg = 1; this.tl = [0, 0]; this.pops = []; this.hs = [0, 0];
   }
@@ -152,13 +187,15 @@ export class Studio {
   find(k, m, v = .7, oct = 0) { const L = this.bank[k]; if (!L) return null; if (L.length < 2) return L[0]; let near = 1e9; if (m !== undefined && L[0].m !== undefined) for (const r of L) near = Math.min(near, Math.abs(r.m - m - oct)); let best = 1e9; const C = []; for (const r of L) { if (near < 1e9 && Math.abs(r.m - m - oct) > near + .75) continue; const f = r.v === undefined ? 0 : Math.abs(r.v - v); if (f < best - .02) { best = f; C.length = 0; } if (f <= best + .02) C.push(r); } if (C.length < 2) return C[0]; const t = this.turn[k] = (this.turn[k] ?? -1) + 1 + (this.rnd() < .3 ? 1 : 0); return C[t % C.length]; }
   free(A, C, max) { let b = null; for (const v of A) { if (!v.live) return v; if (!b || v.age < b.age) b = v; } if (A.length < max) { const v = new C(this); A.push(v); return v; } return b; }
   add(list) { for (const e of list) { let i = this.q.length; while (i > 0 && this.q[i - 1].t > e.t) i--; this.q.splice(i, 0, e); } }
-  each(f) { for (const A of [this.takes, this.syns, this.bells, this.clouds]) for (const v of A) if (v.live) f(v); }
+  each(f) { for (const A of [this.takes, this.syns, this.bells, this.clouds, this.wests, this.wires]) for (const v of A) if (v.live) f(v); }
   act(e) {
     switch (e.k) {
       case 'set': { const p = this.P[e.p]; if (!p) break; p.to = e.v; const n = Math.max(1, Math.round((e.d || .01) * this.sr / N)); p.by = (e.v - p.v) / n; p.mul = e.x && p.v > 0 && e.v > 0 ? (e.v / p.v) ** (1 / n) : 0; p.n = n; break; }
       case 'n': { const S = this.S[e.s || e.b], R = this.find(e.b, e.m, e.l ?? e.v, e.oct || 0); if (!S || !R) break; if (e.ch) for (const v of this.takes) if (v.live && v.choke === e.ch) v.off(.012); this.free(this.takes, Take, 72).on(e, R, S); break; }
       case 'y': { const P = this.rig.syn[e.p], S = this.S[e.s || e.p]; if (!P || !S) break; let v = null; if (e.id) v = this.syns.find(q => q.live && q.id === e.id && q.e.held); (v || this.free(this.syns, Syn, 40)).on(e, P, S); break; }
       case 'b': { const P = this.rig.bell[e.p], S = this.S[e.s || e.p]; if (P && S) this.free(this.bells, Bell, 24).on(e, P, S); break; }
+      case 'w': { const S = this.S[e.s || 'west']; if (S) this.free(this.wests, West, 24).on(e, this.rig.west?.[e.p] || null, S); break; }
+      case 's': { const S = this.S[e.s || 'wire']; if (S) this.free(this.wires, Wire, 12).on(e, this.rig.wire?.[e.p] || null, S); break; }
       case 'c': { const S = this.S[e.s || e.b], R = this.find(e.b, e.m, e.l ?? e.v, e.oct || 0); if (S && R) this.free(this.clouds, Cloud, 5).on(e, R, S); break; }
       case 'off': this.each(v => { if (v.id === e.id) v.off(e.r); }); break;
       case 'duck': this.duck = Math.max(this.duck, e.v ?? 1); this.dw = e.d || .28; this.d0 = this.duck; this.dn = 0; break;
@@ -172,7 +209,7 @@ export class Studio {
     const { P, B, sr, dk } = this, f = n / N; for (const k in P) { const p = P[k]; if (p.n > 0) { p.n -= f; if (p.n <= 0) p.v = p.to; else if (p.mul) p.v *= p.mul ** f; else p.v += p.by * f; } } for (const k in B) B[k].fill(0, 0, n); const { ol, or, hl, hr, rl, rr, el, er, nl, nr } = B;
     // the big drum pushes everything else aside for a moment
     if (this.duck > 0) { for (let i = 0; i < n; i++) { const t = this.dn++ / sr, u = t / this.dw; dk[i] = u >= 1 ? 0 : this.d0 * Math.min(1, t / .004) * (1 - u) ** 1.6 * (1 + .6 * u); } if (this.dn / sr > this.dw) this.duck = 0; } else dk.fill(0, 0, n);
-    for (const S of this.L) S.clear(n); for (const S of this.L) S.busy = 0; for (const A of [this.takes, this.syns, this.bells, this.clouds]) for (const v of A) if (v.live) { v.run(n); v.S.busy = 1; }
+    for (const S of this.L) S.clear(n); for (const S of this.L) S.busy = 0; for (const A of [this.takes, this.syns, this.bells, this.clouds, this.wests, this.wires]) for (const v of A) if (v.live) { v.run(n); v.S.busy = 1; }
     for (const S of this.L) S.mix(n, B, dk);
     // wind, hiss, and dust on a record
     const av = P.air.v; if (av > 1e-4) { if ((this.gt -= n) < 0) { this.gt = sr * (.6 + 1.6 * this.rnd()); this.gto = .45 + .75 * this.rnd(); } this.gust += (this.gto - this.gust) * n / sr * .7; const q = P['air.q'].v; this.airp[0].set(wind(P['air.f'].v * (.8 + .5 * this.gust), sr), q); this.airp[1].set(wind(P['air.f'].v * (.9 + .45 * this.gust), sr), q); const k = av * this.gust * .5; for (let i = 0; i < n; i++) { const x = this.airp[0].band(this.rnd() * 2 - 1) * k, y = this.airp[1].band(this.rnd() * 2 - 1) * k; ol[i] += x; or[i] += y; hl[i] += x * .5; hr[i] += y * .5; } }
@@ -181,6 +218,7 @@ export class Studio {
     // the string ensemble: three drifting copies on either side turn a chord into a section
     const [a0, a1] = this.ens, D = (k, p, q) => sr * (.0108 + .0032 * Math.sin(p + k * TAU / 3) + .00042 * Math.sin(q + k * TAU / 3)), p0 = this.ep, q0 = this.eq; this.ep += TAU * .53 * n / sr; this.eq += TAU * 5.7 * n / sr; const t0 = D(0, p0, q0), t1 = D(1, p0, q0), t2 = D(2, p0, q0), s0 = (D(0, this.ep, this.eq) - t0) / n, s1 = (D(1, this.ep, this.eq) - t1) / n, s2 = (D(2, this.ep, this.eq) - t2) / n, tap = (A, p) => { const j = Math.floor(p), g = p - j; return A[j & 4095] + (A[(j + 1) & 4095] - A[j & 4095]) * g; };
     for (let i = 0; i < n; i++) { const e = this.ei + i, x = nl[i], y = nr[i]; a0[e & 4095] = x; a1[e & 4095] = y; const z0 = e - t0 - s0 * i, z1 = e - t1 - s1 * i, z2 = e - t2 - s2 * i; ol[i] += x * .55 + (tap(a0, z0) + .55 * tap(a1, z1) - .5 * tap(a0, z2)) * .5; or[i] += y * .55 + (tap(a1, z0) + .55 * tap(a0, z1) - .5 * tap(a1, z2)) * .5; } this.ei = (this.ei + n) & 4095;
+    if (this.mist) this.mist.run(B.ml, B.mr, ol, or, hl, hr, n, P);
     // the tape echo: it hops from side to side, each time a little duller and a little softer at the edges
     const [e0, e1] = this.dly, mk = this.em, fb = P['echo.fb'].v, eg = P['echo.g'].v, eh = P['echo.hall'].v; this.wow += TAU * .31 * n / sr; const want = P['echo.t'].v * sr + 9 * Math.sin(this.wow); if (!this.dt) this.dt = want; const ds = (want - this.dt) * Math.min(1, n / sr * 6) / n; const gh = wind(P['echo.hi'].v, sr), gl = wind(P['echo.lo'].v, sr); this.eF[0].set(gh, .6); this.eF[1].set(gh, .6); this.eF[2].set(gl, .7); this.eF[3].set(gl, .7);
     for (let i = 0; i < n; i++) { this.dt += ds; const q = this.di - this.dt, j = Math.floor(q), g = q - j; let u = e0[j & mk] + (e0[(j + 1) & mk] - e0[j & mk]) * g, v = e1[j & mk] + (e1[(j + 1) & mk] - e1[j & mk]) * g; u = this.eF[2].high(this.eF[0].low(u)); v = this.eF[3].high(this.eF[1].low(v)); const a = el[i] * .75 + er[i] * .3 + v * fb, b = er[i] * .3 + el[i] * .05 + u * fb; e0[this.di & mk] = a / Math.sqrt(1 + a * a * .6); e1[this.di & mk] = b / Math.sqrt(1 + b * b * .6); this.di = (this.di + 1) & mk; ol[i] += u * eg; or[i] += v * eg; hl[i] += u * eg * eh; hr[i] += v * eg * eh; }
