@@ -19,8 +19,9 @@ export function slid(a, b, w, h) {
 }
 
 // engine shows patterns. eye: { width, height, luma(frames), photo(), instant }
+// onLook: is handed one plain photo of the lit room at the start, { data: rgba, w, h }, if somebody wants one
 // deep: after the stripes, slide waves of light across to place every point to a fraction of a pixel, then again in red, green and blue to learn how the wall takes color
-export async function scan(engine, eye, { cell = 4, frames = 2, settle = 0, threshold = .12, deep = false, onProgress = () => {}, cancelled = () => false } = {}) {
+export async function scan(engine, eye, { cell = 4, frames = 2, settle = 0, threshold = .12, deep = false, onProgress = () => {}, cancelled = () => false, onLook = null } = {}) {
   const stop = () => { if (cancelled()) throw new Error('cancelled'); }, live = !eye.instant, w = eye.width, h = eye.height, care = { late: 0, again: 0, rest: 0 };
   let wait = 250, held = false, full = null, hum = null;
   // a camera that sets its own exposure needs a moment whenever the brightness of the picture changes
@@ -51,6 +52,7 @@ export async function scan(engine, eye, { cell = 4, frames = 2, settle = 0, thre
   await engine.pattern({ kind: 'mid' });
   if (live) {
     await sleep(1400); held = !!await eye.lockExposure?.(); await sleep(200); stop();
+    if (onLook) { onProgress(.01, 'Taking one plain picture'); await engine.pattern({ kind: 'soft' }); await sleep(900); onLook({ data: await eye.photo(6), w, h }); await engine.pattern({ kind: 'mid' }); await sleep(300); stop(); }
     onProgress(.02, 'Timing the lag');
     const lags = []; let lit = false;
     for (let k = 0; k < 2; k++) {

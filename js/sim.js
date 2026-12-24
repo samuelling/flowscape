@@ -35,6 +35,11 @@ export class Room {
   bytes(noise) { const g = this.gl.g, d = new Uint8Array(this.w * this.h * 4); this.render(this.shot, this.w, this.h, .05, noise); g.bindFramebuffer(g.FRAMEBUFFER, this.shot.f); g.readPixels(0, 0, this.w, this.h, g.RGBA, g.UNSIGNED_BYTE, d); return d; }
   luma(k, lut) { this.show(); const o = new Float32Array(this.w * this.h); for (let f = 0; f < k; f++) { const d = this.bytes(.05); for (let i = 0, j = 0; i < o.length; i++, j += 4) o[i] += (lut ? lut[d[j]] + lut[d[j + 1]] + lut[d[j + 2]] : d[j] + d[j + 1] + d[j + 2]) / (3 * k); } return o; }
   photo(k = 1) { if (k < 2) return this.bytes(.02); const n = this.w * this.h * 4, o = new Float32Array(n); for (let f = 0; f < k; f++) { const d = this.bytes(.02); for (let i = 0; i < n; i++) o[i] += d[i]; } return Uint8Array.from(o, v => v / k + .5); }
+  // How much this camera sees, and where it looks, goes by the shape of the window. This gives the place of a point of its picture (0 to 1) in the picture of one that is 16 by 9, which is what the names of these rooms were found in (js/plans.js)
+  wide() {
+    const S = this.space, V = at => { const sub = (a, b) => a.map((v, i) => v - b[i]), n = a => { const l = Math.hypot(...a); return a.map(v => v / l); }, x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], w = n(sub(at, S.cam)), u = n(x(w, [0, 1, 0])); return [u, x(u, w), w]; }, asp = this.w / this.h, A = V(asp > 1.2 ? S.at : S.atTall), f = Math.min(S.fov, asp * S.tall), B = V(S.at), W = 16 / 9, g = Math.min(S.fov, W * S.tall), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    return (x, y) => { const a = (2 * x - 1) * asp, b = 1 - 2 * y, d = [0, 1, 2].map(i => a * A[0][i] + b * A[1][i] + f * A[2][i]), z = dot(d, B[2]); return z > 0 ? [(dot(d, B[0]) / z * g / W + 1) / 2, (1 - dot(d, B[1]) / z * g) / 2] : [-1, -1]; };
+  }
   // for tests: where each camera pixel really lands on the projector
   truth() { const g = this.gl.g, d = new Float32Array(this.w * this.h * 4); g.bindFramebuffer(g.FRAMEBUFFER, this.g0.f); g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, this.w, this.h, g.RGBA, g.FLOAT, d); return d; }
   // the exact answer, in the shape a scan would give it

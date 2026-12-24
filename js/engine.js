@@ -45,7 +45,7 @@ export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9
 export const SHELVES = [
   ['Openings', 'The wall gives way, along its own lines.', [26, 35, 32, 28, 36]],
   ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22]],
-  ['Alive', 'They land, climb and hide on what is really there.', [37, 33, 12, 8, 11, 9, 10, 20, 4]],
+  ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 12, 8, 11, 9, 10, 20, 4]],
   ['Light', 'Light that knows the shape of things.', [27, 30, 7, 13, 15, 14]],
   ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40]],
   ['Drawn', 'Your own edges, drawn over and built on.', [18, 19, 23, 21, 16]],
@@ -304,9 +304,9 @@ export class Engine {
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['surf', 'photo', 'tint', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
+    this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['surf', 'photo', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
-    const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo }); if (f.tint) this.tint = G.tex({ w: f.mw, h: f.mh, data: f.tint });
+    const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo });
     this.maskTex(s); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
     const w = this.simW, h = Math.round(w / s.aspect); this.sw = w; this.sh = h;
     for (const k of ['d0', 'd1']) this[k] = G.target({ w, h, ifmt: 'RGBA16F', wrap: 'MIRRORED_REPEAT' });

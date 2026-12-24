@@ -27,6 +27,7 @@ After a scan, and again at any time with **Edit objects** at the top of the scre
 | Tool | What it does |
 | --- | --- |
 | Objects | A tap puts an object out, or lights it. An object is whatever the smallest real outline goes round, or else everything even around that spot. "Just one surface" takes less. A double-click lights only that one |
+| Names | Tap a thing and say what it is: a candle, a clock, a door, nineteen kinds in all. It is cut out whole, and in the scene Everything wakes it then does what such a thing would do if it could. If the outline is wrong, tap again for another |
 | Brush | Light on or off by hand. The wheel changes its size, the right button does the opposite |
 | Lines | The edges it found, which everything in Exhibit and Play goes by. Tap one to take it away, tap again to bring it back, drag to draw one that is missing. Nearly straight becomes straight, and a line that comes back to its beginning goes round |
 | Halo | The bright part in Vespers |
@@ -34,6 +35,20 @@ After a scan, and again at any time with **Edit objects** at the top of the scre
 `js/edit.js` does all of it; `mend` in `js/contours.js` puts the changed lines in place of the found ones, so every scene and game follows.
 
 The menu can be dragged anywhere by its top edge and folded up with the small arrow. A double-click on the edge puts it back. The picture beside it makes room by itself.
+
+## Things with names
+
+**Everything wakes** (`js/alive/`) is a scene made of what is really there. A candle burns and leans with the bass. A clock opens on turning brass wheels, runs away with itself at the big moment and melts down the wall. A lamp throws stars and moons round the room, corner and all. A picture becomes a landscape and birds fly out of it; a door opens on another place; a mirror is standing water; a window is stained glass, and its colors fall across the wall. Every book is a key, and letters fly out of the ones that play. A vase and a plant flower, a note to a flower. A ball is a planet with a moon, a post is a lighthouse whose beam picks out what stands in its way, balls of light hop down the stairs a step to a beat, a cushion swells, a stone has fire in its cracks, a cup steams. Everything else wears its own outline, sinking into it like rings into water. Each thing has a voice of its own in whatever is playing, and they wake one after another as the piece goes on. `js/alive/acts.js` says who does what.
+
+There are two ways for a thing to get its name.
+
+**By hand**, with Names under Edit objects, on this screen, on the wall or with the phone. A small model (SlimSAM, 14 MB, fetched the first time) runs in this browser and cuts the whole thing out of the scan's own picture. The model knows what belongs together, but not quite where it ends; the scan knows where everything ends, but not what belongs together. So `js/whole.js` takes the first from one and the second from the other: shadows are dropped because they lie as deep as the wall, and the edge falls to the strongest real line near it. Nothing leaves the computer.
+
+**By Claude**, if somebody switches on **Let Claude look at the room** before a scan (`js/seer.js`). As the scan begins, one photo is taken in plain light. While the stripes run, Claude says what is there and roughly where, gives each thing a kind, and picks a title, the music and the colors; the same small model gets to know the picture meanwhile. When the scan is done the things are cut out and pulled onto its true edges. It makes nothing line up better, since that is the scan's own work, and if Claude can't answer the scan goes on without. A wall that was scanned before can be shown to it as well, under Names. The nine pretend rooms were looked at beforehand (`js/plans.js`), so there it costs nothing and sends nothing.
+
+What is asked, and how the answer is checked, is all in `js/ask.js`: only kinds, music and palettes the app knows, only places inside the picture, and everything Claude writes is shown as plain text, never as part of the page. It is told to leave out people and animals.
+
+**Whose key.** The app walks you through making one, four steps, with a spending limit before the key. A key of your own stays in your browser, until the tab is closed or for as long as you like, and goes with the photo straight to Anthropic and nowhere else: not to FlowScape, not to a paired phone, not into a saved scan. Kept for good, it lies in the browser's storage for linglab.org, which Sam's other pages there share. One look costs about ten cents.
 
 ## A phone is the remote, and a laser pointer
 
@@ -101,7 +116,7 @@ The big ones below each gather, then break loose: by itself ("Seconds between"),
 
 **The flock** (`js/show/birds.js`) flies by the model in [Splatterhaus](https://github.com/samuelling/splatterhouse): seven nearest neighbours, separation, alignment and cohesion, turning only by banking, turns and alarm passing from bird to bird as waves, a falcon, and wingbeats in bursts. New here: 720 birds in a sky that goes on behind the wall, closed outlines that hide whatever is behind them, rings round one thing at a time, and landing. Places to sit are found along level edges with nothing above them. A wall without any gets three wires. Hold a hand on the wall and they circle it; lift it and they scatter.
 
-No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser. When a phone is the camera, the finished shape and a small picture to aim by go from it to the computer, straight over your own network. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Play opens a room at Sam's Invisible Hands relay, so that phones can find it; Exhibit and Stars do when you ask for a phone, or if one has been used in the last month.
+No build step: plain ES modules and WebGL 2. Pictures from the camera and scans never leave the browser, unless you switch on Let Claude look at the room, and then one photo goes to Anthropic for each look. When a phone is the camera, the finished shape and a small picture to aim by (and that one photo, if Claude is to look) go from it to the computer, straight over your own network. Stars asks two outside services for data: CelesTrak for satellite orbits, and, while Ambit plays, Open-Meteo for the weather at your place rounded to a tenth of a degree. Play opens a room at Sam's Invisible Hands relay, so that phones can find it; Exhibit and Stars do when you ask for a phone, or if one has been used in the last month.
 
 ## The games
 
@@ -434,6 +449,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 - Instruments in Understory: VCSL (thumb pianos, marimba, balafon, log drum, frame drums, congas, darbuka, shakers, claves, ocarina, didgeridoo), VSCO 2 CE (harp, flute) and D. Smolken's double bass, all CC0. Its leaves, twigs and drops are those of Vines and Low Tide, its birds and its brook those of Slow Weather.
 - Instruments in Daybreak: Virtuosity Drums (cymbals), VCSL (grand piano, shakers, tambourines, congas), all CC0; claps by the people credited for Echo; and single notes of three singers from VocalSet (CC BY 4.0).
 - Instruments in Stoop: [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums), [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums), D. Smolken's [double bass](https://github.com/sfzinstruments/dsmolken.double-bass), VCSL (upright piano, vibraphone, tenor saxophone) and VSCO 2 CE (strings, harp, flute, trumpets, trombone), all CC0, and a few notes sung in VocalSet (CC BY 4.0).
+- What cuts things out: [SlimSAM](https://github.com/czg1225/SlimSAM) by Zigeng Chen, Gongfan Fang, Xinyin Ma and Xinchao Wang, after Segment Anything by Meta (both Apache 2.0), in the small version that [Xenova](https://huggingface.co/Xenova/slimsam-77-uniform) prepared for the web, run by [ONNX Runtime Web](https://onnxruntime.ai) (MIT).
 - Music engines: see `js/scores/vendor/README.md`.
 
 ## How it works

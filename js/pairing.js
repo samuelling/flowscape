@@ -10,7 +10,7 @@ const FEEL = {
   undertow: [.25, .9, .3, .7], slick: [.3, .7, .5, .9], cortex: [.7, .3, .5, 1], tide: [.4, .45, .4, .6], lichen: [.3, 1, .3, .6], bubbles: [.2, .6, .7, .4], vespers: [.05, .5, .3, .1], serpent: [.6, .9, .4, .4], ghosts: [.2, .8, .4, .3], ivy: [.35, 1, .5, .4],
   striders: [.5, .8, .4, .3], shoal: [.35, .9, .5, .3], struck: [.5, .2, .4, .2], afterglow: [.6, .2, .6, .5], filigree: [.3, .3, .6, .4], infinite: [.35, .2, .5, .7], opus: [.5, .5, .4, .5], pillars: [.75, .1, .5, .5], overgrowth: [.4, 1, .4, .6], rosettes: [.4, .3, .6, .5],
   cascade: [.5, .6, .6, .4], drafting: [.3, .1, .5, .3], ascent: [.6, .6, .7, .6], breach: [.95, .3, .6, .6], lanterns: [.3, .4, .6, .5], organ: [.8, .2, .4, .7], flood: [.5, .7, .4, .7], kindling: [.7, .8, .6, .5], mercury: [.5, .6, .7, .4], nave: [.4, .4, .5, .7],
-  flock: [.5, .7, .6, .5], arc: [.85, .6, .3, .6], doors: [.5, .3, .6, .5], hole: [.6, .3, .3, .5], birds: [.6, .9, .4, .4], marbles: [.6, .3, .7, .5], liquid: [.55, .8, .7, .7], patch: [.6, .15, .4, .5], block: [.5, .3, .4, .5], weather: [.2, .8, .5, .4], loom: [.45, .4, .5, .4], foxfire: [.45, 1, .5, .4], dawn: [.85, .15, .5, .7],
+  flock: [.5, .7, .6, .5], arc: [.85, .6, .3, .6], doors: [.5, .3, .6, .5], hole: [.6, .3, .3, .5], birds: [.6, .9, .4, .4], marbles: [.6, .3, .7, .5], liquid: [.55, .8, .7, .7], patch: [.6, .15, .4, .5], block: [.5, .3, .4, .5], weather: [.2, .8, .5, .4], loom: [.45, .4, .5, .4], foxfire: [.45, 1, .5, .4], dawn: [.85, .15, .5, .7], alive: [.5, .6, .5, .5],
 };
 // what goes with what. own: a scene made for the piece, which stays while it plays. grown: how grown the piece itself is. kin: how many times as likely it makes a scene
 const PIECE = {
@@ -36,12 +36,12 @@ export class Pairing {
   constructor(a) { this.a = a; this.T = new Tonal(); this.on = false; this.past = []; this.whim = .35; }
   // the odds for each of these scenes, given what is wanted
   odds(want, ids, kin = {}, w = WEIGH) {
-    const heat = mix(.10, .75, this.whim), L = ids.map(id => { const f = FEEL[id], d = f.reduce((s, v, i) => s + w[i] * (v - want[i]) ** 2, 0), n = this.past.lastIndexOf(id), age = n < 0 ? 99 : this.past.length - n; return [id, Math.exp(-d / heat) * (kin[id] || (Object.keys(kin).length ? mix(.04, 1, this.whim ** 1.2) : 1)) ** mix(1.25, .6, this.whim) * (age === 1 ? .02 : age < 5 ? .12 * age : 1)]; });
+    const heat = mix(.10, .75, this.whim), L = ids.map(id => { const f = FEEL[id], d = f.reduce((s, v, i) => s + w[i] * (v - want[i]) ** 2, 0), n = this.past.lastIndexOf(id), age = n < 0 ? 99 : this.past.length - n; return [id, Math.exp(-d / heat) * (id === 'alive' ? 5 : kin[id] || (Object.keys(kin).length ? mix(.04, 1, this.whim ** 1.2) : 1)) ** mix(1.25, .6, this.whim) * (age === 1 ? .02 : age < 5 ? .12 * age : 1)]; });
     const sum = L.reduce((s, q) => s + q[1], 0) || 1; return L.map(([id, p]) => [id, p / sum]).sort((x, y) => y[1] - x[1]);
   }
   draw(want, ids) { const L = this.odds(want, ids, this.P.kin, this.P.w); let r = Math.random(); this.lot = L; for (const [id, p] of L) if ((r -= p) <= 0) return this.note(id); return this.note(L[0][0]); }
   note(id) { this.past.push(id); if (this.past.length > 24) this.past.shift(); return id; }
-  get free() { return Object.keys(FEEL).filter(id => !NEVER.includes(id) && id !== this.P.own && !Object.values(this.cast).includes(id)); }
+  get free() { const named = this.a.engine()?.surface?.things?.length; return Object.keys(FEEL).filter(id => !NEVER.includes(id) && (id !== 'alive' || named) && id !== this.P.own && !Object.values(this.cast).includes(id)); }
   get big() { return this.free.filter(id => SHOWS.includes(AT[id])); }
 
   // a piece begins

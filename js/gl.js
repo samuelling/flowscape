@@ -53,7 +53,7 @@ export class GL {
       switch (u.t) {
         case g.SAMPLER_2D: g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, v.t); g.uniform1i(u.l, unit++); break;
         case g.FLOAT: v.length ? g.uniform1fv(u.l, v) : g.uniform1f(u.l, v); break; case g.INT: g.uniform1i(u.l, v); break;
-        case g.FLOAT_VEC2: g.uniform2fv(u.l, v); break; case g.FLOAT_VEC3: g.uniform3fv(u.l, v); break; case g.FLOAT_VEC4: g.uniform4fv(u.l, v); break; case g.INT_VEC2: g.uniform2iv(u.l, v); break; case g.FLOAT_MAT3: g.uniformMatrix3fv(u.l, false, v); break;
+        case g.FLOAT_VEC2: g.uniform2fv(u.l, v); break; case g.FLOAT_VEC3: g.uniform3fv(u.l, v); break; case g.FLOAT_VEC4: g.uniform4fv(u.l, v); break; case g.INT_VEC2: g.uniform2iv(u.l, v); break; case g.FLOAT_MAT2: g.uniformMatrix2fv(u.l, false, v); break; case g.FLOAT_MAT3: g.uniformMatrix3fv(u.l, false, v); break;
       }
     }
   }

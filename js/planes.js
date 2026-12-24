@@ -139,3 +139,8 @@ export function surfaceOf(dec, build, photo = null, tint = null) { let rel = nul
 // What was found, in words
 export function describe(R) { if (!R) return ''; const c = R.kind.filter(k => k === 'ceiling').length, f = R.kind.filter(k => k === 'floor').length, w = R.m - c - f, L = [w > 1 ? ['', '', 'two walls', 'three walls', 'four walls'][w] : w ? 'a wall' : '', c ? 'the ceiling' : '', f ? 'the floor' : ''].filter(Boolean); return L.length > 2 ? L[0] + ', ' + L[1] + ' and ' + L[2] : L.join(' and '); }
 export { relief, applyH };
+
+// Where every pixel of the scan's picture lies in the camera's whole one, 0..1 both ways, two numbers each. NaN where it lies nowhere
+export function cameraOf(S, w = S.mw, h = S.mh) {
+  const o = new Float32Array(w * h * 2), R = S.room, b = S.box || [0, 0, 1, 1]; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x, u = (x + .5) / w, v = (y + .5) / h; if (R?.back) { const k = S.wall[(Math.min(S.mh - 1, v * S.mh | 0)) * S.mw + Math.min(S.mw - 1, u * S.mw | 0)]; if (k === 255 || !R.back[k]) { o[j * 2] = o[j * 2 + 1] = NaN; continue; } const p = at(R.back[k], u, v); o[j * 2] = p[0]; o[j * 2 + 1] = p[1]; } else { o[j * 2] = b[0] + u * (b[2] - b[0]); o[j * 2 + 1] = b[1] + v * (b[3] - b[1]); } } return o;
+}
