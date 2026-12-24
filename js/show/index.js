@@ -15,6 +15,7 @@ import { Liquid } from './liquid.js';
 import { Doors } from './doors.js';
 import { Patch } from './patch.js';
 import { Block } from './block.js';
+import { Weather } from './weather.js';
 export const SHOW = [
   { id: 'breach', kind: Breach, name: 'Breach', note: 'The wall cracks along its own lines, bursts open on a furnace of light, and flies back together' },
   { id: 'lanterns', kind: Lamps, name: 'Lanterns', note: 'Pierced lanterns turn in the room, and their patterns sweep over every wall' },
@@ -32,4 +33,5 @@ export const SHOW = [
   { id: 'liquid', kind: Liquid, name: 'Liquid light', note: 'Colored liquid pours in, fills your ledges until they brim and spills from one to the next. Then all of it runs back up' },
   { id: 'patch', kind: Patch, name: 'Patch bay', note: 'Cables fly in and plug into your real edges. Every note runs down one as light and goes on along the outline it lands on. Made with Low Voltage' },
   { id: 'block', kind: Block, name: 'Night block', note: 'Every ledge is a street at night. Notes light the windows, the houses hop on the kick, and the moon is the record. Made with Stoop' },
+  { id: 'weather', kind: Weather, name: 'Weather', note: 'First light, mist, rain, open water, snow, evening, wind and thaw, on your own ledges. Every voice is a lamp, and every note leaves something behind. Made with Slow Weather' },
 ];
