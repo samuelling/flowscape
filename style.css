@@ -192,3 +192,6 @@ body[data-mode=stars] .part{grid-template-columns:56px minmax(0,1fr) 16px}body[d
 .points+.small{margin-top:12px!important}
 
 .row.top{margin:2px 0 14px}
+
+/* what can happen in the sky: a name, and what you will see */
+.acts{display:grid;gap:8px;margin:2px 0 14px}.act{display:grid;gap:2px;border:0;border-radius:22px 18px 24px 16px;background:var(--ink2);color:var(--paper);padding:11px 16px 12px;text-align:left;font:15px/1.35 Figtree,system-ui;cursor:pointer}.act b{font-weight:700;font-size:17px;color:var(--sun)}.act span{color:var(--soft)}.act:hover{background:#2a2360}.act:focus-visible{outline:3px solid var(--sun);outline-offset:2px}

@@ -255,6 +255,7 @@ In Chrome on a computer, "Use the controller's touchpad, light and triggers" on 
 The sky doesn't stand still for long. By itself every few minutes, or when somebody asks (**What happens** on the Sky card, V, triangle, or the phone), one of these begins (`stars/happen.js`):
 
 - **Lift off** (`stars/voyage.js`): every star has its real distance, so the ship flies out among them. The constellations come apart, one great star of the season fills the wall and rakes its light over the relief, then the whole Galaxy lies below with home marked in it, and the figures close up again on the way back. Under Ascent it reaches the star exactly when the music arrives.
+- **A night goes by** (`stars/turn.js`): the clock runs on to the same hour tomorrow. The stars wheel and leave trails, the Moon goes over and its light slides across the relief, and what is bright glints as it slips behind something real. The Sun comes up from behind the longest real edge on the wall, at the widest free place on it, and a day of raking light goes over, every real thing throwing its shadow. The times are the real ones for the place. Under Ascent the Sun rises exactly when the music arrives.
 
 ### Ambit under the stars
 

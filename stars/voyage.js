@@ -58,15 +58,14 @@ void main(){ vec2 X=(gl_FragCoord.xy/uRes*2.-1.)*uHalf-uAt; X=vec2(X.x*.94+X.y*.
   float an=atan(Y.y,Y.x),ray=f4(vec3(cos(an)*2.1,sin(an)*2.1,uT*.08+uSeed))*.65+f4(vec3(cos(an)*7.,sin(an)*7.,uT*.14))*.35,e=max(r-1.,0.); c+=(1.-a)*mix(uHot,uCool,.35)*(exp(-e*(6.5-7.*ray))*(.10+1.5*ray*ray)*.62+.055/(1.+e*e*2.2))*uGain*smoothstep(14.,8.,r);
   if(uRing>0.){ vec2 z=vec2(X.x,X.y/.24)/uR; float l=length(z),d=(l-3.6)/.34,d2=(l-2.4)/.12; float on=(exp(-d*d)+.35*exp(-d2*d2))*(.45+.8*vn3(vec3(z*5.,uT*.04))); c+=vec3(1.,.66,.40)*on*.55*uRing*(1.-a*step(0.,X.y)); }
   o=vec4(c,a); }`;
-const WORD_V = HEAD + `uniform vec4 uBox; out vec2 vU; void main(){ vec2 k=vec2(gl_VertexID%6==1||gl_VertexID%6==2||gl_VertexID%6==4?1.:0.,gl_VertexID%6==2||gl_VertexID%6==4||gl_VertexID%6==5?1.:0.); vU=k; gl_Position=vec4(uBox.xy+(k-.5)*uBox.zw*2.,0,1); }`, WORD_F = HEAD + `in vec2 vU; uniform sampler2D uImg; uniform vec3 uInk; out vec4 o; void main(){ o=vec4(uInk*texture(uImg,vU).a,1.); }`;
 const RING_F = HEAD + `uniform vec2 uRes,uHalf,uAt; uniform float uR,uA; out vec4 o; void main(){ vec2 X=(gl_FragCoord.xy/uRes*2.-1.)*uHalf-uAt; float r=length(X),d=(r-uR)/.0016,p=(r-uR*(1.+1.6*(1.-uA)))/.0022; o=vec4(vec3(.72,.95,1.)*(exp(-d*d)+.6*uA*exp(-p*p)+.9*exp(-r*r*9e4)),1.); }`;
 
 let farP = null; const loadFar = () => farP ||= fetch(new URL('./data/far.bin', import.meta.url)).then(r => { if (!r.ok) throw new Error('star distances ' + r.status); return r.arrayBuffer(); }).then(b => { const u = new Uint8Array(b), n = u.length / 2, F = new Float32Array(n); for (let i = 0; i < n; i++) F[i] = 10 ** ((u[i] + u[n + i] * 256) / 16000); return F; }).catch(e => { farP = null; throw e; });
 
 export class Voyage {
-  constructor(sky) { this.s = sky; this.on = false; this.up = 0; this.ship = [0, 0, 0]; this.vel = [0, 0, 0]; this.say = { k: 0 }; this.been = []; this.light = [0, 0, 0, 0]; }
+  constructor(sky) { this.s = sky; this.on = false; this.up = 0; this.ship = [0, 0, 0]; this.vel = [0, 0, 0]; this.been = []; this.light = [0, 0, 0, 0]; }
   async ready() {
-    if (this.P) return this; const s = this.s, g = s.g, F = this.far = await loadFar(), keep = g.getParameter(g.VERTEX_ARRAY_BINDING); this.P = Object.fromEntries(Object.entries({ back: [QUAD, BACK], star: [STAR_V, STARF_], rush: [RUSH_V, RUSH_F], line: [LINE_V, LINE_F], sun: [QUAD, SUN_F], word: [WORD_V, WORD_F], ring: [QUAD, RING_F] }).map(([k, q]) => [k, s.prog(...q)]));
+    if (this.P) return this; const s = this.s; await s.talk(); const g = s.g, F = this.far = await loadFar(), keep = g.getParameter(g.VERTEX_ARRAY_BINDING); this.P = Object.fromEntries(Object.entries({ back: [QUAD, BACK], star: [STAR_V, STARF_], rush: [RUSH_V, RUSH_F], line: [LINE_V, LINE_F], sun: [QUAD, SUN_F], ring: [QUAD, RING_F] }).map(([k, q]) => [k, s.prog(...q)]));
     const v = g.createVertexArray(), b = g.createBuffer(); g.bindVertexArray(v); g.bindBuffer(g.ARRAY_BUFFER, s.B.star.b); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 4, g.FLOAT, false, 24, 0); g.enableVertexAttribArray(1); g.vertexAttribPointer(1, 2, g.FLOAT, false, 24, 16); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, F, g.STATIC_DRAW); g.enableVertexAttribArray(2); g.vertexAttribPointer(2, 1, g.FLOAT, false, 4, 0); this.v = { v, n: s.dat.n }; g.bindVertexArray(keep); this.most = Math.min(200, g.getParameter(g.ALIASED_POINT_SIZE_RANGE)[1] / 2 - 1);
     this.stars = {}; for (const [n, i] of s.dat.names) if (SUNS[n]) this.stars[n] = { i, d: unit(s.dat.ra[i], s.dat.de[i]), far: F[i] }; this.figures(); return this;
   }
@@ -86,13 +85,13 @@ export class Voyage {
     s.christen(); let b = 9; for (const f of s.figs) for (const p of f.pts) { const a = Math.acos(clamp(dot(p, q.d), -1, 1)); if (a < b) { b = a; this.fig = b < .03 ? f : null; } } this.words(this.look.name || to, this.fig && this.fig.name !== to ? `In ${this.fig.name}, ${this.look.ly} light-years away` : `${this.look.ly} light-years away`, 6.5); return to;
   }
   // home from wherever it is
-  stop() { if (!this.on || this.ta >= 37) return; if (this.ta < 0 && len(this.ship) < 1e-3) { this.on = false; this.up = 0; this.onend?.(); return; } this.from = this.ship.slice(); this.ta = 37; this.told = true; this.say.hold = 0; }
-  words(a, b = '', hold = 6) { const s = this.s, c = this.can ||= Object.assign(document.createElement('canvas'), { width: 1536, height: 220 }), x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.textAlign = 'center'; x.fillStyle = '#fff'; const put = (t, w, z, y) => { x.font = `${w} ${z}px Figtree, system-ui, sans-serif`; const l = x.measureText(t).width; if (l > c.width - 40) x.font = `${w} ${Math.floor(z * (c.width - 40) / l)}px Figtree, system-ui, sans-serif`; x.fillText(t, c.width / 2, y); }; put(a, 600, 84, 86); if (b) put(b, 400, 46, 166); this.img ||= s.G.tex({ w: 1, h: 1, data: new Uint8Array(4) }); s.G.image(this.img, c); this.say = { k: 0, t: 0, hold }; }
+  stop() { if (!this.on || this.ta >= 37) return; if (this.ta < 0 && len(this.ship) < 1e-3) { this.on = false; this.up = 0; this.onend?.(); return; } this.from = this.ship.slice(); this.ta = 37; this.told = true; this.s.say.hush(); }
+  words(a, b, hold) { this.s.say.put(a, b, hold); }
 
   // ---- where the ship is, and which way it looks
   toward(T, k, up, ku = k) { const F = this.F, a = Math.acos(clamp(dot(F, T), -1, 1)); if (a > 1e-5) { let x = cross(F, T); x = len(x) < 1e-6 ? this.U : norm(x); this.F = norm(spin(F, x, a * k)); this.U = spin(this.U, x, a * k); } this.U = norm(add(this.U, this.F, -dot(this.U, this.F))); if (up) { const w = add(up, this.F, -dot(up, this.F)), l = len(w); if (l > .12) { const W = w.map(v => v / l), b = Math.atan2(dot(cross(this.U, W), this.F), dot(this.U, W)); this.U = spin(this.U, this.F, b * ku); } } }
   step(dt, A) {
-    if (!this.on) return; const s = this.s, S = this.S, dS = this.star.far, was = this.ship, G0 = this.inv(s.gfw), U0 = this.inv(s.gup), f = r => 1 - Math.exp(-dt * r), say = this.say; this.t += dt; say.t = (say.t || 0) + dt; say.k += ((say.t < say.hold ? 1 : 0) - say.k) * f(say.t < say.hold ? 2.2 : 1.6);
+    if (!this.on) return; const s = this.s, S = this.S, dS = this.star.far, was = this.ship, G0 = this.inv(s.gfw), U0 = this.inv(s.gup), f = r => 1 - Math.exp(-dt * r); this.t += dt;
     if (this.ta < 0) {   // out, and in to the star. It is there exactly when the music arrives
       const left = this.leave ? (A && Number.isFinite(A.until) && A.until < 200 ? A.until : Math.max(0, this.leave - this.t)) : Math.max(0, 58 - this.t); if (this.leave && A?.name === 'arrive' && this.t > 8) this.ta = 0; const u = this.t / Math.max(this.t + left, .1); this.u = Math.max(this.u && this.t > .1 ? this.u : 0, u); if (this.t < .1) this.u = u; if (u >= .9999) this.ta = 0;
       this.up = ease(this.t / Math.max(5, .13 * (this.t + left))); const w = clamp((this.u - .06) / .72), k = clamp((this.u - .78) / .22), sw = w ** 2.3 / (w ** 2.3 + 1.15 * (1 - w) ** 1.5), eps = .012, sideways = Math.sin(Math.PI * w) * dS * .09;
@@ -134,7 +133,6 @@ export class Voyage {
   }
   marks(V, F) {
     const s = this.s, g = s.g; if (this.home > .02) { const r = this.ship.map(v => -v), d = len(r), v = this.B.map(b => dot(r, b) / d); if (v[2] > 0) { const k = 2 / (1 + v[2]) * s.S; g.enable(g.BLEND); s.use(this.P.ring, { ...F, uAt: [v[0] * k, -v[1] * k], uR: .017, uA: this.home * (.5 + .5 * Math.sin(s.t * 2.2)) }); s.run(s.B.star, 3); } }
-    if (this.say.k > .01) { const w = Math.min(.92, 1.15 / s.half[0] * .5), h = w * 220 / 1536 * s.half[0] / s.half[1]; s.use(this.P.word, { uBox: [0, .78 - (s.o.inset || 0) * 1.5, w, h], uImg: this.img, uInk: [.86, .93, 1].map(v => v * this.say.k * .95) }); s.run(s.B.star, 6); }
   }
 }
 const STARF_ = HEAD + `in vec3 vC; in vec3 vP; out vec4 o; void main(){ vec2 q=(gl_PointCoord-.5)*2.*vP.z; float r2=dot(q,q); float g=exp(-r2/(2.*vP.x*vP.x)); float r=sqrt(r2)/max(vP.x,.3); float h=vP.y*(.045/(1.+r*r*.55)+.012*exp(-r*.35))*smoothstep(1.,.72,sqrt(r2)/vP.z); vec3 c=vC*g; float x=max(c.r,max(c.g,c.b)); c=mix(c,vec3(x),clamp((x-.55)*.9,0.,.75)); o=vec4(min(c,1.6)+vC*h,1.); }`;

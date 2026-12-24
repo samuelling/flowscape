@@ -31,10 +31,10 @@ export class Lights {
   }
   // gather everything for this frame; false when there is nothing to draw
   sort(limit, dt) {
-    const o = this.over, k = this.k, c = this.c = this.cue(); if (this.show || c?.hits) o.step(k.clock, k.o.rate); const live = o.k !== null && o.k !== undefined && !o.far, on = this.show && live; this.idle += ((on ? 1 : 0) - this.idle) * Math.min(1, dt * 1.5); this.low += ((Math.abs(k.o.rate) > 700 ? 0 : 1) - this.low) * Math.min(1, dt * 3);
+    const o = this.over, k = this.k, c = this.c = this.cue(); if (this.show || c?.hits) o.step(k.clock, (k.pace ?? k.o.rate)); const live = o.k !== null && o.k !== undefined && !o.far, on = this.show && live && !k.turning?.on; this.idle += ((on ? 1 : 0) - this.idle) * Math.min(1, dt * 1.5); this.low += ((Math.abs((k.pace ?? k.o.rate)) > 700 ? 0 : 1) - this.low) * Math.min(1, dt * 3);
     const dots = this.dots_ = [], tails = this.tails = [], G = this.G = [], T = this.T = [], put = (d, r, col, l, kind) => { if (kind === 1) kind = 1 + clamp(.0042 / r, .009, .07); if (l > .003) for (let i = 0; i < 6; i++) G.push(...d, r, col[0] * l, col[1] * l, col[2] * l, kind); }, say = (d, text, l, ink, dy = .1) => { if (l < .01) return; const w = this.word(text); for (let i = 0; i < 6; i++) T.push(...d, ...w.uv, .56, dy, l, ink); };
     if (!c && this.idle < .004) return false;
-    const hit = new Map((c?.hits || []).filter(h => !h.d).map(h => [h.i, h])), sung = new Map((c?.sung || []).filter(s => s.i !== undefined).map(s => [s.i, s])), hush = new Map((c?.whispers || []).map(w => [w.i, w.age])), dark = smooth(3.4, 5.6, limit), S = k.S, turn = Math.min(3, 1 + Math.abs(k.o.rate) / 40);
+    const hit = new Map((c?.hits || []).filter(h => !h.d).map(h => [h.i, h])), sung = new Map((c?.sung || []).filter(s => s.i !== undefined).map(s => [s.i, s])), hush = new Map((c?.whispers || []).map(w => [w.i, w.age])), dark = smooth(3.4, 5.6, limit), S = k.S, turn = Math.min(3, 1 + Math.abs((k.pace ?? k.o.rate)) / 40);
     if (live) o.each((i, x, y, z, sun) => {
       const f = o.fam[i], h = hit.get(i), s = sung.get(i), crew = STATIONS[o.ids[i]] && f === FAM.CREW, hue = HUE[f], lowly = f === FAM.LEO || f === FAM.SWARM || f === FAM.CREW ? this.low : 1; let l = this.idle * lowly * (.055 + .17 * sun) * (.35 + .65 * dark) * (f === FAM.SWARM ? .72 : f === FAM.OTHER ? .6 : 1), sz = f === FAM.SWARM ? .74 : .86;
       if (h) { const e = Math.exp(-h.age * 5.2) * h.vel; l = Math.max(l, (.62 + .30 * sun) * h.on * lowly) + 2.4 * e * h.on; sz = 1.18 + .8 * e; const d = [x, y, z];
