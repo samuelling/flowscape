@@ -17,10 +17,12 @@ export class Page {
   // the nearest note of some kind to where one would like to be
   near(pcs, m, lo = 0, hi = 127) { let b = null; for (let k = lo; k <= hi; k++) if (pcs.includes(mod(k)) && (b === null || Math.abs(k - m) < Math.abs(b - m))) b = k; return b ?? m; }
   ladder(pcs, lo, hi) { const L = []; for (let m = lo; m <= hi; m++) if (pcs.includes(mod(m))) L.push(m); return L; }
+  // what may stand above a chord: under a major seventh, the root would grind against it
+  upper(ch) { return ch.pcs.includes(mod(ch.root + 11)) && ch.pcs.length > 3 ? { ...ch, pcs: ch.pcs.filter(p => p !== ch.root) } : ch; }
   // of all the ways to lay a chord out, the one that moves least from the last, keeps clear water between low notes and puts the top note where the line wants it
   lay(ch, n, lo, hi, top, prev) {
     const pool = this.ladder(ch.pcs, lo, hi); let best = null, low = 1e9; const V = new Array(n), go = (k, i) => {
-      if (k === n) { let c = Math.abs(V[n - 1] - top) * .9; const have = new Set(V.map(m => mod(m))); for (const p of ch.color) if (!have.has(p)) c += 14; for (const p of ch.pcs) if (!have.has(p)) c += 3; for (let j = 0; j < n; j++) { if (prev && prev[j] !== undefined) c += Math.min(9, Math.abs(V[j] - prev[j])) * 1.05; if (j) { const d = V[j] - V[j - 1]; if (d === 1) c += V[j - 1] > 62 ? 4 : 14; else if (d === 2 && V[j - 1] < 57) c += 7; if (V[j - 1] < 52 && d < 5) c += 8; if (d > 9) c += (d - 9) * 1.5; if (mod(d) === 0 && ch.color.includes(mod(V[j]))) c += 3; } } if (c < low) { low = c; best = V.slice(); } return; }
+      if (k === n) { let c = Math.abs(V[n - 1] - top) * .9; const have = new Set(V.map(m => mod(m))); for (const p of ch.color) if (!have.has(p)) c += 14; for (const p of ch.pcs) if (!have.has(p)) c += 3; for (let j = 0; j < n; j++) { if (prev && prev[j] !== undefined) c += Math.min(9, Math.abs(V[j] - prev[j])) * 1.05; if (j) { const d = V[j] - V[j - 1]; if (d === 1) c += V[j - 1] > 62 ? 4 : 14; else if (d === 2 && V[j - 1] < 57) c += 7; if (V[j - 1] < 52 && d < 5) c += 8; if (d > 9) c += (d - 9) * 1.5; if (mod(d) === 0 && ch.color.includes(mod(V[j]))) c += 3; for (let i = 0; i < j - 1; i++) if (V[j] - V[i] === 13 || V[j] - V[i] === 1) c += 9; } } if (c < low) { low = c; best = V.slice(); } return; }
       for (let j = i; j < pool.length - (n - k - 1); j++) { V[k] = pool[j]; go(k + 1, j + 1); } }; if (pool.length >= n) go(0, 0); return best || pool.slice(0, n);
   }
   // a value of the desk, sent only when it has really changed
