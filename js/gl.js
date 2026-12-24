@@ -3,7 +3,10 @@ const VS = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0,1); }`;
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
+float fsSqr(float x){ return x*x; } vec2 fsSqr(vec2 x){ return x*x; } vec3 fsSqr(vec3 x){ return x*x; } float fsPow(float x,float e){ return pow(max(0.,x),e); } vec2 fsPow(vec2 x,vec2 e){ return pow(max(vec2(0),x),e); } vec3 fsPow(vec3 x,vec3 e){ return pow(max(vec3(0),x),e); } vec4 fsPow(vec4 x,vec4 e){ return pow(max(vec4(0),x),e); }
 `;
+// What is a hair below nothing (.5+.5*sin(x) can be) has no 10th power on some machines, and one such pixel is a black square on the wall once the picture is made small for its glow. So squares are written as squares, and whatever else is raised to a power starts at zero
+const tame = s => { let o = '', i = 0; for (;;) { const j = s.indexOf('pow(', i); if (j < 0) return o + s.slice(i); if (/\w/.test(s[j - 1] || ' ')) { o += s.slice(i, j + 4); i = j + 4; continue; } let d = 1, c = -1, k = j + 4; for (; k < s.length && d; k++) { const q = s[k]; if (q === '(' || q === '[') d++; else if (q === ')' || q === ']') d--; else if (q === ',' && d === 1) c = k; } if (d || c < 0) { o += s.slice(i, j + 4); i = j + 4; continue; } const a = tame(s.slice(j + 4, c)), e = tame(s.slice(c + 1, k - 1)), n = /^\s*\d*\.?\d*\s*$/.test(e) ? parseFloat(e) : NaN; o += s.slice(i, j) + (n === 2 ? `fsSqr(${a})` : n % 2 === 0 && n > 0 ? `fsPow(abs(${a}),${e})` : n % 2 === 1 && n < 8 ? `pow(${a},${e})` : `fsPow(${a},${e})`); i = k; } };
 const KEY = (fs, vs) => fs + '\n//\n' + (vs || '');
 export class GL {
   constructor(canvas, opts = {}) {
@@ -13,7 +16,7 @@ export class GL {
     g.bindVertexArray(g.createVertexArray()); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
   }
   // Asks for a program without waiting for it. On Windows a big one takes a second or more the first time, and whoever asks how it went is held up until it is done
-  begin(fs, vs) { const g = this.g, p = g.createProgram(), sh = [[g.VERTEX_SHADER, vs ? HEAD + vs : VS], [g.FRAGMENT_SHADER, HEAD + fs]].map(([t, s]) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); return o; }); g.linkProgram(p); return { p, sh }; }
+  begin(fs, vs) { const g = this.g, p = g.createProgram(), sh = [[g.VERTEX_SHADER, vs ? HEAD + tame(vs) : VS], [g.FRAGMENT_SHADER, HEAD + tame(fs)]].map(([t, s]) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); return o; }); g.linkProgram(p); return { p, sh }; }
   // several at once, so that they are made side by side. list: [[fs, vs], …]
   early(list) { for (const [fs, vs] of list) { const k = KEY(fs, vs); if (!this.soon.has(k) && !this.done.has(k)) this.soon.set(k, this.begin(fs, vs)); } }
   // are they all there? Where the browser can't say, they count as there

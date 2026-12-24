@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight), Low Tide (fishing at night in front of the furniture, one to six) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -61,6 +61,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Vines | A thumb anywhere on the glass says which way your vine grows | A short tap, or a second finger: the leap | |
 | Prism | The light on the wall | Hold the lamp, a mirror or the prism, and it looks where you point | Show a way, Next one |
 | Downhill | Tilt the phone like a tray, and your marble rolls that way | Tap anywhere: a hop. Again in the air: a slam | |
+| Low Tide | Thumb on the glass, swing the phone like a rod, let go: the line flies the way you swung | A flick up, or a tap, when it pulls. Then circle the thumb to reel; resting, it holds the line, and lifted, it lets the lure sink. Tilt, and the lure drifts | Begin, Book |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -259,7 +260,28 @@ A marble race down the wall, one to eight players, one phone each. Tilt to roll,
 | `downhill/play.js`, `downhill/sound.js` | Hands, what comes next, what the phones hear; marimba, kalimba, glass, and something that really rolled |
 | `join/tilt.js` | The phone as a tray with a marble on it |
 
-`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism and Downhill share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
+### Low Tide
+
+Fishing at night in front of the furniture, the calm one, for one to six players with a phone each, a mouse, a controller or the keyboard. The water stands high at first and sinks all evening, about four minutes, and the real shelves come out of it one after the other, dripping. Whoever is brought up hangs as a paper lantern from a real ledge, with its shadow going round in it. At the end the water is gone, and nothing else lights the wall.
+
+**The wall is the sea floor.** Things and ledges are solid: a lure comes to rest on a shelf, a line bends round a clock, the water line laps at whatever stands in it, and weed grows on real tops, and hangs down from them once they are dry. The light of the surface comes down in moving nets and stops at every real shelf, so it is dark underneath. That is where the eel has its door.
+
+**Twelve animals**, each at home somewhere else on this wall, each with a taste of its own: one follows a lure that sinks, one wants it to hang still, one picks up what lies on a ledge, one chases what is on its way up. Phones have a book of them. Late in the evening the Tidekeeper crosses the wall from one end of the light to the other, in and out between the real things, and everybody can hook on and pull together.
+
+**What knocks at the lure knocks in the hand:** the motor of an Android phone or a controller, the tick of a switch on iPhones that still allow it (up to iOS 26.4), and always a low thump from the phone's own speaker.
+
+| File | Job |
+| --- | --- |
+| `lowtide/sea.js` | The wall as a sea floor, where light from above gets to, the water line and its waves, boats, casting, lines that bend, fights, lanterns |
+| `lowtide/life.js` | Where each kind is at home on this wall, what it makes of a lure, how it comes, tries, bites, pulls and flees; the eel's door; the Tidekeeper's way |
+| `lowtide/fish.js`, `lowtide/ribbon.js`, `lowtide/zoo.js` | The animals. Each is a few bending ribbons and lamps worked out from how it is turned and how fast it goes; nothing is a picture |
+| `lowtide/view.js` | Light nets, shafts, weed, plankton, boats, lanterns |
+| `lowtide/book.js` | Who there is, and what they like: the sea, the wall and the phones read the same list |
+| `lowtide/play.js`, `lowtide/sound.js` | Hands, evenings, what the phones hear; water that really lapped at a boat, and drops that fall in the chord the score is playing |
+| `join/rod.js` | The phone as a fishing rod |
+| `lowtide/make/page.html` | Draws the page of the book that phones show |
+
+`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism, Downhill and Low Tide share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
@@ -339,7 +361,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 ## Credits
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
-- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64, and what rolls in Downhill: domestophonics, all on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
+- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64, and what rolls in Downhill: domestophonics. Water, a boat, drops, bubbles and the reel in Low Tide: pflanigan, vnss, kretopi, ssierra1202, giddster, EpicWizard, swordofkings128, Infernus2 and Samulis. All on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).

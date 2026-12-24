@@ -15,6 +15,7 @@ export const GAMES = [
   { id: 'prism', name: 'Prism', line: 'One ray of light, silver on your real edges, and a crystal for every turn it takes. A calm puzzle that never ends. One player', img: 'img/game-prism.jpg', wall: true, theme: 2 },
   { id: 'vines', name: 'Vines', line: 'Everybody grows a vine, and nobody may grow into one. Real edges are what they climb. A phone each, or alone. One to eight players', img: 'img/game-vines.jpg', wall: true, theme: 0 },
   { id: 'downhill', name: 'Downhill', line: 'A marble race down your shelves and frames. Tilt the phone to roll, tap to hop. Bumping encouraged. One to eight players', img: 'img/game-downhill.jpg', wall: true, theme: 3 },
+  { id: 'lowtide', name: 'Low Tide', line: 'Fishing at night in front of your furniture. Swing the phone to cast, feel the bite, and hang what you catch on your real shelves. The calm one. One to six players', img: 'img/game-lowtide.jpg', wall: true, theme: 2 },
   { id: 'sanguine', name: 'Sanguine', line: 'Draw one line, and she dances it with blades. One player', img: 'img/game-sanguine.jpg', theme: 4 },
 ];
 // a wall is worked out once, and again only if what is to be lit on it has changed
