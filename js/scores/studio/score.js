@@ -16,14 +16,14 @@ export class Score {
   }
   send(E) { this.node.port.postMessage(E); }
   begin(wait = false) { this.t0 = this.ctx.currentTime + .15; this.c.wait = wait; this.running = true; this.write(); }
-  // what the light gets to see of a page: plucks, bells, blows, the bass, a tune, and every new chord
+  // what the light gets to see of a page: plucks, bells, blows, the bass, a tune, every new part (chord), and which notes stand under it all (tone)
   seen(e) { return e.k === 'see' ? { k: e.of, t: e.t, first: e.first, of: e.name } : e.see === 'big' || e.see === 'far' ? { k: 'hit', of: e.see, t: e.t, v: Math.min(1, e.v ?? .5) } : { k: e.see, t: e.t, m: e.m, v: Math.min(1, e.v ?? .5), pan: e.pan || 0 }; }
   write() {
     if (!this.running || this.ctx.state !== 'running') return; const c = this.c, now = this.ctx.currentTime; if (c.T[c.b] + this.t0 < now - 1) this.t0 = now + .1 - c.T[c.b];   // the machine slept: carry on from here
-    let some = false; while (c.T[c.b] + this.t0 < now + AHEAD) { const E = c.beat().events; for (const e of E) { e.t += this.t0; if (e.see || e.k === 'see') { this.show.push(this.seen(e)); some = true; } } this.send(E.filter(e => e.k !== 'see')); } if (some) this.show.sort((a, b) => a.t - b.t);
+    let some = false; while (c.T[c.b] + this.t0 < now + AHEAD) { const at = c.T[c.b] + this.t0, E = c.beat().events, n = c.now; if (n && n !== this.stood) { this.stood = n; this.show.push({ k: 'tone', t: at, pcs: n.pcs, root: n.root }); some = true; } for (const e of E) { e.t += this.t0; if (e.see || e.k === 'see') { this.show.push(this.seen(e)); some = true; } } this.send(E.filter(e => e.k !== 'see')); } if (some) this.show.sort((a, b) => a.t - b.t);
   }
   // Go somewhere now rather than when the page says so: what is already written past that moment is torn up
-  jump(name, wait = .06) { const c = this.c, now = this.ctx.currentTime, at = now + wait; if (!this.running) { this.t0 = at - c.T[c.b]; this.running = true; } this.send({ clear: at }); this.show = this.show.filter(e => e.t < at); c.last = {}; c.leap(name, at - this.t0); this.write(); }
+  jump(name, wait = .06) { const c = this.c, now = this.ctx.currentTime, at = now + wait; if (!this.running) { this.t0 = at - c.T[c.b]; this.running = true; } this.send({ clear: at }); this.show = this.show.filter(e => e.t < at); this.stood = null; c.last = {}; c.leap(name, at - this.t0); this.write(); }
   // on to the next thing, at the next beat
   rise() { const c = this.c, A = c.arc(Math.max(0, this.heard() - this.t0)), to = c.next ? c.next(A) : 'arrive'; if (!to) return false; const t = this.ctx.currentTime - this.t0; let b = c.b; while (b > 0 && c.T[b - 1] > t + .12) b--; this.jump(to, Math.max(.06, c.T[b] - t)); return true; }
   // What is being heard right now, and what is on its way. The light needs a moment to reach the wall, so it is told a little early

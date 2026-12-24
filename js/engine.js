@@ -374,7 +374,7 @@ export class Engine {
     const L = this.s.layers; this.order = [...this.order.filter(i => L[i] > 0), ...Object.keys(L).map(Number).filter(i => L[i] > 0 && !this.order.includes(i))];
     for (const i of this.order) if (!this.inn[i]) { this.lay[i] = L[i]; if (i === 7) this.cycle = 0; if (i === 5) this.bubbles?.reset(); }
   }
-  snap() { this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
+  snap() { this.pal = null; this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
   fade(dt) {
     const L = this.s.layers;
     for (let i = 0; i < LAYERS; i++) { const on = L[i] > 0 && this.has(i); this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
@@ -416,6 +416,8 @@ export class Engine {
     for (let i = 0; i < 256; i++) { const x = i / 255 * Math.PI, v = M.wave ? M.wave[i] * r * (.4 + .6 * M.level) : Math.sin(x * 3 + t * .5) * Math.sin(t * .19) * .24 + Math.sin(x * 7 - t * .33) * .14 * Math.sin(t * .13 + 1) + Math.sin(x * 13 + t * .21) * .09; const to = 128 + 127 * Math.max(-1, Math.min(1, v)); B[i] += (to - B[i]) * .5; }
     const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 9, g.RED, g.UNSIGNED_BYTE, B);
   }
+  // The five colors there are now, on their way to the ones that are wanted: a palette, or, while music chooses them, the colors of its key (tint). The washes take their time, the accents go with the chord
+  paint(dt) { const name = this.s.palette, want = this.tint || ((this.pots ||= {})[name] ||= new Float32Array(PALETTES[name].flatMap(hex))), P = this.pal ||= Float32Array.from(want); for (let i = 0; i < 15; i++) P[i] += (want[i] - P[i]) * (1 - Math.exp(-dt * (this.tint ? i < 6 ? .9 : 2.2 : 3.5))); return P; }
   uses(i) { return this.inn[i] > 0 && this.has(i); }
   // A layer comes in once its programs are there. Making them takes Windows a second or two the first time, and meanwhile everything else goes on. (patient: false, and it waits for them on the spot)
   has(i) { if (this.fit.has(i)) return true; if (this.patient && !this.gl.ready(NEEDS(i))) return false; this.fit.add(i); return true; }
@@ -426,10 +428,10 @@ export class Engine {
   scene(dt) {
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
     if (this.mode === 'sky' && this.sky) { if (this.ear?.score?.arc) { this.music = this.ear.step(dt); this.sky.follow(this.s.follow ? this.music.arc : null, dt); } else this.sky.follow(null, dt); return this.sky.tick(dt); }
-    const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed; this.t += st;
+    const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed * (this.pace ?? 1); this.t += st;
     this.fade(dt);
-    if (s.drift && !this.guest && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
-    const pal = new Float32Array(PALETTES[s.palette].flatMap(hex)), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal }, H = this.hand?.step(dt, sm) ? this.hand : null; const lay = Object.keys(RAW).some(i => this.uses(+i)) ? this.lie() : null; if (lay) Object.assign(sm, lay); sm.uBeat = this.beats; sm.uAud = this.aud; sm.uWaveT = this.waveT; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
+    if (s.drift && !this.led && !this.guest && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
+    const pal = this.paint(dt), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal }, H = this.hand?.step(dt, sm) ? this.hand : null; const lay = Object.keys(RAW).some(i => this.uses(+i)) ? this.lie() : null; if (lay) Object.assign(sm, lay); sm.uBeat = this.beats; sm.uAud = this.aud; sm.uWaveT = this.waveT; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
     if (this.uses(0)) {
       const n = this.dyeWarm < 1 ? 60 : 1; this.dyeWarm = 1;
       for (let i = 0; i < n; i++) { if (n > 1) sm.uT = this.t - (n - i) * .12; G.draw(this.P.flow, this.d1, this.sw, this.sh, { ...sm, uPrev: this.d0, uDt: n > 1 ? .12 : st }); [this.d0, this.d1] = [this.d1, this.d0]; }
