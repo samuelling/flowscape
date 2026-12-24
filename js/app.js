@@ -295,7 +295,8 @@ const seeRow = () => { if (known()) return `<label class="ck see"><input type="c
 function wakeUp() { const P = S.surface?.plan; if (!S.surface?.things?.length) return; S.many = false; if (P) { look.tint = false; set({ layers: { [ALIVE]: 1 }, palette: PALETTES[P.palette] ? P.palette : look.palette }); } else set({ layers: { [ALIVE]: 1 } }); look.lead = false; store.set('look3', look); S.shelf = null; go('flow'); if (P && ear.kind === 'off' && isScore(P.music)) hear(P.music); }
 const DONE = { flow: 'Done, back to the scenes', music: 'Done, back to the music', play: 'Done, back to the games', stars: 'Done, back to the sky' };
 function edit() { if (!E || !S.surface) return; if (editor.tool === 'name' && (S.mode !== 'exhibit' || tour.on)) editor.tool = 'object'; editor.open(E, S.surface); }
-function unedit() { editor.close(); if (S.edited && S.surface && (S.kind === 'real' || S.kind === 'last')) save(S.surface, S.surface.when || S.last?.when); S.edited = false; }
+// while somebody edits the wall is plain. What comes on afterwards is what has been chosen by then, not what was on before
+function unedit() { editor.close(); if (E && E.mode !== 'sky') { Object.assign(E.s, look); E.set({ layers: { ...look.layers } }); } if (S.edited && S.surface && (S.kind === 'real' || S.kind === 'last')) save(S.surface, S.surface.when || S.last?.when); S.edited = false; }
 
 // ---- look. Scenes are layers of light: tap to add, tap again to take away.
 function layer(i, v) { const L = { ...look.layers }; if (v > 0) L[i] = v; else delete L[i]; const top = () => $(`[data-scene="${i}"]`)?.getBoundingClientRect().top || 0, y = top(); set({ layers: L }); render(); card.scrollTop += top() - y; }   // the tapped button stays under the finger
