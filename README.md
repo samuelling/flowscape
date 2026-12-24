@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight), Low Tide (fishing at night in front of the furniture, one to six) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight), Low Tide (fishing at night in front of the furniture, one to six), Echo (your things are a choir, and you give their tunes back, one to six) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -62,6 +62,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Prism | The light on the wall | Hold the lamp, a mirror or the prism, and it looks where you point | Show a way, Next one |
 | Downhill | Tilt the phone like a tray, and your marble rolls that way | Tap anywhere: a hop. Again in the air: a slam | |
 | Low Tide | Thumb on the glass, swing the phone like a rod, let go: the line flies the way you swung | A flick up, or a tap, when it pulls. Then circle the thumb to reel; resting, it holds the line, and lifted, it lets the lure sink. Tilt, and the lure drifts | Begin, Book |
+| Echo | Point at whoever is to sing | Press. The phone says when to listen and when it is your turn, and lights up in the color of your baton. In the last chord, keep the thumb down for as long as it should last | Set up again, Center |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -281,7 +282,30 @@ Fishing at night in front of the furniture, the calm one, for one to six players
 | `join/rod.js` | The phone as a fishing rod |
 | `lowtide/make/page.html` | Draws the page of the book that phones show |
 
-`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism, Downhill and Low Tide share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
+### Echo
+
+Somebody lives in the clock, in the vase and in the picture frames, and they can sing. A tune goes from one of them to the next, as with hand bells, and whoever holds a baton gives it back: point at the same ones, in the same order, and press each time. What was given back goes on by itself, and one more wakes up. After six or seven tunes everybody is awake, and the wall sings the song that was made on the way. One to six players, with a phone each, the mouse, a controller or the keyboard; or in turns, where everybody repeats all of it and adds one of their own, up to twenty in a row.
+
+**Who can sing** is whatever has room for a face: things that stand out, windows, mirrors, pictures, a panel between real edges. The face is as large as it can be there and never larger. Where too little stands on a wall, faces come out of the wall itself. The largest thing has the lowest voice and sleeps longest, so the song gets its floor last.
+
+**The faces are reliefs**, worked out for every frame from some fifty numbers each: what bones, brows and lips somebody has, and what the voice is doing with them. A baton is a lamp, so the shadows on them move with it. Their eyes jump the way eyes do, and they go to whoever sings. That is also the hint: whoever hesitates should watch where everybody else is looking.
+
+**The rings are sound.** Every voice sends out waves in its own color, the higher the voice the closer together, and a wave equation runs them over the wall: slower inside of things, thrown back where one ends, through each other everywhere else.
+
+**The tunes** fall on the first two of four chords and the answer on the other two, so repeating a tune finishes the phrase. Each is chosen from some four hundred: it has to lie well for a hand that must get from one real thing to the next (Fitts's law says how long that takes), to fall between what is being sung already, and to have a shape one can keep in mind. The wall runs on the loudspeaker's clock.
+
+| File | Job |
+| --- | --- |
+| `echo/cast.js` | Who can sing on this wall, how large the face is, and the outline of the thing it lives in |
+| `echo/song.js` | Moods, chords for nine voices, tunes, and the round they add up to |
+| `echo/choir.js` | The evening: tune, answer, who wakes when, slips, hints, taking turns, the last chord |
+| `echo/face.js`, `echo/people.js` | The relief and the light on it; who the eleven of them are, and what a mouth does for a vowel |
+| `echo/acting.js` | Breath, blinks, glances, feelings, and lips that are on their way to the next vowel |
+| `echo/view.js` | Rings, faces, batons, beads that run round real outlines, roses that come to rest on real ledges |
+| `echo/play.js`, `echo/sound.js` | Hands, what the phones hear; nine singers, the choir behind them, and people who yawn, snore and snap their fingers |
+| `echo/make/page.html` | Shows the faces one by one, for drawing them |
+
+`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism, Downhill, Low Tide and Echo share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
@@ -362,6 +386,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
 - Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64, and what rolls in Downhill: domestophonics. Water, a boat, drops, bubbles and the reel in Low Tide: pflanigan, vnss, kretopi, ssierra1202, giddster, EpicWizard, swordofkings128, Infernus2 and Samulis. All on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
+- The singers in Echo, and the choir behind them: [VocalSet](https://doi.org/10.5281/zenodo.1193957) by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), twenty professional singers, cut into single notes, moved by up to a few semitones and made longer or shorter. Yawns, snores, breaths, giggles, snaps, claps, a foot and the applause: SoundsForHim, JuanD20, sameerjain901, trullilulli, mattyharm, nikki bass, iokera, esperar, nitsuga94, inseedee, Reitanna, lemigoga, FunWithSound, ecfike, ehohnke, wicdz, lafashion, Kyanite_, rhythmpeople, mendihola, Macif, monte32 and Kubuzz on Freesound, all CC0, by way of FSD50K.
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).

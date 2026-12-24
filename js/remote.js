@@ -3,8 +3,8 @@
 import { Host, newCode } from '../kessler/wire.js';
 export const TINTS = ['#59ffb7', '#ff8033', '#8c9eff', '#ff66d9', '#ffe14d', '#4fd8ff', '#ff5a5a', '#c7ff5a'];
 // what is on the wall, as the phone knows it, and the words it can say. Both lists are in join/index.html too
-export const CTX = { none: 0, games: 1, sanguine: 2, exhibit: 3, stars: 4, kessler: 5, carom: 6, moths: 7, wanderers: 8, swing: 9, edit: 10, vines: 11, prism: 12, downhill: 13, lowtide: 14 };
-const OWN = new Set([5, 7, 8, 9, 11, 12, 13, 14]);   // games that hear from every phone by itself, instead of from whoever leads
+export const CTX = { none: 0, games: 1, sanguine: 2, exhibit: 3, stars: 4, kessler: 5, carom: 6, moths: 7, wanderers: 8, swing: 9, edit: 10, vines: 11, prism: 12, downhill: 13, lowtide: 14, echo: 15 };
+const OWN = new Set([5, 7, 8, 9, 11, 12, 13, 14, 15]);   // games that hear from every phone by itself, instead of from whoever leads
 export const WORDS = [null, 'centre', 'back', 'way', 'next', 'burst', 'leave', 'exhibit', 'play', 'stars', 'again', 'pause', 'last'];
 const MARKS = [[.15, .22], [.85, .78], [.5, .5]], clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), turn = a => Math.atan2(Math.sin(a), Math.cos(a)), rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 1.6);
 
@@ -114,7 +114,7 @@ export class Remote {
     const X0 = clamp(Math.floor((x0 / asp + .5) * W), 0, W), X1 = clamp(Math.ceil((x1 / asp + .5) * W), 0, W), Y0 = clamp(Math.floor((.5 - y1) * H), 0, H), Y1 = clamp(Math.ceil((.5 - y0) * H), 0, H); if (X1 <= X0 || Y1 <= Y0) continue;
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.enable(g.SCISSOR_TEST); g.scissor(X0, Y0, X1 - X0, Y1 - Y0); G.draw(P, null, W, H, { uRes: [W, H], uPt: new Float32Array(L.pts.flat()), uMark: q, uCol: L.rgb, uK: L.k, uT: this.t % 100, uPress: u.press, uGone: u.gone }); g.disable(g.SCISSOR_TEST); g.disable(g.BLEND);
   } }
-  look(u, asp) { const c = this.c, k = c.ctx === CTX.moths ? 0 : u.k * (c.ctx === CTX.exhibit ? .62 : 1); if (k < .004 && u.mark < .004) return null; const T = performance.now(), pts = u.tail.map(([x, y, t]) => [x, y, clamp(1 - (T - t) / 170), 0]); if (!pts.length) pts.push([0, 0, 0, 0]); while (pts.length < 10) pts.push([...pts.at(-1).slice(0, 2), 0, 0]); const s = u.step || u.lastStep || 1; if (u.step) u.lastStep = u.step; const m = this.marks()[s - 1]; return { k, pts, rgb: rgb(TINTS[(u.seat >= 0 ? u.seat : u.n) % 8]), hex: TINTS[(u.seat >= 0 ? u.seat : u.n) % 8], mark: [(m[0] - .5) * asp, m[1] - .5, u.mark, u.flash > 0 ? 1 - u.flash : 0] }; }
+  look(u, asp) { const c = this.c, k = c.ctx === CTX.moths || c.ctx === CTX.echo ? 0 : u.k * (c.ctx === CTX.exhibit ? .62 : 1); if (k < .004 && u.mark < .004) return null; const T = performance.now(), pts = u.tail.map(([x, y, t]) => [x, y, clamp(1 - (T - t) / 170), 0]); if (!pts.length) pts.push([0, 0, 0, 0]); while (pts.length < 10) pts.push([...pts.at(-1).slice(0, 2), 0, 0]); const s = u.step || u.lastStep || 1; if (u.step) u.lastStep = u.step; const m = this.marks()[s - 1]; return { k, pts, rgb: rgb(TINTS[(u.seat >= 0 ? u.seat : u.n) % 8]), hex: TINTS[(u.seat >= 0 ? u.seat : u.n) % 8], mark: [(m[0] - .5) * asp, m[1] - .5, u.mark, u.flash > 0 ? 1 - u.flash : 0] }; }
   // the same for a game that has this screen to itself: x is a canvas over it
   paint(x, W, H) {
     x.clearRect(0, 0, W, H); if (this.c.key !== 'screen') return; const asp = W / H, X = p => (p / asp + .5) * W, Y = p => (p + .5) * H; x.lineCap = 'round'; for (const u of this.U.values()) {
