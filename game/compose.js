@@ -2,7 +2,7 @@
 import { TALL } from './terrain.js';
 import { Rules, R, air, DIRS, points } from './rules.js';
 import { copy, rehearse, settle } from './pen.js';
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), B = () => R.breath * R.slack;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), B = () => R.breath * R.slack, fits = n => !n.f.room || n.f.room(n.x) >= .9, roomy = L => { const o = L.filter(fits); return o.length > 7 ? o : L; };
 
 export class Composer {
   constructor(T, seed = 1, halo = null) {
@@ -63,10 +63,10 @@ export class Composer {
   findEye(halo) {
     const T = this.T; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; if (halo) for (let j = 0; j < halo.length; j++) if (halo[j]) { const x = j % T.w, y = (j / T.w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const place = (x, y, r, found) => ({ x: clamp(x, -T.W / 2 + r + .4, T.W / 2 - r - .4), y: clamp(y, 1.6, TALL - r - .35), r, found });
-    if (x1 > x0) { const r = Math.min(x1 - x0, y1 - y0) / 2 * T.k; if (r > .45) return place(T.wx((x0 + x1) / 2), T.wy((y0 + y1) / 2), clamp(r, .85, 1.7), true); }
+    if (x1 > x0) { const r = Math.min(x1 - x0, y1 - y0) / 2 * T.k; if (r > .45) return place(T.wx((x0 + x1) / 2), T.wy((y0 + y1) / 2), clamp(r, .85, Math.min(2.4, 1.7 * TALL / 10)), true); }
     // nothing round here: open it in the emptiest lit patch, high up
-    let best = null; for (let y = 4; y < TALL - 1.8; y += .4) for (let x = -T.W / 2 + 2; x < T.W / 2 - 2; x += .5) { let ok = 0; for (let a = 0; a < 8; a++) if (T.lit(x + 1.2 * Math.cos(a * .785), y + 1.2 * Math.sin(a * .785))) ok++; if (ok < 7) continue; let near = 9; for (const l of this.rules.stone) near = Math.min(near, Math.abs(clamp(x, l.x0, l.x1) - x) + Math.abs(l.y(clamp(x, l.x0, l.x1)) - y)); const sc = Math.min(near, 2) + y * .12 - Math.abs(x) * .16; if (!best || sc > best.sc) best = { x, y, sc }; }
-    return best ? place(best.x, best.y, 1.15, false) : place(0, 6, 1, false);
+    let best = null; for (let y = TALL * .4; y < TALL - 1.8; y += .4) for (let x = -T.W / 2 + 2; x < T.W / 2 - 2; x += .5) { let ok = 0; for (let a = 0; a < 8; a++) if (T.lit(x + 1.2 * Math.cos(a * .785), y + 1.2 * Math.sin(a * .785))) ok++; if (ok < 7) continue; let near = 9; for (const l of this.rules.stone) near = Math.min(near, Math.abs(clamp(x, l.x0, l.x1) - x) + Math.abs(l.y(clamp(x, l.x0, l.x1)) - y)); const sc = Math.min(near, 2) + y * .12 - Math.abs(x) * .16; if (!best || sc > best.sc) best = { x, y, sc }; }
+    return best ? place(best.x, best.y, 1.15, false) : place(0, TALL * .6, 1, false);
   }
   // make sure the finale can be danced: she must be able to get through the eye and down again on both sides
   approach() {
@@ -77,11 +77,12 @@ export class Composer {
         const w = this.web([...this.rules.stone, ...this.white.filter(o => o !== l)], this.start.f); let best = null; for (const i of w.in) { const a = w.N[i], mx = (a.x + x) / 2, my = (a.y + y) / 2; if (!this.okLily(mx, my, .7)) continue; const c = Math.max(air(a.x, a.y, mx, my), air(mx, my, x, y), air(x, y, mx, my), air(mx, my, a.x, a.y)); if (c < B() && (!best || c < best.c)) best = { c, mx, my }; } if (best) { this.white.push(this.rules.lily(best.mx, best.my, true)); now = ways(); } }
       if (now <= have) this.white = this.white.filter(o => o !== l); have = Math.max(have, now); }
   }
-  firstStep() { const w = this.web([...this.rules.stone, ...this.white]), c = [...w.in].map(i => w.N[i]).filter(n => Math.abs(n.f.slope(n.x)) < .4 && n.y < 8.2); let best = null; for (const n of c) { const s = Math.min(n.f.len, 5) * .5 - Math.abs(n.y - 3.2) * .5 - Math.abs(Math.abs(n.x) / (this.T.W / 2) - .55) * 2; if (!best || s > best.s) best = { s, n }; } let n = best ? best.n : c[0] || w.N[0]; if (!n) { const l = this.rules.lily(0, 2.5, true); this.white.push(l); n = { x: 0, y: 2.5, f: l }; } return { x: n.x, y: n.y, f: n.f }; }
+  firstStep() { const w = this.web([...this.rules.stone, ...this.white]), c = [...w.in].map(i => w.N[i]).filter(n => Math.abs(n.f.slope(n.x)) < .4 && n.y < TALL * .82); let best = null; for (const n of c) { const s = Math.min(n.f.len, 5) * .5 + (fits(n) ? 1.5 : 0) - Math.abs(n.y / TALL - .32) * 5 - Math.abs(Math.abs(n.x) / (this.T.W / 2) - .55) * 2; if (!best || s > best.s) best = { s, n }; } let n = best ? best.n : c[0] || w.N[0]; if (!n) { const l = this.rules.lily(0, 2.5, true); this.white.push(l); n = { x: 0, y: 2.5, f: l }; } return { x: n.x, y: n.y, f: n.f }; }
 
-  stands(near, w, gap = 2.1, all = false) { const out = []; for (let i = 0; i < w.N.length; i++) { const n = w.N[i]; if (!all && !w.in.has(i)) continue; if ((n.f.kind !== 'stone' && this.rules.stone.length > 6) || Math.abs(n.x) > this.T.W / 2 - .8 || Math.abs(n.f.slope(n.x)) > .6 || n.y > TALL - 1.6 || Math.hypot(n.x - near.x, n.y - near.y) < gap || n.f.len < .5) continue; out.push(n); } return out; }
+  // somebody who stands still has to fit there
+  stands(near, w, gap = 2.1, all = false) { const out = []; for (let i = 0; i < w.N.length; i++) { const n = w.N[i]; if (!all && !w.in.has(i)) continue; if ((n.f.kind !== 'stone' && this.rules.stone.length > 6) || Math.abs(n.x) > this.T.W / 2 - .8 || Math.abs(n.f.slope(n.x)) > .6 || n.y > TALL - 1.6 || Math.hypot(n.x - near.x, n.y - near.y) < gap || n.f.len < .5) continue; out.push(n); } return roomy(out); }
   // the same, but every spot along the way rather than a few per ledge
-  shore(w, near) { const o = []; for (const f of w.feet) for (let x = f.x0 + .2; x <= f.x1 - .2 || (f.kind === 'lily' && !o.some(p => p.f === f)); x += .33) { const q = f.kind === 'lily' ? f.x : x, y = f.y(q); if (Math.abs(q) < this.T.W / 2 - .8 && Math.abs(f.slope(q)) < .6 && y < TALL - 1.6 && Math.hypot(q - near.x, y - near.y) > 1.2) o.push({ f, x: q, y }); if (f.kind === 'lily') break; } return o; }
+  shore(w, near) { const o = []; for (const f of w.feet) for (let x = f.x0 + .2; x <= f.x1 - .2 || (f.kind === 'lily' && !o.some(p => p.f === f)); x += .33) { const q = f.kind === 'lily' ? f.x : x, y = f.y(q); if (Math.abs(q) < this.T.W / 2 - .8 && Math.abs(f.slope(q)) < .6 && y < TALL - 1.6 && Math.hypot(q - near.x, y - near.y) > 1.2) o.push({ f, x: q, y }); if (f.kind === 'lily') break; } return roomy(o); }
   spaced(list, n, gap, first = []) { const a = list.slice(), o = first.slice(); while (a.length && o.length < n) { const p = a.splice(Math.floor(this.rnd() * a.length), 1)[0]; if (o.every(q => Math.hypot(q.x - p.x, (q.y - p.y) * 1.2) > gap)) o.push(p); } return o.length === n ? o : null; }
   foe(n, o = {}) { return { x: n.x, y: n.y, f: n.f, face: this.rnd() < .5 ? -1 : 1, shield: false, ...o }; }
   look2(foes, start) { for (const e of foes) if (this.rules.sees(e, start.x, start.y)) e.face *= -1; return !foes.some(e => this.rules.sees(e, start.x, start.y)); }

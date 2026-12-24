@@ -22,7 +22,7 @@ export const points = (f, step = 1.05) => { const n = f.kind === 'lily' ? 1 : Ma
 const BIG = { seen: new Uint32Array(0), best: new Uint32Array(0), stamp: 0 };   // kept between solves, so nothing has to be cleared
 
 export class Rules {
-  constructor(T) { this.T = T; R.breath = Math.max(3.7, Math.min(4.7, .3 * Math.sqrt(T.W * TALL) + .7)); this.stone = T.ledges.map((l, i) => ({ id: i, kind: 'stone', x0: l.x0, x1: l.x1, y: l.y, slope: l.slope, len: l.len, wide: l.wide, faint: l.kind === 'line' })); }
+  constructor(T) { this.T = T; R.breath = Math.max(3.7, Math.min(4.7, .3 * Math.sqrt(T.W * TALL) + .7)); this.stone = T.ledges.map((l, i) => ({ id: i, kind: 'stone', x0: l.x0, x1: l.x1, y: l.y, slope: l.slope, len: l.len, wide: l.wide, room: l.room, faint: l.kind === 'line' })); }
   lily(x, y, white = false) { return { kind: 'lily', x, cy: y, x0: x - R.lily, x1: x + R.lily, y: () => y, slope: () => 0, len: 2 * R.lily, white }; }
   // the ledges with their thorny stretches taken out
   feet(thorns = []) {

@@ -1,7 +1,10 @@
 // Reads a scan as a place to stand, hide and bleed on. No DOM or graphics, so it runs in a worker or a test.
-// World units: the picture is 10 tall, x is centred, y goes up, z comes out of the wall.
-export const TALL = 10;
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+// World units: she is 1.62 tall, x is centred, y goes up, z comes out of the wall. The picture is 10 tall where there is room for her,
+// and taller than that, so that everybody in it is smaller, where shelves are low and ledges narrow (sizeFor). setTall comes before anything is made of a scan
+export let TALL = 10;
+export const setTall = v => { TALL = v; };
+export const SIZES = [1, .9, .82, .74, .67, .6, .54, .5];
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), BODY = [[.12, .17], [.25, .17], [.4, .18], [.55, .18], [.7, .2], [.85, .14], [1, .12], [1.1, .12]];   // how high up her, and half how wide she is there
 
 export function blur(a, w, h, r) {
   const t = new Float32Array(a.length), o = new Float32Array(a.length), n = 2 * r + 1, X = v => clamp(v, 0, w - 1), Y = v => clamp(v, 0, h - 1);
@@ -11,7 +14,7 @@ export function blur(a, w, h, r) {
 }
 
 export class Terrain {
-  constructor(s) {
+  constructor(s, { trim = true } = {}) {
     const w = this.w = s.mw, h = this.h = s.mh, n = w * h; this.aspect = s.aspect; this.k = TALL / h; this.W = TALL * s.aspect;
     const H = this.H = new Float32Array(n), L = this.L = new Float32Array(n), ok = this.ok = new Uint8Array(n);
     for (let j = 0; j < n; j++) { H[j] = s.surf[j * 4]; L[j] = s.surf[j * 4 + 3]; ok[j] = s.surf[j * 4 + 2] > .5 && s.mask[j] > 127 ? 1 : 0; }
@@ -22,7 +25,7 @@ export class Terrain {
     const det = H.map((v, j) => ok[j] ? v - base[j] : 0), e = blur(blur(det.map(v => v * v), w, h, Math.round(w / 9)), w, h, Math.round(w / 9)), s0 = Math.max(.035, 9 * this.noise);
     const Z = this.Z = new Float32Array(n); for (let j = 0; j < n; j++) Z[j] = .62 * Math.tanh(base[j] * 1.4) + .52 * Math.tanh(det[j] / (Math.sqrt(e[j]) * .85 + s0) * .8);
     this.zs = blur(Z, w, h, 1);
-    this.ledges = this.trace(); this.limbs = [];
+    this.ledges = this.trace(); this.limbs = []; if (trim) this.trim();
   }
   cx(x) { return (x / this.W + .5) * this.w - .5; }
   cy(y) { return (1 - y / TALL) * this.h - .5; }
@@ -31,6 +34,19 @@ export class Terrain {
   at(F, x, y) { const u = clamp(this.cx(x), 0, this.w - 1.001), v = clamp(this.cy(y), 0, this.h - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, w = this.w, k = j * w + i; return (F[k] * (1 - a) + F[k + 1] * a) * (1 - b) + (F[k + w] * (1 - a) + F[k + w + 1] * a) * b; }
   z(x, y) { return this.at(this.zs, x, y); }
   lit(x, y) { const c = Math.round(this.cx(x)), r = Math.round(this.cy(y)); return c >= 0 && r >= 0 && c < this.w && r < this.h && !!this.ok[r * this.w + c]; }
+
+  // ---- room: how large somebody may be who stands there, 1 for her full size, without sticking out of the light, through whatever is above and stands out further, or over both ends of a narrow ledge
+  holds(l, x, t) {
+    const y = l.y(x), H = 1.62 * t; if (!l.wide && (x - .25 * t < l.x0 - .045 || x + .25 * t > l.x1 + .045)) return false; const zb = .5 * this.z(x, y + .22) + .5 * this.z(x, y - .05) + .17; let bad = 0, all = 0; const on = (u, v, w) => { const X = x + u * t, Y = y + v * H; all += w; if (!this.lit(X, Y) || this.z(X, Y) > zb) bad += w; };
+    for (const [v, w] of BODY) for (let u = -1; u <= 1; u += .5) on(u * w, v, 1); for (const u of [-.52, -.38, .38, .52]) on(u, .74, .9); return bad <= all * .06;
+  }
+  room(l, x) { for (const t of SIZES) if (this.holds(l, x, t)) return t; return 0; }
+  // Ledges are kept where somebody can stand on them. If that leaves too little of this wall, a little less room will do
+  trim() {
+    const step = .12, L = this.ledges, total = L.reduce((s, l) => s + l.len, 0); for (const l of L) { const n = Math.max(1, Math.round((l.x1 - l.x0) / step)), R = l.R = new Float32Array(n + 1); for (let i = 0; i <= n; i++) R[i] = this.room(l, l.x0 + (l.x1 - l.x0) * i / n); const { x0, x1 } = l; l.room = x => R[Math.round(clamp((x - x0) / (x1 - x0)) * n)]; }
+    for (const need of [.8, .66, .5]) { const out = []; for (const l of L) { const n = l.R.length - 1, w = (l.x1 - l.x0) / n, near = i => { for (let e = -1; e <= 1; e++) if (l.R[i + e] >= need) return true; return false; }; let a = -1; for (let i = 0; i <= n + 1; i++) { const ok = i <= n && near(i); if (ok && a < 0) a = i; if (!ok && a >= 0) { const x0 = l.x0 + a * w, x1 = l.x0 + (i - 1) * w; if (x1 - x0 >= .30) { let len = 0; for (let x = x0; x < x1; x += .1) len += Math.hypot(.1, l.y(Math.min(x1, x + .1)) - l.y(x)); out.push(a === 0 && i > n ? l : { ...l, x0, x1, len, score: l.score * len / l.len }); } a = -1; } } } if (out.reduce((s, l) => s + l.len, 0) > total * .45 && out.length > 3) { this.ledges = out; break; } }
+    this.ledges.forEach((l, i) => { l.id = i; });
+  }
 
   // ---- ledges: places where what is just below sticks out further than what is just above
   trace() {
@@ -82,4 +98,11 @@ export class Terrain {
     const y = x => { const f = clamp((x - x0) / dx, 0, Y.length - 1.0001), i = f | 0; return Y.length < 2 ? Y[0] : Y[i] + (Y[i + 1] - Y[i]) * (f - i); };
     return { x0, x1, dx, Y, y, len, kind, wide, strength, score: len * (.45 + Math.min(1, strength / 4)), slope: x => (y(x + .12) - y(x - .12)) / .24 };
   }
+}
+
+// How large everybody should be on this wall: as large as they can be and still fit in most of the places where a smaller one would. 1 is a sixth of the picture's height
+export function sizeFor(s) {
+  const was = TALL; TALL = 10; try {
+    const T = new Terrain(s, { trim: false }), P = []; for (const l of T.ledges) { const w = l.x1 - l.x0, e = Math.min(.27, w / 2), n = Math.max(1, Math.round((w - 2 * e) / .3)); for (let i = 0; i <= n; i++) P.push(T.room(l, l.x0 + e + (w - 2 * e) * i / n)); } if (P.length < 8) return 1; const part = t => P.filter(p => p >= t - 1e-6).length / P.length, most = part(SIZES.at(-1)); return SIZES.find(t => part(t) >= most * .85) || 1;
+  } finally { TALL = was; }
 }

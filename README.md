@@ -219,6 +219,8 @@ Draw one line; she dances it. Whatever the line crosses, she cuts, and where the
 | `game/compose.js` | Writes four movements for this surface |
 | `game/play.js` | Turns, dancing, cameras, and the light for the wall |
 
+Everybody is as large as the wall allows. Before anything is made, `sizeFor` stands her on every ledge at eight sizes and looks where she would stick out of the light, through the shelf above or over both ends of a narrow top; she then gets the largest size that fits nearly everywhere a small one would (a sixth of the picture's height at most, half of that at least). Ledges with no room for a body don't count as ledges, and the saints only stand where they fit whole.
+
 A level is only offered after the writer has solved it and then drawn its own answer with the player's pen, once cleanly and twice with an unsteady hand. If a turn goes wrong later, the same check runs again: when nothing works any more, one white lily opens where it was needed.
 
 With a projector running, the mouse plays on the wall itself (in either game): slide it off the laptop's screen and onto the projector's, click to begin, then press her and draw. A right click takes the line back, or rewinds the last one danced. H shows a way and P pauses. `projector.html` passes on where the mouse is, `Engine.where` looks up which point of the scan lies under it, and `Play.onWall` draws there. The scan only fits the full screen, so if Escape takes the light window out of it, the game waits until a click has filled the wall again.

@@ -17,7 +17,7 @@ export class World {
     // slopes, hollows and a direction for the hand to follow
     { const m0 = Float32Array.from(T.ok), near = blur(blur(m0, w, h, 9), w, h, 6), fill = this.fill = new Uint8Array(n), Zf = Float32Array.from(T.zs); let a = Zf.map((v, j) => v * m0[j]), c = m0; for (const r of [3, 6, 12, 20]) { const za = blur(a, w, h, r), ca = blur(c, w, h, r); for (let j = 0; j < n; j++) if (!T.ok[j] && !fill[j] && near[j] > .30 && ca[j] > .04) { Zf[j] = za[j] / ca[j]; fill[j] = 1; } } this.Z = Zf; }
     const Z = this.Z, ok = T.ok.map((v, j) => v || this.fill[j]);
-    const sx = w / T.W, sy = h / TALL, gx = new Float32Array(n), gy = new Float32Array(n), b1 = blur(Z, w, h, 5), b2 = blur(Z, w, h, 14), m = Float32Array.from(ok), soft = blur(m, w, h, 3), lit = blur(Float32Array.from(T.ok), w, h, 2);
+    const sx = w / T.W * TALL / 10, sy = h / 10, gx = new Float32Array(n), gy = new Float32Array(n), b1 = blur(Z, w, h, 5), b2 = blur(Z, w, h, 14), m = Float32Array.from(ok), soft = blur(m, w, h, 3), lit = blur(Float32Array.from(T.ok), w, h, 2);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x, l = x ? j - 1 : j, r = x < w - 1 ? j + 1 : j, u = y ? j - w : j, d = y < h - 1 ? j + w : j; gx[j] = (Z[r] - Z[l]) * .5 * sx; gy[j] = (Z[u] - Z[d]) * .5 * sy; }
     const xx = gx.map(v => v * v), yy = gy.map(v => v * v), xy = gx.map((v, i) => v * gy[i]), mix = r => [xx, yy, xy].map(a => blur(blur(a, w, h, r), w, h, r)), A = mix(3), B = mix(16); let lm = 0, lc = 0; for (let j = 0; j < n; j += 3) if (T.ok[j]) { lm += T.L[j]; lc++; } lm = lm / (lc || 1) || .5;
     const g1 = new Uint16Array(n * 4), g2 = new Uint8Array(n * 4), g3 = new Uint8Array(n * 4), Lb = blur(T.L, w, h, 1), Ld = blur(T.L, w, h, 6);
