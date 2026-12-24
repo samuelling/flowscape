@@ -14,6 +14,7 @@ import { Pad, walk, spots } from './pad.js';
 import { over } from '../stars/overhead.js';
 import { Arcade, GAMES } from './arcade.js';
 import { Remote, CTX, TINTS } from './remote.js';
+import { Afar } from './afar.js';
 import { Board, slide, tick } from './board.js';
 import { Walk, Lessons } from './walk.js';
 
@@ -29,7 +30,7 @@ const MODES = {
   play: { name: 'Play', step: 'play', line: 'Games that take your wall as their level.', where: 'Which wall is the level?' },
   stars: { name: 'Stars', step: 'stars', line: 'The real sky above you, as if the ceiling were gone.', where: 'What should open to the sky?' },
 };
-const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', last: null, msg: '', from: '', edited: false };
+const S = { step: 'hello', mode: store.get('mode', 'exhibit'), kind: '', set: 'chapel', pretend: false, light: null, surface: null, cams: [], camId: '', eyeBy: store.get('eyeby', ''), last: null, msg: '', from: '', edited: false };
 const look = { ...DEFAULTS, ...store.get('look2', {}), hush: DEFAULTS.hush, ...store.get('look3', {}) };
 if (!store.get('look3', {}).layers) look.layers = { [look.scene ?? SHOWS[0]]: 1 }; delete look.scene; look.layers = { ...look.layers }; delete look.layers[6]; delete look.layers[24]; delete look.cloud; if (!Object.keys(look.layers).length) look.layers = { [SHOWS[0]]: 1 }; if (!PALETTES[look.palette]) look.palette = DEFAULTS.palette;
 const RING = SCENES.findIndex(q => q.id === 'marbles'), lit = () => ORDER.filter(i => look.layers[i] > 0), has = (...k) => lit().some(i => k.some(s => s.includes(i)));
@@ -163,8 +164,8 @@ const remote = new Remote({
     if (game) { if (w === 'back') game.hand?.('down', null, { right: true, phone: true }); else if (w === 'way') game.hint?.(); else if (w === 'pause') game.pause?.(!game.paused); else if (w === 'leave') game.exit?.(); return; }
     if (arcade?.C?.words_?.(w)) return; if (w === 'leave' || w === 'pause') { if (arcade && !arcade.calm) w === 'leave' ? ACT.othergames() : arcade.pause(); return; } if (MODES[w]) return w === S.mode ? null : pick(w); if (S.step === 'play') return; if (w === 'burst') burst(); else if (w === 'next' || w === 'last') key(w === 'next' ? 'ArrowRight' : 'ArrowLeft');
   },
-  board: new Board(() => tabs()),
-  changed() { const n = remote.count, was = remote.had || 0; remote.had = n; if (n > was) { store.set('phones', Date.now()); if (!$('#pair').open) toast('Phone connected. It is the remote now, and a laser pointer.'); } tellPair(); if (S.step === 'play' && arcade) tellGame(); else if (['flow', 'music', 'stars'].includes(S.step) && !game && !card.contains(document.activeElement?.closest?.('input'))) render(); },
+  board: new Board(() => tabs()), wants: () => S.kind === 'real' && byPhone() && ['eye', 'scan'].includes(S.step), saw: (id, ch) => afar.meet(id, ch),
+  changed() { const n = remote.count, was = remote.had || 0; remote.had = n; if (n > was) { store.set('phones', Date.now()); if (!$('#pair').open && !(byPhone() && ['eye', 'scan'].includes(S.step))) toast('Phone connected. It is the remote now, and a laser pointer.'); } tellPair(); if (['eye', 'scan'].includes(S.step) && byPhone() && !body.classList.contains('scanning')) render(); if (S.step === 'play' && arcade) tellGame(); else if (['flow', 'music', 'stars'].includes(S.step) && !game && !card.contains(document.activeElement?.closest?.('input'))) render(); },
   code: { get: () => store.get('code', ''), set: v => store.set('code', v) },
   kept: { get() { try { return JSON.parse(sessionStorage.getItem('gf-aims')); } catch { return null; } }, set(v) { try { sessionStorage.setItem('gf-aims', JSON.stringify(v)); } catch { /* private window */ } } },
 });
@@ -173,7 +174,7 @@ const phoneBox = (words, always) => {
   if (phone) return ''; const n = remote.count, open = words && remote.state !== 'off'; if (n && !always) return `<p class="small">${n > 1 ? `${n} phones are` : 'A phone is'} connected. If a light drifts off, aim at the middle and tap Center. <button class="link" data-a="pair">Pair another</button></p>`; if (!open) return `<p class="small"><button class="link" data-a="pair">Pair a phone</button> to choose scenes and settings from the sofa, and to point at the wall.</p>`;
   return `<div class="join"><canvas class="qr" aria-label="Code to join with a phone"></canvas><div><b>${words}</b><p class="small">${remote.state === 'open' ? `Point its camera at the code, or go to linglab.org/flowscape/join and type <b>${remote.code.toUpperCase()}</b>.` : remote.state === 'shut' ? 'Phones can’t join just now.' : 'Getting the code ready.'} <button class="link" data-a="pair">Show me how</button></p></div></div>`;
 };
-const drawCodes = () => { const Q = document.querySelectorAll('canvas.qr'); if (Q.length && remote.code) remote.qr().then(r => { for (const q of Q) { q.width = q.height = r.c.width; q.getContext('2d').drawImage(r.c, 0, 0); } }).catch(() => {}); };
+const drawCodes = () => { const Q = document.querySelectorAll('canvas.qr'); if (Q.length && remote.code) remote.qr().then(r => { for (const q of Q) if (!q.dataset.tail) { q.width = q.height = r.c.width; q.getContext('2d').drawImage(r.c, 0, 0); } }).catch(() => {}); for (const q of Q) if (q.dataset.tail && remote.code) remote.qr(q.dataset.tail).then(r => { q.width = q.height = r.c.width; q.getContext('2d').drawImage(r.c, 0, 0); }).catch(() => {}); };
 // ---- how to pair one, a tap away wherever you are
 let pairAs = ''; const pairBox = $('#pair');
 function pairing() { remote.open(); pairAs = ''; if (!pairBox.open) pairBox.showModal(); tellPair(); }
@@ -204,6 +205,21 @@ async function openLight() {
 }
 function closeLight() { try { win?.close(); } catch { /* gone */ } win = null; S.light = null; }
 
+// ---- the phone as the camera (js/afar.js, join/eye.js)
+const byPhone = () => S.eyeBy === 'phone' && !phone && !S.pretend, seeing = () => byPhone() ? afar.live : !!stream;
+const afar = new Afar({
+  changed() { if (afar.live) { tour.see('cam'); S.msg = ''; } if (['eye', 'scan'].includes(S.step) && byPhone() && !body.classList.contains('scanning')) render(); },
+  asked() { if (!['eye', 'scan'].includes(S.step) || !byPhone() || body.classList.contains('scanning')) return; if (S.step === 'eye') go('scan'); if (S.step === 'scan') doScan(true); },
+  seen(p) { const c = $('#far'); if (c.width !== p.width || c.height !== p.height) Object.assign(c, { width: p.width, height: p.height }); c.getContext('2d').drawImage(p, 0, 0); },
+});
+function eyeBy(who) { if (who === (S.eyeBy || 'here')) return; S.eyeBy = who; store.set('eyeby', who); S.msg = ''; if (who === 'phone') { stream?.getTracks().forEach(t => t.stop()); stream = null; remote.open(); render(); } else { afar.close(); openCam(); } }
+// the choice of one, and how far the other has got
+const eyes = () => {
+  const far = byPhone(), n = remote.count, pick = `<div class="sets two" role="group" aria-label="Which camera"><button data-eyeby="here" aria-pressed="${!far}">This computer’s</button><button data-eyeby="phone" aria-pressed="${far}">My phone</button></div>`; if (!far) return pick + cams();
+  if (afar.live) return pick + '<div class="state ok">This is what your phone sees.</div>'; if (n) return pick + ([...remote.host.P.values()].some(p => p.live) ? '<div class="state">Your phone is connected. Tap “Turn the camera on” there, and allow it.</div>' : '<div class="state">Your phone is here, but the two can’t reach each other directly yet. Put both on the same Wi-Fi.</div>');
+  return pick + `<div class="join"><canvas class="qr" data-tail=".eye" aria-label="Code to use a phone as the camera"></canvas><div><b>Scan this with the phone</b><p class="small">${remote.state === 'open' ? 'Tap the link, then Start, and allow what it asks. No app needed. Both have to be on the same Wi-Fi.' : remote.state === 'shut' ? 'Phones can’t join just now. Try again later, or use another camera.' : 'Getting the code ready.'}</p></div></div>`;
+};
+
 // ---- camera
 async function openCam(id = store.get('cam', '')) {
   S.msg = '';
@@ -228,19 +244,19 @@ function chime(ok) { try { const a = new AudioContext(), t = a.currentTime; (ok 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function doScan(deep) {
   cancel = false; S.msg = ''; let away = false, eye; const hid = () => { if (document.hidden && !S.pretend) away = cancel = true; }; document.addEventListener('visibilitychange', hid); const d = $('#dark'), m = $('#darkmsg'), i = $('#dark i'); d.hidden = false; d.classList.toggle('pretend', S.pretend); body.classList.add('scanning'); i.style.width = 0;
+  const far = byPhone(), them = far && remote.host?.P.get(afar.id), told = (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; }; let full = 66;
   try {
-    if (!S.pretend) { E.pattern({ kind: 'black' }); for (let k = 5; k > 0 && !cancel; k--) { m.textContent = `Hands off in ${k}`; await sleep(1000); } }
-    if (cancel) throw new Error('cancelled');
-    eye = S.pretend ? room.eye : new CameraEye(cam, deep ? 1920 : 1280);
-    const { surface } = await scan(E, eye, { ...scanOpt, deep, cancelled: () => cancel, onProgress: (f, t) => { i.style.width = f * 100 + '%'; m.textContent = t; } });
-    S.surface = surface; S.noscan = false; tour.did.add('scanned'); angle(S.pretend ? sky.full : 66, surface); E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
+    if (!S.pretend) { E.pattern({ kind: 'black' }); if (far) { afar.send({ ready: 5 }); if (them) them.busy = true; } for (let k = 5; k > 0 && !cancel; k--) { m.textContent = `Hands off in ${k}`; await sleep(1000); } }
+    if (cancel) throw new Error('cancelled'); let surface; const opt = { ...scanOpt, deep };
+    if (far) ({ surface, full } = await afar.scan(E, opt, { cancelled: () => cancel, onProgress: told })); else { eye = S.pretend ? room.eye : new CameraEye(cam, deep ? 1920 : 1280); ({ surface } = await scan(E, eye, { ...opt, cancelled: () => cancel, onProgress: told })); }
+    S.surface = surface; S.noscan = false; tour.did.add('scanned'); angle(S.pretend ? sky.full : full, surface); E.setSurface(surface); Object.assign(E.s, look); E.snap(); E.play(); if (!S.pretend) { chime(true); save(surface); }
     done(); go('shape');
   } catch (e) {
     done(); if (!S.pretend) chime(false); E?.pattern({ kind: 'aim' });
-    S.msg = e.message === 'cancelled' ? (away ? 'The scan stopped because this tab went behind another. Keep it in front, then scan again.' : '') : e.message === 'moved' ? 'Something moved during the scan. Steady the camera and the projector, then scan again.' : e.message === 'dark' ? 'The camera could not see the stripes. Darken the room, check that the camera sees the lit area, or bring the projector closer.' : e.message === 'late' ? 'The camera’s picture kept arriving late. If it comes over Wi-Fi, connect it with a cable, then scan again.' : 'The scan stopped: ' + e.message;
+    S.msg = e.message === 'cancelled' ? (away ? 'The scan stopped because this tab went behind another. Keep it in front, then scan again.' : '') : e.message === 'moved' ? 'Something moved during the scan. Steady the camera and the projector, then scan again.' : e.message === 'dark' ? 'The camera could not see the stripes. Darken the room, check that the camera sees the lit area, or bring the projector closer.' : e.message === 'late' ? 'The camera’s picture kept arriving late. If it comes over Wi-Fi, connect it with a cable, then scan again.' : e.message === 'lost' ? 'The phone stopped answering. Keep its page open and on the same Wi-Fi as this computer, then scan again.' : e.message === 'away' ? 'The page on the phone was put away. Keep it in front while it scans, then scan again.' : 'The scan stopped: ' + e.message;
     render();
   }
-  function done() { eye?.letGo?.(); document.removeEventListener('visibilitychange', hid); d.hidden = true; body.classList.remove('scanning'); }
+  function done() { eye?.letGo?.(); if (far) { if (them) them.busy = false; afar.send({ rest: 1 }); } document.removeEventListener('visibilitychange', hid); d.hidden = true; body.classList.remove('scanning'); }
 }
 $('#stopscan').onclick = () => { cancel = true; };
 
@@ -273,10 +289,10 @@ const open = id => id === 'place' || (id === 'shape' || id === 'flow' ? !!S.surf
 function go(step) {
   if (!lights) lamp(true); const was = S.step; if (was === 'shape') unedit(); if (step === 'shape' && was !== 'shape') S.from = DONE[was] ? was : ''; unfold(); if (was === 'shape' && !S.from && DONE[step] && S.surface && !narrow() && !store.get('toldedit', 0)) { store.set('toldedit', 1); tour.on || toast('To change what glows later, press Edit objects, at the top.'); }
   if (step !== 'play') shutGames(); S.step = step; if (was !== step) { S.part = ''; card.scrollTop = 0; } tour.follow(step); if (was !== step) first(step); S.msg = step === 'flow' ? S.msg : ''; body.classList.remove('bare'); if ((step !== 'flow' && step !== 'music' && step !== 'stars') || (ear.kind === 'ambit' && S.mode !== 'stars')) ear.stop();
-  if (step === 'hello') { closeLight(); stream?.getTracks().forEach(t => t.stop()); stream = null; dropRoom(); E = null; S.surface = null; S.kind = ''; S.noscan = false; background(); }
+  if (step === 'hello') { closeLight(); stream?.getTracks().forEach(t => t.stop()); stream = null; afar.close(); dropRoom(); E = null; S.surface = null; S.kind = ''; S.noscan = false; background(); }
   if (step === 'place') { if (S.kind === 'demo' || S.kind === 'bare' || S.kind === 'last' || (!E && !room)) { dropRoom(); E = null; S.surface = null; S.kind = ''; S.pretend = false; background(); } else if (!E) preview(S.mode); }
-  if (step === 'eye') { E?.pattern({ kind: 'aim' }); if (!stream && tour.at !== 'camera') openCam(); }
-  if (step === 'scan') { E?.pattern({ kind: 'aim' }); if (!S.pretend && !stream) return openCam(); }
+  if (step === 'eye') { E?.pattern({ kind: 'aim' }); if (byPhone()) remote.open(); else if (!stream && tour.at !== 'camera') openCam(); }
+  if (step === 'scan') { E?.pattern({ kind: 'aim' }); if (!S.pretend && !seeing()) return byPhone() ? go('eye') : openCam(); }
   if (step === 'play') { lay(false); return openGames(); }
   if (S.pretend && E && step !== 'stars' && step !== 'music' && E.canvas.width > 1280) Object.assign(E.canvas, { width: 1280, height: 720 });
   if (step === 'shape' || step === 'flow' || (step === 'music' && S.mode !== 'stars')) lay(false); if (step === 'shape' || step === 'flow') E?.play(); if (step === 'shape') edit(); if (step === 'stars' && E?.mode !== 'sky') openSky(); if (step === 'music') { if (S.mode === 'stars') { if (E?.mode !== 'sky') openSky(); } else E?.play(); } if (['flow', 'music', 'stars'].includes(step)) awake();
@@ -351,9 +367,9 @@ const VIEW = {
     S.light ? '' : `<p class="small">Turn off the projector’s automatic keystone and focus, since they shift the picture later.</p>`,
     `<div class="row">${S.light ? '<button class="go" data-a="eye">Next: camera</button>' : '<button class="go" data-a="open">Open the light window</button>'}${S.light && S.mode === 'stars' ? '<button class="alt" data-a="noscan">Plain ceiling: skip the scan</button>' : ''}</div>${how()}`),
   eye: () => h('Aim the camera', `<p>Point it so the whole glowing frame is in view, from about where people will stand, at eye height. Set it a little to one side of the projector: about 1 foot for every 8 to the wall. Depth is read from that step to the side.</p>`,
-    cams(),
-    `<p class="small" style="margin-top:12px">${WIN ? 'A USB webcam is easier to place than a laptop. A phone can be the camera, too: the guide says how.' : MAC ? 'An iPhone near this Mac can appear in the list as a camera, and is easier to place than a laptop.' : 'A USB webcam is easier to place than a laptop.'}</p>`,
-    `<div class="row"><button class="go" data-a="scan" ${stream ? '' : 'disabled'}>Next: scan</button>${stream ? '' : '<button class="alt" data-a="cam">Try the camera again</button>'}</div>${how()}`),
+    eyes(),
+    byPhone() ? '' : '<p class="small" style="margin-top:12px">A phone sees better in the dark than a laptop’s camera, and is easier to place.</p>',
+    `<div class="row"><button class="go" data-a="scan" ${seeing() ? '' : 'disabled'}>Next: scan</button>${stream || byPhone() ? '' : '<button class="alt" data-a="cam">Try the camera again</button>'}</div>${how()}`),
   scan: () => h(S.pretend ? 'Read the stone' : 'Read the shape', `<p>${S.pretend ? 'This is how a real scan goes: a pretend projector throws stripes, and a pretend camera works out where each pixel landed.' : 'The projector shows stripes while the camera works out where every pixel lands. This screen goes black and a chime tells you it is done.'}</p>`,
     `<p class="small">A deep scan adds waves of light that place every point to a fraction of a pixel, then red, green and blue to learn the wall’s own colors. ${S.pretend ? 'It takes a little longer.' : 'It takes about 40 seconds, twice as long as a quick one.'} Both flash: look away, or skip this, if flashing patterns bother you.</p>`,
     `<div class="row"><button class="go" data-a="doscan" ${E ? '' : 'disabled'}>Deep scan</button><button class="alt" data-a="quick" ${E ? '' : 'disabled'}>Quick scan</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>${S.pretend ? '' : how()}`,
@@ -450,7 +466,7 @@ const slider = (k, n, a, b, s, src = 'look') => { const v = (src === 'look' ? lo
 // the button that had the focus gets it back after the card is redrawn, for keyboards and controllers
 const mark = e => { if (!e || !card.contains(e)) return null; if (e.id) return '#' + CSS.escape(e.id); const d = Object.entries(e.dataset); return d.length ? e.tagName.toLowerCase() + d.map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${CSS.escape(v)}"]`).join('') : null; };
 function render() {
-  const st = S.step, home = st === 'hello'; body.dataset.step = st; body.dataset.mode = S.mode; body.dataset.kind = S.kind; body.classList.toggle('cam', !S.pretend && S.kind === 'real' && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', home || st === 'place');
+  const st = S.step, home = st === 'hello'; body.dataset.step = st; body.dataset.mode = S.mode; body.dataset.kind = S.kind; body.classList.toggle('cam', !S.pretend && S.kind === 'real' && !!stream && ['eye', 'scan', 'flow', 'music'].includes(st)); body.classList.toggle('far', byPhone() && afar.live && ['eye', 'scan'].includes(st)); body.classList.toggle('paint', st === 'shape'); body.classList.toggle('free', home || st === 'place');
   $('#menu').hidden = !home; card.hidden = home; $('#modes').hidden = home; document.querySelectorAll('#modes button').forEach(b => b.toggleAttribute('aria-current', b.dataset.mode === S.mode)); $('#shop').hidden = home || S.mode === 'play' || st === 'place';
   tellPair(); $('#tour').textContent = store.get('walked', 0) ? 'Take the tour again' : 'First time? Start here'; $('#tour').className = store.get('walked', 0) ? 'link' : 'go'; if (home) { body.classList.remove('walk'); picture(''); return; } if (tour.on && st === 'play' && arcade?.C) tour.end(true); const y = card.scrollTop, act = mark(document.activeElement), list = steps(), nav = !tour.on && SETTING.includes(st) && list.length > 1; body.classList.toggle('walk', tour.on); body.dataset.walk = tour.at; picture(tour.on ? tour.picture : '');
   card.innerHTML = GRIP + (nav ? `<nav id="dots" aria-label="Steps">${list.map((id, i) => `<button data-step="${id}" ${id === st ? 'aria-current="step"' : ''} ${open(id) ? '' : 'disabled'} aria-label="Step ${i + 1}: ${NAMES[id]}">${NAMES[id]}</button>`).join('')}</nav>` : '') + (tour.on ? tour.card() : VIEW[st]()) + (S.msg ? `<p class="small say" role="status"></p>` : ''); if (S.msg) card.querySelector('.say').textContent = S.msg; card.scrollTop = y; if (act) card.querySelector(act)?.focus?.({ preventScroll: true });
@@ -541,7 +557,7 @@ const ACT = {
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.closest('#game')) return; const d = b.dataset;
-  if (d.a) ACT[d.a]?.(); else if (d.walk) { if (d.walk === 'start') tour.start(); else if (d.walk === 'round') tour.start(tour.show[0], true); else tour.press(d.walk); } else if ('part' in d) part(d.part); else if (d.many) { S.many = d.many === '1'; if (!S.many && lit().length > 1) set({ layers: { [E?.order.at(-1) ?? lit().at(-1)]: 1 } }); render(); } else if (d.learn) lessons.press(d.learn); else if (d.skip) { lessons.learn(d.skip); render(); } else if (d.step) go(d.step); else if (d.mode) pick(d.mode); else if (d.set) demo(d.set);
+  if (d.a) ACT[d.a]?.(); else if (d.walk) { if (d.walk === 'start') tour.start(); else if (d.walk === 'round') tour.start(tour.show[0], true); else tour.press(d.walk); } else if ('part' in d) part(d.part); else if (d.eyeby) eyeBy(d.eyeby); else if (d.many) { S.many = d.many === '1'; if (!S.many && lit().length > 1) set({ layers: { [E?.order.at(-1) ?? lit().at(-1)]: 1 } }); render(); } else if (d.learn) lessons.press(d.learn); else if (d.skip) { lessons.learn(d.skip); render(); } else if (d.step) go(d.step); else if (d.mode) pick(d.mode); else if (d.set) demo(d.set);
   else if (d.when) night(d.when === 'tonight'); else if (d.fly) liftoff(d.fly); else if (d.wake) happen('wake', d.wake); else if (d.act) happen(d.act);
   else if (d.rate) run(+d.rate); else if (d.up) setSky({ up: d.up === '1' }); else if (d.fov) widen(d.fov); else if (d.tool) { editor.tool = d.tool; editor.hover = editor.line = null; editor.renew(); render(); } else if (d.take) { editor.take = d.take; editor.hover = null; editor.show(); render(); } else if (d.rub) { editor.rub = d.rub === '1'; editor.show(); render(); }
   else if (d.scene) { const i = +d.scene, on = look.layers[i] > 0; if (i === 6 && !on && !videoEl) $('#file').click(); else if (S.many && !tour.on) { layer(i, on ? 0 : 1); if (i === 14 && !on && ear.kind === 'off') hear('code'); } else if (on && lit().length === 1) burst(); else { tour.did.add('scene'); alone(i); } }
@@ -646,7 +662,7 @@ setInterval(() => { if (arcade && S.step === 'play') tellGame(); }, 250);
 // ---- the first time through, and what is worth trying after that
 const sideOf = () => { const w = win; try { if (!w || w.closed) return 'edge'; const d = { 'right edge': w.screenX - screenX - outerWidth, 'left edge': screenX - w.screenX - w.outerWidth, top: screenY - w.screenY - w.outerHeight, bottom: w.screenY - screenY - outerHeight }; return Object.keys(d).reduce((a, b) => d[b] > d[a] ? b : a); } catch { return 'edge'; } };
 const inall = () => { const L = lit().map(nameOf), n = L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L.at(-1) : L[0] || 'A dark wall', q = ear.kind === 'off' ? 'in silence' : `to ${{ mic: 'the room', song: 'a song of yours', tab: 'a Chrome tab', code: 'Code Red' }[ear.kind] || earName(ear.kind)}`; return S.mode === 'stars' ? `The sky over ${sky.place}, ${q}.` : `${n}, ${q}, in ${look.palette}.`; };
-const lend = { S, store, look, ear, remote, editor, sky, touch, phone, WIN, MAC, narrow, h, go, demo, pick, lit, tile, tone, palettes, dials, cams, note: noteOf, volume: loudness, parts: skyPart, side: sideOf, sum: inall, E: () => E, stream: () => stream, render: () => render(), pair: pairing, edit: () => go('shape'), music: () => part('sound'), scene: () => part('scene'), layers: () => { S.many = true; part('scene'); }, watch: () => ACT.bare_(), workshop: () => ACT.workshop(), plain() { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; } };
+const lend = { S, store, look, ear, remote, editor, sky, touch, phone, WIN, MAC, narrow, h, go, demo, pick, lit, tile, tone, palettes, dials, eyes, seeing, byPhone, note: noteOf, volume: loudness, parts: skyPart, side: sideOf, sum: inall, E: () => E, render: () => render(), pair: pairing, edit: () => go('shape'), music: () => part('sound'), scene: () => part('scene'), layers: () => { S.many = true; part('scene'); }, watch: () => ACT.bare_(), workshop: () => ACT.workshop(), plain() { S.noscan = true; S.surface = null; whole(E); sky.camFov = 45; if (!store.get('sky', null)) sky.up = true; } };
 const tour = new Walk(lend), lessons = new Lessons(lend);
 $('#tour').onclick = () => { S.mode = store.get('walked', 0) ? S.mode : 'exhibit'; tour.start(); };
 window.__gf = { tour, lessons, remote, editor, contoursOf, get arcade() { return arcade; }, S, look, sky, ear, pad, mix, over, set, go, demo, pick, preview, get E() { return E; }, get room() { return room; }, get game() { return game; } };

@@ -37,7 +37,7 @@ export class Host {
   }
   meet(id) { if (this.P.has(id)) return this.P.get(id); const p = { id, live: false, seen: performance.now() }; this.P.set(id, p); return p; }
   async answer(id, offer) {
-    const p = this.meet(id); p.pc?.close(); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); pc.ondatachannel = e => { const d = p.dc = e.channel; const up = () => { p.live = true; this.greet(p); }; if (d.readyState === 'open') up(); else d.onopen = up; d.onmessage = q => { try { const v = JSON.parse(q.data); if (v === 'bye') return this.lose(id); this.take(p, v); } catch { /* not ours */ } }; d.onclose = () => { if (p.dc === d) { p.live = false; this.lose(id); } }; };
+    const p = this.meet(id); p.pc?.close(); const pc = p.pc = new RTCPeerConnection({ iceServers: ICE }); pc.ondatachannel = e => { if (e.channel.label === 'eye') return this.on.eye?.(id, e.channel); const d = p.dc = e.channel; const up = () => { p.live = true; this.greet(p); }; if (d.readyState === 'open') up(); else d.onopen = up; d.onmessage = q => { try { const v = JSON.parse(q.data); if (v === 'bye') return this.lose(id); this.take(p, v); } catch { /* not ours */ } }; d.onclose = () => { if (p.dc === d) { p.live = false; this.lose(id); } }; };
     pc.onconnectionstatechange = () => { if (pc === p.pc && ['failed', 'closed'].includes(pc.connectionState)) { p.live = false; if (pc.connectionState === 'closed') this.lose(id); } }; await pc.setRemoteDescription(offer); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc); this.line.tell(id, 'a', pc.localDescription);
   }
   // the first word from a phone, by whichever way, is somebody picking it up
@@ -52,7 +52,7 @@ export class Host {
   // a longer thing for a phone to know: what it can change, and how it stands
   show(id, o) { const p = this.P.get(id); if (!p) return; const s = JSON.stringify({ board: o }); if (p.live && p.dc?.readyState === 'open') { try { p.dc.send(s); } catch { /* full */ } } else this.line.cut(id, 'b', s); }
   lose(id) { const p = this.P.get(id); if (!p) return; this.P.delete(id); p.pc?.close(); this.on.gone(id); }
-  tick() { const t = performance.now(); for (const [id, p] of this.P) if (p.seat >= 0 && t - p.seen > 9000) this.lose(id); }   // a phone says something every second, even when nobody touches it
+  tick() { const t = performance.now(); for (const [id, p] of this.P) if (p.seat >= 0 && t - p.seen > (p.busy ? 90000 : 9000)) this.lose(id); }   // a phone says something every second, even when nobody touches it, unless it is busy working out a shape
   close() { for (const id of [...this.P.keys()]) this.lose(id); this.line.close(); }
 }
 
@@ -79,5 +79,9 @@ export class Phone {
   set(key, v, w = 0, sure = true) {
     const t = performance.now(); if (!this.host || (!sure && t - (this.ts || 0) < (this.live ? 32 : 130))) return; this.ts = t; const n = this.sn = ((this.sn ?? Math.floor(Math.random() * 1000)) + 1) % 1001, f = q => Math.round(q * 1e6) / 1e6, say = () => { if (!this.host || this.sn !== n && !sure) return; if (this.live) { try { this.dc.send(JSON.stringify(['s', key, f(v), f(w), n])); } catch { /* full */ } } else this.line.send({ t: 'state', to: this.host, outs: { s: key / 255, v: N(v), x: N(w), n: n / 1000 } }); }; say(); if (sure) { setTimeout(say, 45); setTimeout(say, 110); }
   }
+  // try once more to reach each other directly. An iPhone tells its own address on the network only once a page has its camera, so it's worth asking again then
+  again() { if (!this.live && this.host && performance.now() - (this.asked || 0) > 6000) { this.asked = performance.now(); this.call(this.host); } }
+  // a second way across, on which nothing gets lost, for a phone that is the camera. None if the two only reach each other through the relay
+  eye() { return this.live && this.pc ? this.pc.createDataChannel('eye', { ordered: true }) : null; }
   close() { try { if (this.live) this.dc.send('"bye"'); } catch { /* gone */ } this.pc?.close(); this.line.close(); }
 }

@@ -3,13 +3,13 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:var(--ink);color:var(--paper);font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden}
-#stage,#cam,#paint{position:fixed;inset:0;width:100%;height:100%;display:block;background:var(--ink)}
+#stage,#cam,#far,#paint{position:fixed;inset:0;width:100%;height:100%;display:block;background:var(--ink)}
 #stage,#cam{touch-action:none}
-#cam,#paint{left:var(--pl,0px);top:var(--pt,0px);width:calc(100% - var(--pl,0px) - var(--pr,0px));height:calc(100% - var(--pt,0px))}
-#cam{object-fit:contain;display:none;background:var(--ink)}
+#cam,#far,#paint{left:var(--pl,0px);top:var(--pt,0px);width:calc(100% - var(--pl,0px) - var(--pr,0px));height:calc(100% - var(--pt,0px))}
+#cam,#far{object-fit:contain;display:none;background:var(--ink)}
 #paint{display:none;touch-action:none;cursor:crosshair;object-fit:contain;background:var(--ink)}
-.cam #cam,.paint #paint{display:block}
-.cam #stage,.paint #stage,.paint #cam{display:none}
+.cam #cam,.far #far,.paint #paint{display:block}
+.cam #stage,.far #stage,.paint #stage,.paint #cam,.far #cam{display:none}
 header{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;align-items:center;gap:14px;padding:calc(10px + env(safe-area-inset-top)) var(--gut) 10px}
 .mark{font:400 24px/1 'Bagel Fat One',system-ui;background:var(--ink);color:var(--sun);border:0;border-radius:22px 26px 20px 28px;padding:0 16px;height:44px;cursor:pointer}
 #modes{display:flex;gap:2px;margin:auto;background:var(--ink);border-radius:24px 20px 26px 22px;padding:4px}
@@ -62,7 +62,7 @@ select{font:16px Figtree,system-ui;height:46px;width:100%;border-radius:16px;bor
 #dark.pretend p{background:var(--ink);padding:10px 18px;border-radius:20px;margin:0}#dark.pretend i{background:var(--hot)}#dark.pretend .quiet{background:var(--ink);color:var(--paper)}
 body.scanning header,body.scanning #card{display:none}
 @media (max-width:640px){
- #stage,#paint,#cam{height:58%}
+ #stage,#paint,#cam,#far{height:58%}
  #card{left:0;right:0;bottom:0;width:100%;max-height:52%;border-radius:36px 44px 0 0/32px 40px 0 0;animation:none;padding:0 20px calc(20px + env(safe-area-inset-bottom))}
  .grip{margin:0 -20px;padding:0 10px 0 20px;cursor:default}#card h1{cursor:default}#card.folded{width:100%;max-width:none;padding-bottom:env(safe-area-inset-bottom)}#editb{display:none}
  h1{font-size:32px}
@@ -183,7 +183,7 @@ body[data-mode=stars] .part{grid-template-columns:56px minmax(0,1fr) 16px}body[d
 .row.turn{position:sticky;bottom:-24px;z-index:1;margin:10px -26px -24px;padding:14px 26px 24px;background:linear-gradient(#0c092200,var(--ink) 14px)}.row.turn .link{margin-left:auto;color:var(--soft)}.row.turn .link:hover{color:var(--paper)}
 #card .join p{margin:0}.six{letter-spacing:.08em;white-space:nowrap}
 .tour{margin:26px 0 0}#menu .tour button{display:inline-flex;align-items:center;letter-spacing:0;translate:none}#menu .tour .go{font:700 19px Figtree,system-ui;min-height:56px;padding:0 28px;color:#04251a;background:var(--hot)}#menu .tour .link{font:600 16px Figtree,system-ui;color:var(--sea);padding:6px 0}#menu .tour+p.small{margin-top:14px}
-#see{position:fixed;z-index:0;top:0;left:var(--pl,0px);width:calc(100% - var(--pl,0px) - var(--pr,0px));height:100%;border:0;background:#080617}.see #stage,.see #cam{visibility:hidden}
+#see{position:fixed;z-index:0;top:0;left:var(--pl,0px);width:calc(100% - var(--pl,0px) - var(--pr,0px));height:100%;border:0;background:#080617}.see #stage,.see #cam,.see #far{visibility:hidden}
 /* the menu is away: a way back to it, whenever the mouse moves here */
 #menub{position:fixed;z-index:4;left:var(--gut);bottom:max(20px,env(safe-area-inset-bottom));opacity:0;pointer-events:none;transition:opacity .4s}.bare.near #menub{opacity:1;pointer-events:auto}@media (pointer:coarse){.bare #menub{opacity:.55;pointer-events:auto}}.playing #menub,.flying #menub{display:none}
 @media (max-width:640px){.walk[data-walk=done] :is(#editb,#shop):not([hidden]){display:none}.row.turn{bottom:calc(-20px - env(safe-area-inset-bottom));margin:8px -20px calc(-20px - env(safe-area-inset-bottom));padding:14px 20px calc(18px + env(safe-area-inset-bottom))}.part{grid-template-columns:92px minmax(0,1fr) 14px;gap:12px}.part .pic{height:58px}.tour{margin-top:18px}.row.turn .go,.row.turn .alt{padding:0 18px}}

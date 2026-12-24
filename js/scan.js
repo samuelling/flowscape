@@ -105,16 +105,17 @@ export async function scan(engine, eye, { cell = 4, frames = 2, settle = 0, thre
 
 // A webcam as an eye
 export class CameraEye {
-  constructor(video, max = 1280) {
+  // turn: how many quarter turns to the right put the picture upright, for a phone that lies on its side
+  constructor(video, max = 1280, turn = 0) {
     this.v = video; this.c = document.createElement('canvas');
-    const s = Math.min(1, max / video.videoWidth);
-    this.width = this.c.width = Math.round(video.videoWidth * s); this.height = this.c.height = Math.round(video.videoHeight * s);
-    this.x = this.c.getContext('2d', { willReadFrequently: true });
+    const s = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight)), w = this.vw = Math.round(video.videoWidth * s), h = this.vh = Math.round(video.videoHeight * s), t = turn & 3;
+    this.width = this.c.width = t & 1 ? h : w; this.height = this.c.height = t & 1 ? w : h;
+    this.x = this.c.getContext('2d', { willReadFrequently: true }); this.x.setTransform(...[[1, 0, 0, 1, 0, 0], [0, 1, -1, 0, h, 0], [-1, 0, 0, -1, w, h], [0, -1, 1, 0, 0, w]][t]);
   }
   next() {
     return new Promise(r => { this.v.requestVideoFrameCallback ? this.v.requestVideoFrameCallback(r) : requestAnimationFrame(r); setTimeout(r, 150); });
   }
-  async read() { await this.next(); this.x.drawImage(this.v, 0, 0, this.width, this.height); return this.x.getImageData(0, 0, this.width, this.height).data; }
+  async read() { await this.next(); this.x.drawImage(this.v, 0, 0, this.vw, this.vh); return this.x.getImageData(0, 0, this.width, this.height).data; }
   async luma(k, lut) {
     const o = new Float32Array(this.width * this.height);
     for (let f = 0; f < k; f++) { const d = await this.read(); if (lut) for (let i = 0, j = 0; i < o.length; i++, j += 4) o[i] += (lut[d[j]] + lut[d[j + 1]] + lut[d[j + 2]]) / (3 * k); else for (let i = 0, j = 0; i < o.length; i++, j += 4) o[i] += (d[j] + d[j + 1] + d[j + 2]) / (3 * k); }
