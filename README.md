@@ -10,6 +10,14 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
 
+## The first time, and after
+
+Somebody who has never been here is walked through it: **First time? Start here** goes from an empty room to a finished show, one thing to do on each step. What you need, where the projector stands, the light, the camera, the scan, what glows; then a scene, a sound, a look, a hand on the wall, and the phone as the remote. The first steps have the set-up guide's 3D room beside the words. Steps tick themselves off when the app sees them happen (a second screen, the light window full, something switched off, the light stirred, a phone that joined, chose a scene, pointed), and nothing has to be confirmed twice. Without a projector the same path runs on a pretend wall. The phone has a few first words of its own.
+
+After that the menu is **the show at a glance**: a scene, a sound and a look, each with its own card. Hints under them go away after a few visits, and one thing worth trying is mentioned at a time, until all of them have been done. **Watch it** puts the menu away; a click on the picture, or H, brings it back. Every dial there is lives in the Workshop.
+
+`js/walk.js` is the path and the things to try. `store` keys: `walked`, `hub` (how often the menu was seen), `known`.
+
 Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
 ## Changing what it found
@@ -33,9 +41,9 @@ The menu can be dragged anywhere by its top edge and folded up with the small ar
 
 | | Tabs |
 | --- | --- |
-| Exhibit | **Scenes**, one at a time or layered, with Next scene and Set it off. **Look**: colors, brightness, pace, darkness, how often the big scenes go off, lights out. **Music**, with a volume |
+| Exhibit | **Scene**, one at a time or layered, with Next scene and Set it off. **Look**: colors, brightness, pace, darkness, how often the big scenes go off, lights out. **Sound**, with a volume |
 | Edit objects | Point at things on the wall and press, or choose the brush and the lines |
-| Stars | **Sky**: now or tonight, how fast the night goes by, constellations, trails, the Moon. **Place**: the phone's own position and compass, ceiling or wall, how much sky. **Music** |
+| Stars | **Sky**: now or tonight, how fast the night goes by, constellations, trails, the Moon. **Place**: the phone's own position and compass, ceiling or wall, how much sky. **Sound** |
 | Play | **Games**: start one, and the phone turns into its controller |
 
 The first tab is always **Point**. Aim the phone at two lights, one after the other, and a point of light on the wall goes where it points:
@@ -236,7 +244,7 @@ Kessler's own buttons are listed under Kessler. Every controller that is plugged
 | Cross, panel hidden | | Leans Ambit's mix toward Orbitakt (up), Leitmotif (right), Bellweathered (down) or Aether (left) |
 | Options | Pause, and change the music | Hides the panel |
 
-In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. In Exhibit the same offer is on the Scenes card. Then a finger on the touchpad draws (and stirs the light in Exhibit, where every ledge it crosses can be felt, and moves the mix puck in Stars), the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
+In Chrome on a computer, "Use the controller's touchpad, light and triggers" on the title screen asks for WebHID access. In Exhibit the same offer is on the Scene card. Then a finger on the touchpad draws (and stirs the light in Exhibit, where every ledge it crosses can be felt, and moves the mix puck in Stars), the light bar follows the scene, and R2 tightens as the line gets longer and snaps when she goes. With a projector running, the game's words also appear on the wall, so nobody has to look at the laptop.
 
 ## Stars
 

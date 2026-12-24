@@ -16,7 +16,7 @@ header{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;align-items:ce
 #modes button{height:36px;border:0;border-radius:18px;background:none;color:var(--soft);font:600 15px Figtree,system-ui;padding:0 16px;cursor:pointer}#modes button:hover{color:var(--paper)}
 #modes button[aria-current]{background:var(--sun);color:var(--ink)}
 #shop{margin-left:0}
-#pairb.on::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--hot);margin-right:8px;vertical-align:.06em}#modes[hidden]+#pairb{margin-left:auto}
+#pairb.on::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--hot);margin-right:8px;vertical-align:.06em}#modes[hidden]~#pairb{margin-left:auto}
 #dots{display:flex;flex-wrap:wrap;gap:0 14px;margin:-6px 0 10px}
 #dots button{height:36px;border:0;background:none;color:var(--soft);font:600 14px Figtree,system-ui;padding:0;cursor:pointer}#dots button:hover:enabled{color:var(--paper)}
 #dots button[aria-current]{color:var(--hot)}
@@ -37,7 +37,7 @@ h2{font-size:30px}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
 .go,.alt{min-height:48px;border:0;border-radius:26px 22px 28px 20px;padding:0 22px;font:700 17px Figtree,system-ui;cursor:pointer}
 .go{background:var(--hot);color:#04251a}.alt{background:var(--ink2);color:var(--paper)}
-.go:disabled{opacity:.45;cursor:default}
+.go:disabled,.alt:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:3px solid var(--sea);outline-offset:2px}
 .state{display:flex;gap:10px;align-items:center;background:var(--ink2);border-radius:18px;padding:10px 14px;margin:0 0 12px;font-size:15px}
 .state::before{content:"";flex:none;width:12px;height:12px;border-radius:50%;background:var(--rose)}
@@ -45,9 +45,7 @@ h2{font-size:30px}
 .scenes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .scenes button{min-height:46px;border:0;border-radius:20px 16px 22px 14px;background:var(--ink2);color:var(--paper);font:600 15px Figtree,system-ui;cursor:pointer;padding:6px 10px}
 .scenes button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
-.pals{display:flex;gap:8px;margin:0 0 12px}
-.pals button{flex:1;height:44px;border:3px solid transparent;border-radius:18px;cursor:pointer;padding:0;overflow:hidden;background-clip:padding-box!important}
-.pals button[aria-pressed=true]{border-color:var(--paper)}
+.pals.six{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:0 0 16px}.pals.six button{border:0;background:none;padding:0;text-align:left;color:var(--soft);font:600 14px/1.3 Figtree,system-ui;cursor:pointer}.pals.six i{display:block;height:46px;border-radius:18px 15px 20px 13px;margin-bottom:5px}.pals.six span{padding-left:3px}.pals.six button:hover{color:var(--paper)}.pals.six button[aria-pressed=true]{color:var(--paper)}.pals.six button[aria-pressed=true] i{box-shadow:0 0 0 3px var(--ink),0 0 0 6px var(--sun)}
 label.sl{display:grid;grid-template-columns:7.2em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:15px;min-height:40px}
 label.sl output{font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px;text-align:right}
 label.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
@@ -162,3 +160,33 @@ body[data-step=play] #stage{cursor:crosshair}body[data-kind=last] #stage{object-
 @media (max-width:640px){#pairb{display:none}#pair .how{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){#pair[open]{animation:none}}
 p.small.shelf{margin:-2px 2px 10px}
+
+/* the show at a glance: what is on the wall, what it moves to, how it looks */
+.parts{display:grid;gap:10px;margin:0 0 4px}.part{display:grid;grid-template-columns:108px minmax(0,1fr) 16px;gap:16px;align-items:center;border:0;border-radius:26px 21px 28px 19px;background:var(--ink2);color:var(--paper);padding:9px 14px 9px 9px;text-align:left;font:16px/1.3 Figtree,system-ui;cursor:pointer;transition:background .2s}.part::after{content:"";width:9px;height:9px;border:solid var(--soft);border-width:2.5px 2.5px 0 0;rotate:45deg}.part:hover{background:#2a2360}.part:hover::after{border-color:var(--paper)}
+.part .pic{display:grid;place-items:center;height:68px;border-radius:19px 15px 20px 14px;overflow:hidden;background:var(--ink)}.part .pic img,.part .pic i{display:block;width:100%;height:100%;object-fit:cover}.part .pic svg{width:30px;height:30px;fill:none;stroke:var(--hot);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.part .is{display:grid;gap:1px}.part small{font-size:14px;color:var(--soft)}.part b{font-size:18px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.part em{font-style:normal;font-size:14px;line-height:1.3;color:var(--soft);margin-top:2px}
+body[data-mode=stars] .part{grid-template-columns:56px minmax(0,1fr) 16px}body[data-mode=stars] .part .pic{height:56px}
+.link.back{display:block;margin:-6px 0 4px;color:var(--soft)}.link.back:hover{color:var(--paper)}
+.links{display:flex;flex-wrap:wrap;gap:0 18px;margin:14px 0 0!important}.links .link{color:var(--soft)}.links .link:hover{color:var(--paper)}
+.try{display:grid;gap:2px;margin:18px 0 0;padding:14px 18px 12px;border-radius:26px 22px 28px 20px;border:1.5px solid #3b3480}.try small{color:var(--hot);font-size:14px;font-weight:600}.try b{font-size:17px}.try span{font-size:14px;line-height:1.4;color:var(--soft)}.try .row{margin-top:10px;gap:14px}.try .alt{min-height:42px;font-size:15px;padding:0 18px}.try .link{color:var(--soft)}
+/* scenes as pictures */
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;margin:0 0 14px}.tiles.three{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 9px}.tile{border:0;background:none;padding:0;color:var(--soft);font:600 15px/1.25 Figtree,system-ui;text-align:left;cursor:pointer}.tile img,.tile .own_{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1.6;object-fit:cover;border-radius:19px 15px 21px 14px;background:var(--ink2);margin-bottom:5px;filter:brightness(.82);transition:filter .2s}.tiles.three .tile{font-size:13.500px}.tiles.three .tile img{border-radius:15px 12px 17px 11px}.tile b{display:block;padding-left:3px;font-weight:600}.tile:hover{color:var(--paper)}.tile:hover img{filter:none}.tile[aria-pressed=true]{color:var(--paper)}.tile[aria-pressed=true] img,.tile[aria-pressed=true] .own_{filter:none;box-shadow:0 0 0 3px var(--ink),0 0 0 6px var(--sun)}.tile .own_{font-size:13px;color:var(--soft);text-align:center}
+.sets.two button{font-size:15px;letter-spacing:0}
+/* music by what it is like */
+.tones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}.tone{display:grid;gap:1px;min-height:62px;align-content:center;border:0;border-radius:22px 18px 24px 16px;background:var(--ink2);color:var(--paper);padding:8px 14px;text-align:left;font:16px/1.25 Figtree,system-ui;cursor:pointer}.tone b{font-weight:700}.tone span{font-size:13.500px;color:var(--soft)}.tone:hover{background:#2a2360}.tone[aria-pressed=true]{background:var(--sun);color:var(--ink)}.tone[aria-pressed=true] span{color:#2a2558}
+.row.tight{margin:4px 0 14px}.row.tight .alt{min-height:42px;font-size:15px;padding:0 18px}
+/* the first time through. The top of the screen keeps quiet, and there is one thing to do */
+.walk #modes,.walk #editb,.walk #pairb,.walk #shop{display:none}.walk[data-walk=done] :is(#modes,#editb,#pairb,#shop):not([hidden]){display:flex;align-items:center;animation:look 3.6s ease-out 1 both}.walk[data-walk=done] #editb:not([hidden]){animation-delay:.9s}.walk[data-walk=done] #pairb:not([hidden]){animation-delay:1.8s}.walk[data-walk=done] #modes:not([hidden]){animation-delay:2.7s}.walk[data-walk=done] #shop:not([hidden]){animation-delay:3.6s}
+@keyframes look{0%{box-shadow:0 0 0 0 var(--hot);opacity:.35}12%{box-shadow:0 0 0 4px var(--hot);opacity:1}100%{box-shadow:0 0 0 12px #6ff0b000;opacity:1}}
+.walk.free::before{display:none}.beads{display:flex;align-items:center;gap:14px;margin:0 0 12px;font-size:14px;color:var(--soft)}.beads b{font-weight:600;white-space:nowrap}.beads span{display:flex;gap:6px;flex:1}.beads i{height:6px;border-radius:3px;background:#3b3480;flex:1;max-width:34px}.beads .past{background:#57528f}.beads .now{background:var(--hot);flex:1.700;max-width:52px}
+.points{margin:0 0 6px;padding:0;list-style:none;display:grid;gap:10px;max-width:44ch}.points li{padding-left:22px;position:relative;line-height:1.42}.points li::before{content:"";position:absolute;left:3px;top:.55em;width:8px;height:8px;border-radius:50%;background:var(--hot)}.points.map{gap:8px;font-size:15px;color:var(--soft)}.points.map b{color:var(--paper)}
+.ticks{counter-reset:t;list-style:none;margin:0 0 6px;padding:0;display:grid;gap:12px;max-width:44ch}.ticks li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:13px;line-height:1.4;counter-increment:t}.ticks i{display:grid;place-items:center;width:30px;height:30px;border-radius:12px 10px 13px 9px;background:var(--ink2);font:700 15px/1 Figtree,system-ui;color:var(--paper)}.ticks i::before{content:counter(t)}.ticks span{padding-top:3px}.ticks small{display:block;margin-top:3px;font-size:14px;line-height:1.4;color:var(--soft)}.ticks .on{color:var(--soft)}.ticks .on small{display:none}.ticks .on i{background:var(--hot);animation:pop .35s cubic-bezier(.2,1.7,.4,1)}.ticks .on i::before{content:"";width:12px;height:7px;border:solid #04251a;border-width:0 0 3px 3px;rotate:-45deg;translate:0 -2px}@keyframes pop{from{scale:.5}}
+.row.turn{position:sticky;bottom:-24px;z-index:1;margin:10px -26px -24px;padding:14px 26px 24px;background:linear-gradient(#0c092200,var(--ink) 14px)}.row.turn .link{margin-left:auto;color:var(--soft)}.row.turn .link:hover{color:var(--paper)}
+#card .join p{margin:0}.six{letter-spacing:.08em;white-space:nowrap}
+.tour{margin:26px 0 0}#menu .tour button{display:inline-flex;align-items:center;letter-spacing:0;translate:none}#menu .tour .go{font:700 19px Figtree,system-ui;min-height:56px;padding:0 28px;color:#04251a;background:var(--hot)}#menu .tour .link{font:600 16px Figtree,system-ui;color:var(--sea);padding:6px 0}#menu .tour+p.small{margin-top:14px}
+#see{position:fixed;z-index:0;top:0;left:var(--pl,0px);width:calc(100% - var(--pl,0px) - var(--pr,0px));height:100%;border:0;background:#080617}.see #stage,.see #cam{visibility:hidden}
+/* the menu is away: a way back to it, whenever the mouse moves here */
+#menub{position:fixed;z-index:4;left:var(--gut);bottom:max(20px,env(safe-area-inset-bottom));opacity:0;pointer-events:none;transition:opacity .4s}.bare.near #menub{opacity:1;pointer-events:auto}@media (pointer:coarse){.bare #menub{opacity:.55;pointer-events:auto}}.playing #menub,.flying #menub{display:none}
+@media (max-width:640px){.walk[data-walk=done] :is(#editb,#shop):not([hidden]){display:none}.row.turn{bottom:calc(-20px - env(safe-area-inset-bottom));margin:8px -20px calc(-20px - env(safe-area-inset-bottom));padding:14px 20px calc(18px + env(safe-area-inset-bottom))}.part{grid-template-columns:92px minmax(0,1fr) 14px;gap:12px}.part .pic{height:58px}.tour{margin-top:18px}.row.turn .go,.row.turn .alt{padding:0 18px}}
+@media (prefers-reduced-motion:reduce){.walk[data-walk=done] :is(#modes,#editb,#pairb,#shop),.ticks .on i{animation:none!important}}
+.walk .join{grid-template-columns:148px minmax(0,1fr)}.walk .join canvas{width:148px;height:148px}#card .row+h3{margin-top:20px}
+.points+.small{margin-top:12px!important}

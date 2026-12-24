@@ -3,6 +3,8 @@ import { Room, Picture, THROW } from './scene.js';
 import * as T from '../game/vendor/three.js';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+// shown inside the app, beside its own words: only the room, no steps
+const see = new URLSearchParams(location.search).has('see'); document.body.classList.toggle('see', see);
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('fs.setup.' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('fs.setup.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 const steps = $$('.step'), ids = steps.map(s => s.id);
 steps.forEach(s => { s.dataset.id = s.id; s.removeAttribute('id'); });   // or the browser scrolls to the step by itself and hides the top
@@ -22,7 +24,7 @@ $('#dots').innerHTML = steps.map((s, i) => `<button data-go="${i}">${s.dataset.n
 function go(i, { quiet = false } = {}) {
   at = clamp(i, 0, ids.length - 1); steps.forEach((s, k) => s.classList.toggle('on', k === at)); const id = ids[at]; document.body.dataset.at = id; document.body.classList.toggle('pickable', id === 'pick');
   $('#back').disabled = !at; $('#next').hidden = at === ids.length - 1; $('#where').textContent = `${at + 1} of ${ids.length}`; $('#next').textContent = at === ids.length - 1 ? 'Done' : 'Next'; dots();
-  const b = $('#dots').children[at], d = $('#dots'); d.scrollTo({ left: b.offsetLeft - d.clientWidth / 2 + b.offsetWidth / 2, behavior: still || quiet ? 'auto' : 'smooth' }); $('#card').scrollTop = 0; if (!quiet) { history.replaceState(null, '', '#' + id); $('#card').focus({ preventScroll: true }); } show(id);
+  const b = $('#dots').children[at], d = $('#dots'); d.scrollTo({ left: b.offsetLeft - d.clientWidth / 2 + b.offsetWidth / 2, behavior: still || quiet ? 'auto' : 'smooth' }); $('#card').scrollTop = 0; if (!quiet && !see) { history.replaceState(null, '', '#' + id); $('#card').focus({ preventScroll: true }); } show(id);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(+b.dataset.go); });
 $('#next').onclick = () => go(at + 1); $('#back').onclick = () => go(at - 1); $('#again').onclick = () => { ticks = {}; store.set('ticks', ticks); $$('.do input').forEach(c => { c.checked = false; }); go(0); };
@@ -52,7 +54,7 @@ const front = d => d / THROW, LOOK = {
   more: { p: 'night', lamp: .05, hemi: .42, rim: .4, beam: 5.5, cone: .05, at: () => [0, 1.95, .5], az: 7, el: -14, fov: 66, dist: 4.3, w: 1, h: 1, gone: true },
 };
 const now = {}; let V = null, last = 0, shown = '', busy = 0;
-function region() { const W = innerWidth, H = narrow() ? Math.round(innerHeight * .40) : innerHeight; if (narrow()) return { W, H, cx: W / 2, cy: H / 2 - 4, w: W, h: H - 44, top: 0 }; const l = $('#card').getBoundingClientRect().right + 18; return { W, H, cx: (l + W) / 2, cy: H / 2 + 14, w: Math.max(200, W - l), h: H - 60 }; }
+function region() { if (see) return { W: innerWidth, H: innerHeight, cx: innerWidth / 2, cy: innerHeight / 2 + 20, w: innerWidth - 40, h: innerHeight - 90 }; const W = innerWidth, H = narrow() ? Math.round(innerHeight * .40) : innerHeight; if (narrow()) return { W, H, cx: W / 2, cy: H / 2 - 4, w: W, h: H - 44, top: 0 }; const l = $('#card').getBoundingClientRect().right + 18; return { W, H, cx: (l + W) / 2, cy: H / 2 + 14, w: Math.max(200, W - l), h: H - 60 }; }
 function show(id) {
   if (!room) return; const s = LOOK[id], up = (room.step === 'more') !== (id === 'more'); room.step = id; room.D = D; room.side = side; if (up) room.place(); else room.stand(); room.R.shadowMap.needsUpdate = true; pic.set(s.p); if (id === 'pick') pic.on = new Set(room.names);
   room.phone.visible = room.tripod.visible = !s.gone; room.ceil.visible = id === 'more'; document.body.classList.toggle('ph', id === 'scan'); screen(id); tagsFor(); if (still) V = null;
@@ -76,7 +78,7 @@ function frame(t) {
   if (still ? pic.mix < 1 || pic.show !== shown : (busy ^= 1) || pic.mix < 1) { pic.draw(still ? .5 : dt * 2); shown = pic.show; }
   const k = (t / 2600) % 1; room.pulse.visible = ids[at] === 'cable'; if (room.pulse.visible) room.pulse.position.copy(room.path[Math.floor(k * (room.path.length - 1))]);
   // the camera's own view goes in the card, next to the slider that moves it
-  if (s.eye) { const w = Math.min(G.W, 400), h = Math.round(w * 9 / 16), c = $('#eye'), keep = [room.help, room.phone, room.tripod]; keep.forEach(o => { o.visible = false; }); R.setScissorTest(true); R.setScissor(0, 0, w, h); R.setViewport(0, 0, w, h); R.render(room.S, room.lookcam); c.getContext('2d').drawImage(R.domElement, 0, R.domElement.height - h * pr, w * pr, h * pr, 0, 0, c.width, c.height); R.setScissorTest(false); keep.forEach(o => { o.visible = true; }); }
+  if (s.eye && !see) { const w = Math.min(G.W, 400), h = Math.round(w * 9 / 16), c = $('#eye'), keep = [room.help, room.phone, room.tripod]; keep.forEach(o => { o.visible = false; }); R.setScissorTest(true); R.setScissor(0, 0, w, h); R.setViewport(0, 0, w, h); R.render(room.S, room.lookcam); c.getContext('2d').drawImage(R.domElement, 0, R.domElement.height - h * pr, w * pr, h * pr, 0, 0, c.width, c.height); R.setScissorTest(false); keep.forEach(o => { o.visible = true; }); }
   R.setViewport(0, 0, G.W, G.H); R.render(room.S, cam);
   if (ids[at] === 'scan' && pic.phase !== said_) { said_ = pic.phase; $$('#phases span').forEach(e => e.classList.toggle('on', e.dataset.ph === said_ || said_ === 'photo')); }
   const W = d / THROW; for (const g of room.tags) { if (!g.el) continue; if (!g.t) { const w = g.k === 'far' ? far(d) : g.k === 'wide' ? `${far(W)} wide` : near(side * d); if (g.el.textContent !== w) g.el.textContent = w; } const v = g.p.clone().project(cam), X = (v.x * .5 + .5) * G.W, Y = (.5 - v.y * .5) * G.H, w = g.el.offsetWidth / 2 + 6, on = v.z < 1 && Y > -40 && Y < G.H + 60; g.el.style.opacity = on && g.el.textContent !== 'none' ? 1 : 0; g.el.style.transform = `translate(${clamp(X, w, G.W - w).toFixed(1)}px,${clamp(Y, narrow() ? 24 : 78, G.H - (narrow() ? 46 : 24)).toFixed(1)}px) translate(-50%,-50%)`; }

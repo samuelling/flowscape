@@ -1,5 +1,6 @@
 /* the app's own look, plus what a set of steps needs */
 body{overflow:hidden}
+.see header,.see #card{display:none!important}
 a{color:var(--hot)}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;background:#080617;touch-action:pan-y}
 .pickable #view{cursor:pointer}
