@@ -391,6 +391,7 @@ Scenes made together with a piece read its page (`js/show/reader.js`): which par
 | --- | --- | --- |
 | Ascent | Ascent (`js/dawn.js`) | Every note draws a little more of the wall. It climbs, closes to one point of light, and opens |
 | Low Voltage | Patch bay (`js/show/patch.js`) | Sockets sit on your real edges. For every voice a cable flies in and plugs itself in on the click you hear; if a real ledge is in its way, it lies on it. Each note runs down its cable as light, lands when it sounds and goes on along the outline it is plugged into, and the shape inside answers: a scope, a dial, a ladder of lamps, ripples. When the clock is stopped the echo chases itself round in the dark. At the end the cables come out and fall |
+| Stoop | Night block (`js/show/block.js`) | Every real ledge is a street at night, with houses standing on it behind whatever really stands there. A note of the record lights a window, higher notes on higher floors; the kick makes the houses hop. The moon is the record: it takes the place of something round on the wall, and its arm moves in as the record plays. The train, the cars and the horn's tune, which drifts over the roofs like smoke, all go round with it, so a scratch pushes the whole street back and forth and "Flip the record" stops it |
 
 ## Music
 
