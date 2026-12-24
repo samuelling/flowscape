@@ -1,0 +1,27 @@
+# FlowScape's helper: see worker.js for what it does, and the README for how to put it up
+name = "flowscape-look"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# the sites that may ask
+ALLOWED_ORIGINS = "https://linglab.org,https://samuelling.github.io"
+# How many looks there are. One costs about ten cents, at the very most twenty
+LOOKS_PER_PERSON = "3"    # a day
+LOOKS_PER_HOUR = "12"     # for everybody together
+LOOKS_PER_DAY = "30"      # for everybody together; then it is closed until nine in the morning, Eastern time
+
+# the one that counts
+[[durable_objects.bindings]]
+name = "GATE"
+class_name = "Gate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gate"]
+
+# what it says in its log (tokens per look, and what went wrong) can be read in the dashboard
+[observability]
+enabled = true
+
+# The key itself is a secret, never in here: ANTHROPIC_API_KEY

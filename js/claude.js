@@ -1,6 +1,6 @@
 // The way to Claude, only ever taken when somebody has switched it on. With a key of your own the picture goes from this browser straight to Anthropic, and to nobody else. Without one it goes by way of FlowScape's own small helper (worker/), which has Sam's key and lets everybody have a few looks a day.
 import { request, read, WIDE } from './ask.js';
-export const HELPER = '';   // where the helper runs. Empty until it does
+export const HELPER = 'https://flowscape-look.samuelling.workers.dev/';
 const HOME = 'https://api.anthropic.com/v1/', VERSION = '2026-10-21', AT = 'gf-claude-key';
 
 // The key stays in this browser: until the tab is closed, or for good if somebody wants that. It is never shown again, never sent to the phone, and never kept with a scan
@@ -11,7 +11,8 @@ export const key = {
   // the last four, so that somebody with several can tell which it is
   get tail() { return this.value.slice(-4); }, fits: v => /^sk-ant-[\w-]{20,}$/.test(v),
 };
-export const way = () => key.value ? 'own' : HELPER ? 'lent' : '';
+// How the shared key stands for whoever is here: { open, left, busy }. null while nobody has asked, or where there is no helper
+let stand = null; export const shared = () => stand, way = () => key.value ? 'own' : stand ? 'lent' : '', ready = () => way() === 'own' || !!(stand?.open && stand.left > 0);
 const heads = k => ({ 'x-api-key': k, 'anthropic-version': VERSION, 'anthropic-dangerous-direct-browser-access': 'true' });
 
 // what went wrong, for whoever stands there. own: with a key of their own
@@ -24,13 +25,12 @@ async function ask(url, o, wait = 120000) {
 }
 // Is this key good? Listing the models costs nothing
 export const test = k => ask(HOME + 'models?limit=1', { headers: heads(k) }, 20000);
-// how the shared one stands today: { open, left }
-export const lent = () => HELPER ? ask(HELPER, { method: 'GET' }, 8000).catch(() => null) : Promise.resolve(null);
+export const lent = () => ask(HELPER, { method: 'GET' }, 8000).then(q => stand = typeof q?.left === 'number' ? q : null, () => stand = null);
 
 // a photo as it is sent: no wider than Claude looks at without shrinking it, and with nothing in the file but the picture
 async function jpeg({ data, w, h }) { const k = Math.min(1, WIDE / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k), a = Object.assign(document.createElement('canvas'), { width: w, height: h }), b = Object.assign(document.createElement('canvas'), { width: W, height: H }); a.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, w * h * 4), w, h), 0, 0); const x = b.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(a, 0, 0, W, H); const u = b.toDataURL('image/jpeg', .86); return { b64: u.slice(u.indexOf(',') + 1), W, H }; }
 // The look itself. Gives { title, sees, music, palette, things: [{ name, kind, box, pts, tip }] }, with every place as 0..1 of the photo
 export async function look(photo, signal) {
-  const { b64, W, H } = await jpeg(photo), own = key.value, A = own ? await ask(HOME + 'messages', { method: 'POST', signal, headers: { ...heads(own), 'content-type': 'application/json' }, body: JSON.stringify(request(b64, W, H)) }) : HELPER ? await ask(HELPER, { method: 'POST', signal, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ jpeg: b64, w: W, h: H }) }) : (() => { throw new Error('closed'); })();
-  const P = read(A, W, H), at = ([x, y]) => [x / W, y / H]; P.things = P.things.map(t => ({ ...t, box: [t.box[0] / W, t.box[1] / H, t.box[2] / W, t.box[3] / H], pts: t.pts.map(at), ...(t.tip ? { tip: at(t.tip) } : {}) })); return P;
+  const { b64, W, H } = await jpeg(photo), own = key.value, A = own ? await ask(HOME + 'messages', { method: 'POST', signal, headers: { ...heads(own), 'content-type': 'application/json' }, body: JSON.stringify(request(b64, W, H)) }) : stand ? await ask(HELPER, { method: 'POST', signal, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ jpeg: b64, w: W, h: H }) }) : (() => { throw new Error('closed'); })();
+  if (!own) lent(); const P = read(A, W, H), at = ([x, y]) => [x / W, y / H]; P.things = P.things.map(t => ({ ...t, box: [t.box[0] / W, t.box[1] / H, t.box[2] / W, t.box[3] / H], pts: t.pts.map(at), ...(t.tip ? { tip: at(t.tip) } : {}) })); return P;
 }
