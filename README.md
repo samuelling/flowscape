@@ -74,7 +74,7 @@ The wall says what can be changed: `js/board.js` keeps one list of tabs, sliders
 
 ## The big scenes
 
-Exhibit keeps its scenes on six shelves, by what they do with the wall (`SHELVES` in `js/engine.js`): **Openings** (it gives way along its own lines), **Falling** (what comes down lands on your ledges), **Alive** (creatures that land, climb and hide), **Light**, **Drawn** (your own edges, built on) and **Trance** (patterns that grow out of every outline).
+Exhibit keeps its scenes on seven shelves, by what they do with the wall (`SHELVES` in `js/engine.js`): **Openings** (it gives way along its own lines), **Falling** (what comes down lands on your ledges), **Alive** (creatures that land, climb and hide), **Light**, **Composed** (made with one of the pieces under Sound), **Drawn** (your own edges, built on) and **Trance** (patterns that grow out of every outline).
 
 The big ones below each gather, then break loose: by itself ("Seconds between"), on the arrival in Ascent, with **Set it off** (Enter, or Square on a controller), or in one spot when you press and hold on the wall.
 
@@ -383,7 +383,14 @@ Under Sound, "Goes with the music" gives every piece visuals of its own. Pick a 
 - **Tone to color** (`js/tonal.js`, `js/tint.js`). The pieces written for FlowScape say which notes stand under them. Anything else (the other instruments, a song, a tab, the room) is listened to: the peaks of its spectrum are folded into one octave and held against how well listeners say each note sits in each key (Krumhansl and Kessler 1982). Keys go round the circle of fifths and the colors go round with them, in Scriabin's order: C red, G orange, D gold, A green, E sea green, B blue, and on through violet. Minor keys stand where the major with the same notes stands, only deeper and cooler. What is bright moves with each chord, further round the wheel the further the chord is from home; what is dark stays with the key and leans to blue, as shadows do.
 - **Scenes by lot** (`js/pairing.js`). Every scene has four numbers for how it feels: how much goes on in it, how grown it is rather than built, how airy it is, how much of the wall it fills. The music has the same four, from the page it is playing or from its sound. The closer they lie, the better a scene's odds; some go with a piece more than others, and what has just been on the wall has to wait. "Surprise" decides how much the odds are allowed to spread.
 - **When it changes.** A piece that says where it is gets something quiet while it drifts, something that joins in as it stirs, and one of the big scenes on the way up, in time to break loose when it arrives. A new journey is dealt new cards. With anything else, the next scene is drawn on a beat when the music has changed its nature, or after a minute or two.
-- Ascent keeps the scene that was made for it all the way through, and now and then another one joins it.
+- A piece that has a scene of its own keeps it all the way through, and now and then another one joins it.
+
+Scenes made together with a piece read its page (`js/show/reader.js`): which part it is in, every note as it sounds and who plays it, and the ones that are about to sound, so that whatever has to land on a note can set off in time. With any other music they go by what they hear.
+
+| Piece | Its scene | What it does |
+| --- | --- | --- |
+| Ascent | Ascent (`js/dawn.js`) | Every note draws a little more of the wall. It climbs, closes to one point of light, and opens |
+| Low Voltage | Patch bay (`js/show/patch.js`) | Sockets sit on your real edges. For every voice a cable flies in and plugs itself in on the click you hear; if a real ledge is in its way, it lies on it. Each note runs down its cable as light, lands when it sounds and goes on along the outline it is plugged into, and the shape inside answers: a scope, a dial, a ladder of lamps, ripples. When the clock is stopped the echo chases itself round in the dark. At the end the cables come out and fall |
 
 ## Music
 

@@ -27,7 +27,9 @@ export class Page {
   }
   // a value of the desk, sent only when it has really changed
   dial(E, t, p, v, d = .1, x = false) { const w = this.last['$' + p]; if (w !== undefined && Math.abs(w - v) < Math.abs(v) * .008 + 1e-4) return; this.last['$' + p] = v; E.push({ t, k: 'set', p, v, d, x }); }
+  // which beat a moment is in, and how far through it
+  count(t) { const T = this.T; let i = T.length - 1; while (i > 0 && T[i] > t) i--; const d = (T[i + 1] ?? T[i] + (i ? T[i] - T[i - 1] : 1)) - T[i]; return i + clamp((t - T[i]) / Math.max(.01, d)); }
   // where the music is at a moment: which part, how far through it, how taut, how open, and how long until it arrives
-  arc(t) { let s = this.secs[0]; for (const q of this.secs) if (this.time(q.at) <= t) s = q; const a = this.time(s.at), z = this.time(s.end), k = clamp((t - a) / Math.max(.01, z - a)), age = t - a, next = this.secs.find(q => q.name === 'arrive' && this.time(q.at) > t), f = this.feel(s, k, age); return { name: s.name, word: s.word, k, age, len: z - a, tension: f[0], open: f[1], until: next ? this.time(next.at) - t : Infinity, key: s.key ?? 0, trip: this.trip, soft: this.soft }; }
+  arc(t) { let s = this.secs[0]; for (const q of this.secs) if (this.time(q.at) <= t) s = q; const a = this.time(s.at), z = this.time(s.end), k = clamp((t - a) / Math.max(.01, z - a)), age = t - a, next = this.secs.find(q => q.name === 'arrive' && this.time(q.at) > t), f = this.feel(s, k, age); return { name: s.name, word: s.word, k, age, len: z - a, tension: f[0], open: f[1], until: next ? this.time(next.at) - t : Infinity, key: s.key ?? 0, trip: this.trip, soft: this.soft, beat: this.count(t) - (this.zero || 0) }; }
   feel(s, k, age) { return [{ drift: .06 + .05 * Math.sin(age * .2), stir: mix(.1, .28, k), climb: mix(.28, 1, k ** 1.25), hold: 1, arrive: 0, glow: 0 }[s.name] ?? 0, { arrive: .5 + .5 * Math.exp(-age / 24), glow: .5 * (1 - ease(k)) }[s.name] ?? 0]; }
 }

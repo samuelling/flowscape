@@ -13,6 +13,7 @@ import { Birds } from './birds.js';
 import { Marbles } from './marbles.js';
 import { Liquid } from './liquid.js';
 import { Doors } from './doors.js';
+import { Patch } from './patch.js';
 export const SHOW = [
   { id: 'breach', kind: Breach, name: 'Breach', note: 'The wall cracks along its own lines, bursts open on a furnace of light, and flies back together' },
   { id: 'lanterns', kind: Lamps, name: 'Lanterns', note: 'Pierced lanterns turn in the room, and their patterns sweep over every wall' },
@@ -28,4 +29,5 @@ export const SHOW = [
   { id: 'birds', kind: Birds, name: 'Murmuration', note: 'A flock flies round what is on your wall and behind it, lands along its ledges, and scatters when the falcon comes' },
   { id: 'marbles', kind: Marbles, name: 'Marbles', note: 'Hundreds of glass marbles drop in, bounce and roll off the tops of your things and pile up between them. Then gravity lets go of them all' },
   { id: 'liquid', kind: Liquid, name: 'Liquid light', note: 'Colored liquid pours in, fills your ledges until they brim and spills from one to the next. Then all of it runs back up' },
+  { id: 'patch', kind: Patch, name: 'Patch bay', note: 'Cables fly in and plug into your real edges. Every note runs down one as light and goes on along the outline it lands on. Made with Low Voltage' },
 ];

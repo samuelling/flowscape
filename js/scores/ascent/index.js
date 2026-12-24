@@ -21,7 +21,7 @@ class Score {
   rise() { const a = this.c.arc(Math.max(0, this.heard() - this.t0)); if (a.name === 'climb' || a.name === 'stir' || a.name === 'hold') return false; const c = this.c, t = this.ctx.currentTime - this.t0; let b = c.b; while (b > 0 && c.T[b - 1] > t + .12) b--; this.jump('stir', Math.max(.06, c.T[b] - t)); return true; }
   // What is being heard right now, and what is on its way. The light needs a moment to reach the wall, so it is told a little early
   heard() { const c = this.ctx; return c.currentTime - Math.min(.35, c.outputLatency || c.baseLatency || .02) + .045; }
-  arc() { const t = this.heard(), a = this.c.arc(Math.max(0, t - this.t0)); a.due = []; while (this.show.length && this.show[0].t <= t) a.due.push(this.show.shift()); return a; }
+  arc() { const t = this.heard(), a = this.c.arc(Math.max(0, t - this.t0)); a.due = []; while (this.show.length && this.show[0].t <= t) a.due.push(this.show.shift()); a.soon = this.show; a.now = t; return a; }
   // the parts of the game, for when she dances to it
   scene(name) {
     const t = this.ctx.currentTime; if (name === 'off') { this.running = false; this.send({ clear: t }); this.send([{ t, k: 'hush', r: 1.2 }]); this.out.gain.setTargetAtTime(0, t + 1.2, .8); return; }

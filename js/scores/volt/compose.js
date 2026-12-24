@@ -55,7 +55,7 @@ export class Composer extends Page {
     // somebody is at the mutes: every four bars another voice steps back, so the others can be heard
     if (n === 'arrive' && c % 16 === 0) this.mute = inn < 4 ? 'c' : this.other('mute', ['a', 'b', 'c', 'bongo', 'tick', 'none']); if (n === 'arrive' && this.mute in on) on[this.mute] = false;
     // a cable goes in, or comes out: one hears it
-    for (const q in on) { if (on[q] !== this.was?.[q] && this.was) E.push({ t: t - .004, k: 'n', b: 'tick', s: 'plug', v: .5, tr: -14 - 6 * u(), pan: this.r(-.5, .5) }); } this.was = on;
+    for (const q in on) { if (on[q] !== this.was?.[q] && this.was) E.push({ t: t - .004, k: 'n', b: 'tick', s: 'plug', who: q, on: on[q], v: .5, tr: -14 - 6 * u(), pan: this.r(-.5, .5) }); } this.was = on;
 
     for (let i = 0; i < 4; i++) {
       const g = c * 4 + i, q = mod(g, 16), T = at(i);
