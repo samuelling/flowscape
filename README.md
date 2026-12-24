@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -59,6 +59,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Wanderers | The wall is drawn on the phone. Touch the end of a ledge, and what fits there shows on both | Let go, and it is built. Tap it for it back | Bridge, Ladder, Umbrella, Sign, Open the door, Faster, Again |
 | Swing | The whole phone is one button | Hold: her silk catches an edge. Let go: she flies | Again |
 | Vines | A thumb anywhere on the glass says which way your vine grows | A short tap, or a second finger: the leap | |
+| Prism | The light on the wall | Hold the lamp, a mirror or the prism, and it looks where you point | Show a way, Next one |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -210,7 +211,7 @@ An aerialist on a silk, and one button. Hold it, and the silk catches a real edg
 
 Everybody grows a climbing plant, one to eight of them, and it never stops. Grow into a vine, anybody's or your own, and yours withers from the tip to the root, and its leaves turn and come down on the real shelves. The last one growing bursts into bloom. Three flowers win. Alone, you grow against the brambles that belong to the wall, one more of them in every garden, with three lives.
 
-**Real edges are what they climb.** `Soil` in `vines/garden.js` lays a rail along every traced outline that is long or clear enough. A vine that comes close at a slant takes hold and runs along it nearly twice as fast, round the corners of a frame and up the corner of a room. There is room for three beside each other on either side; when all are taken it has to let go. What stands out from the wall it goes round, and running into it costs only a moment. Climbing also fills a vine with sap, and with that it can let go of the wall for a third of a second and cross anything. Others can go through under the arch.
+**Real edges are what they climb.** `Soil` in `js/soil.js` lays a rail along every traced outline that is long or clear enough. A vine that comes close at a slant takes hold and runs along it nearly twice as fast, round the corners of a frame and up the corner of a room. There is room for three beside each other on either side; when all are taken it has to let go. What stands out from the wall it goes round, and running into it costs only a moment. Climbing also fills a vine with sap, and with that it can let go of the wall for a third of a second and cross anything. Others can go through under the arch.
 
 **The brambles play by the same rules.** Every tenth of a second or so each of them grows a dozen vines in its head, one for each way it could steer, with the very code that moves real ones, and takes the way after which most of the wall is still open. How far it looks ahead and how often is what gets better from garden to garden.
 
@@ -218,13 +219,28 @@ Everybody grows a climbing plant, one to eight of them, and it never stops. Grow
 
 | File | Job |
 | --- | --- |
-| `vines/garden.js` | Rails, solid things, starts on real ledges; how a vine grows, holds on, leaps and withers; rounds; how a bramble makes up its mind |
+| `vines/garden.js` | How a vine grows, holds on, leaps and withers; rounds; how a bramble makes up its mind |
 | `vines/plants.js`, `vines/make/` | The eight plants and the bramble, and how their pictures are made |
 | `vines/view.js` | Two lit strands wound round each other, leaves, flowers, what falls and where it lands, the light on the wall |
 | `vines/play.js`, `vines/sound.js` | Who grows which and with what in their hands; a harp string for every hold, a kalimba that ticks along while a vine climbs, leaves and twigs |
 | `join/vine.js` | A thumb stick wherever the thumb comes down |
 
-`js/things.js` finds the closed shapes on a wall that stand out and can be gone round; Swing and Vines share it. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
+### Prism
+
+A lamp stands on a real ledge, and crystals hang from the edges. One ray of light has to wake all of them at once. Some of the real edges are silver and send the light on, what stands out from the wall stops it, small mirrors can be turned, and a prism takes white light apart: a red, a green and a blue crystal each want their own color. No clock, no score, nothing to lose.
+
+**The way of the light comes first.** `prism/light.js` lets a ray go from a real ledge and leads it over the wall, from one straight real edge to the next, and then hangs the crystals where it went. So every puzzle can be solved. It keeps a puzzle only if the light still arrives when a hand is not quite steady and if turning the lamp once round doesn't solve it too often, begins it dark, and takes the best of some sixty: crystals far apart, on threads from real edges, and harder ones not to be had by turning one thing after the other. A few silver edges are there that nobody needs. That takes a tenth of a second, spread over the frames of the puzzle before.
+
+**The flecks are real.** `prism/make/caustics.c` sends light through the same cut of glass that hangs on the wall, 19 faces, a little more bent for blue than for red, and writes down where it lands, for sixteen ways the crystal can hang. On the wall the crystals themselves are traced in the same way, a few bounces for each color.
+
+| File | Job |
+| --- | --- |
+| `prism/light.js` | Straight edges, where light goes, making puzzles, turning things with some help for the hand, the hint |
+| `prism/view.js` | Rays, silver, crystals, lamp and prism, the flecks on the relief, the colors that run along every real edge at the end |
+| `prism/play.js`, `prism/sound.js` | Hands, puzzles in a row and how far you got on this wall; every crystal that is awake hums a note of the chord on the rim of a glass |
+| `prism/make/` | The traced flecks |
+
+`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines and Prism share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 

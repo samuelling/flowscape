@@ -5,6 +5,8 @@ import { loadBank } from './scores/bank.js';
 const HERE = new URL('./tones/tones', import.meta.url).href, clamp = (x, a, b) => x < a ? a : x > b ? b : x, OWN = [0, 3, 7, 10, 12, 15, 19, 22, 24, 27, 31];
 export class Band extends Noise {
   unlock() { const r = super.unlock(), c = this.ctx; if (c && this.of !== c) { this.of = c; this.T = null; loadBank(c, HERE).then(b => { if (this.of === c) this.T = b; }).catch(e => console.warn('tones', e)); } return r; }
+  // the score turns to something else, and nothing is struck for it: Sanguine's gongs and banners belong to Sanguine
+  scene_(name, k = 0) { if (name === 'off') return super.scene_(name, k); this.cue = [name, k]; this.score?.scene(name, k); }
   // the i-th note of the chord, counted up from a pitch
   pitch(i, from) { const S = this.score; return S?.tone ? S.tone(i, from) : from + OWN[i % OWN.length]; }
   ring(key, i, { from = 60, fine = 0, ...o } = {}) { const m = this.pitch(Math.max(0, Math.round(i)), from), s = this.T?.near(key, m); if (s) this.out_(s, 2 ** ((m + fine - s.m) / 12), o); return m; }

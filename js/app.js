@@ -161,7 +161,7 @@ const remote = new Remote({
   point(what, x, y, how) { if (what === 'down' || what === 'move') tour.see('aimed'); if (game && !game.wall) return game.onScreen?.(what, x, y, how); window.gfPoint(what, x, y, how); },
   word(w) {
     if (game) { if (w === 'back') game.hand?.('down', null, { right: true, phone: true }); else if (w === 'way') game.hint?.(); else if (w === 'pause') game.pause?.(!game.paused); else if (w === 'leave') game.exit?.(); return; }
-    if (w === 'leave' || w === 'pause') { if (arcade && !arcade.calm) w === 'leave' ? ACT.othergames() : arcade.pause(); return; } if (MODES[w]) return w === S.mode ? null : pick(w); if (S.step === 'play') return; if (w === 'burst') burst(); else if (w === 'next' || w === 'last') key(w === 'next' ? 'ArrowRight' : 'ArrowLeft');
+    if (arcade?.C?.words_?.(w)) return; if (w === 'leave' || w === 'pause') { if (arcade && !arcade.calm) w === 'leave' ? ACT.othergames() : arcade.pause(); return; } if (MODES[w]) return w === S.mode ? null : pick(w); if (S.step === 'play') return; if (w === 'burst') burst(); else if (w === 'next' || w === 'last') key(w === 'next' ? 'ArrowRight' : 'ArrowLeft');
   },
   board: new Board(() => tabs()),
   changed() { const n = remote.count, was = remote.had || 0; remote.had = n; if (n > was) { store.set('phones', Date.now()); if (!$('#pair').open) toast('Phone connected. It is the remote now, and a laser pointer.'); } tellPair(); if (S.step === 'play' && arcade) tellGame(); else if (['flow', 'music', 'stars'].includes(S.step) && !game && !card.contains(document.activeElement?.closest?.('input'))) render(); },

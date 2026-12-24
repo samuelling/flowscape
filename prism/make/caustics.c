@@ -1,0 +1,18 @@
+// Light through a cut crystal, ray by ray. A beam comes along the wall from the left and goes into it; what comes out towards the wall behind lands somewhere, and glass bends blue more than red. Nothing here is painted: the flecks are where the light goes.
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+typedef struct { float x, y, z; } V; static inline V v(float x, float y, float z) { V a = {x, y, z}; return a; } static inline V add(V a, V b, float k) { return v(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k); } static inline float dot(V a, V b) { return a.x * b.x + a.y * b.y + a.z * b.z; } static inline V unit(V a) { float l = 1.f / sqrtf(dot(a, a)); return v(a.x * l, a.y * l, a.z * l); }
+static unsigned s0; static inline float rnd(void) { s0 ^= s0 << 13; s0 ^= s0 >> 17; s0 ^= s0 << 5; return (s0 & 0xffffff) / 16777216.f; }
+// P: planes as normal and distance, np of them, all round a crystal of about size 1. h: how far its middle stands before the wall. O: n x n x 3, from -r to r. col: what red, green and blue see of each of nw wavelengths, ior: how much glass bends it
+void caustic(const float *P, int np, float h, float r, int n, long rays, const float *col, const float *ior, int nw, float *O, unsigned seed) {
+  s0 = seed * 2654435761u + 1; memset(O, 0, sizeof(float) * n * n * 3);
+  for (long i = 0; i < rays; i++) {
+    int w = i % nw; float e = ior[w]; V o = v(-3.f, (rnd() * 2 - 1) * 1.15f, (rnd() * 2 - 1) * 1.0f), d = unit(v(1.f, (rnd() - .5f) * .02f, (rnd() - .5f) * .02f)); float tn = -1e9f, tf = 1e9f; int in = -1;
+    for (int k = 0; k < np; k++) { V N = v(P[k * 4], P[k * 4 + 1], P[k * 4 + 2]); float a = dot(N, d), b = P[k * 4 + 3] - dot(N, o); if (fabsf(a) < 1e-7f) { if (b < 0) { tn = 1e9f; break; } continue; } float t = b / a; if (a < 0) { if (t > tn) { tn = t; in = k; } } else if (t < tf) tf = t; } if (tn >= tf || in < 0) continue;
+    o = add(o, d, tn); V N = v(P[in * 4], P[in * 4 + 1], P[in * 4 + 2]); float c = -dot(d, N), eta = 1.f / e, k2 = 1 - eta * eta * (1 - c * c); if (k2 < 0) continue; float ct = sqrtf(k2), rs = (c - e * ct) / (c + e * ct), rp = (ct - e * c) / (ct + e * c), F = .5f * (rs * rs + rp * rp), W = 1.f; int inside;
+    if (rnd() < F) { d = add(d, N, 2 * c); inside = 0; } else { d = unit(add(v(d.x * eta, d.y * eta, d.z * eta), N, eta * c - ct)); inside = 1; }
+    for (int b = 0; b < 9 && inside; b++) { float t = 1e9f; int q = -1; for (int k = 0; k < np; k++) { V M = v(P[k * 4], P[k * 4 + 1], P[k * 4 + 2]); float a = dot(M, d); if (a <= 1e-6f) continue; float u = (P[k * 4 + 3] - dot(M, o)) / a; if (u > 1e-5f && u < t) { t = u; q = k; } } if (q < 0) break; o = add(o, d, t); V M = v(P[q * 4], P[q * 4 + 1], P[q * 4 + 2]); float ci = dot(d, M), k3 = 1 - e * e * (1 - ci * ci); if (k3 < 0) { d = unit(add(d, M, -2 * ci)); continue; } float co = sqrtf(k3), a = (e * ci - co) / (e * ci + co), g = (e * co - ci) / (e * co + ci), R = .5f * (a * a + g * g); if (rnd() < R) { d = unit(add(d, M, -2 * ci)); W *= .985f; continue; } d = unit(add(v(d.x * e, d.y * e, d.z * e), M, co - e * ci)); inside = 0; }
+    if (inside || d.z > -.012f) continue; float t = (o.z + h) / -d.z, x = o.x + d.x * t, y = o.y + d.y * t; if (t < 0) continue; float X = (x / r * .5f + .5f) * n - .5f, Y = (y / r * .5f + .5f) * n - .5f; int a = floorf(X), b = floorf(Y); if (a < 0 || b < 0 || a >= n - 1 || b >= n - 1) continue; float f = X - a, g = Y - b, m[4] = {(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g}; int J[4] = {b * n + a, b * n + a + 1, (b + 1) * n + a, (b + 1) * n + a + 1}; for (int q = 0; q < 4; q++) for (int z = 0; z < 3; z++) O[J[q] * 3 + z] += W * m[q] * col[w * 3 + z];
+  }
+}

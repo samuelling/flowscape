@@ -87,6 +87,7 @@ const ON = [
   { what: 'Swing', game: true },
   { what: 'Choose what glows', verb: 'Press to switch it', tip: 'Point at an object on the wall. Press, and it goes on or off.', modes: 10 },
   { what: 'Vines', game: true },
+  { what: 'Prism', verb: 'Hold, and turn it', tip: 'Point at the lamp, a mirror or the prism. While you hold, it looks where you point.', acts: [['Show a way', 3], ['Next one', 4]], game: true },
 ];
 let phone = null, on = false, motion = null, me = { n: -2, ctx: 0, bs: -1, bv: -1, cal: -1, miss: 0, seat: -1, full: 0, pips: 3, max: 3, nova: 0, left: 1, up: 1, side: 0, name: '' }, how = '', wake = null, W = 0, H = 0, dirty = true, thumbs = keep.get('thumbs', '') === '1', view = 'card', line = false, bent = null, flash = 0, lost = 0;
 const say = (t, s) => { $('#t').textContent = t; $('#say').textContent = s; }, tint = () => COLORS[Math.max(0, me.seat >= 0 ? me.seat : me.n) % 8];
