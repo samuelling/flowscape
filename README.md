@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight), Low Tide (fishing at night in front of the furniture, one to six), Echo (your things are a choir, and you give their tunes back, one to six) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one), Prism (a calm puzzle with one ray of light), Downhill (a marble race for one to eight), Low Tide (fishing at night in front of the furniture, one to six), Echo (your things are a choir, and you give their tunes back, one to six), Fathom (your things are the rooms of a ship on its way through a deep sea, with a crew of four, one to four) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -78,6 +78,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Downhill | Tilt the phone like a tray, and your marble rolls that way | Tap anywhere: a hop. Again in the air: a slam | |
 | Low Tide | Thumb on the glass, swing the phone like a rod, let go: the line flies the way you swung | A flick up, or a tap, when it pulls. Then circle the thumb to reel; resting, it holds the line, and lifted, it lets the lure sink. Tilt, and the lure drifts | Begin, Book |
 | Echo | Point at whoever is to sing | Press. The phone says when to listen and when it is your turn, and lights up in the color of your baton. In the last chord, keep the thumb down for as long as it should last | Set up again, Center |
+| Fathom | A plan of the ship. Tap a room and your diver goes there, tap a post and they take it, tap a face and you are that one | Under the plan is what your post does. Lean the thumb: the harpoons aim, the ship steers. Torpedoes go when it lifts | Let go |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -320,7 +321,29 @@ Somebody lives in the clock, in the vase and in the picture frames, and they can
 | `echo/play.js`, `echo/sound.js` | Hands, what the phones hear; nine singers, the choir behind them, and people who yawn, snore and snap their fingers |
 | `echo/make/page.html` | Shows the faces one by one, for drawing them |
 
-`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism, Downhill, Low Tide and Echo share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
+### Fathom
+
+What stands on the wall is a ship, held by nothing in a deep sea. Its rooms are the real things, up to seven of them, and where they don't touch, glass tubes run from one to the next. The wall stands still and the sea goes by. Three lamps have gone out at every depth: find them by the gold arrow, bring the ship close, and hold her there until they burn. At every third depth something waits that is larger than the wall.
+
+**There is more to do than there are people.** Harpoons on up to three sides, the wheel, a bubble that shields one room at a time, and a rack of torpedoes. The crew is always four. Whoever has nobody holding a phone, a controller, the keys or the mouse plays along by itself: it decides what needs doing most, minus the way there, and it is a little slower and less exact than a person. Alone, you change from one of them to another at any time.
+
+**The real shapes decide.** Posts are put where they can be reached and where a harpoon has open water in front of it. Shots, spit and torpedoes stop at real edges, jellyfish and eels swim round them, borers bite into them, and the kraken lays its arms round the outline of the clock or the vase and pulls. A leak opens on a real outline, water stands level in a room whatever its shape, and a full one is dark and its posts are dead until somebody has mended the leaks. Half of her full, and she goes down within half a minute.
+
+**It is as hard as the crew is good.** The sea sends more to a ship that stays dry and less to one in trouble, on every wall and with any number of people.
+
+| File | Job |
+| --- | --- |
+| `fathom/hull.js` | The wall as a ship: which things become rooms, tubes between them, where each post goes, the shortest way from anywhere to anywhere, how large a diver may be, where a leak can be reached |
+| `fathom/deep.js` | The rules: the sea and its ground, divers, posts, harpoons, torpedoes, the bubble, leaks and water, lamps, depths, finds, and who comes when |
+| `fathom/brood.js` | What lives down there, and the kraken |
+| `fathom/mates.js` | How the crew decides and works when nobody plays them |
+| `fathom/cast.js`, `fathom/folk.js` | Everybody and everything that moves, drawn from formulas and from the bending ribbons of Low Tide |
+| `fathom/sea.js`, `fathom/view.js` | The ground that goes by, glass and water in the rooms, light on the real wall, words |
+| `fathom/hands.js`, `fathom/play.js` | Phones, controllers, keys and mouse; what the phones hear |
+| `fathom/sound.js` | A hull that groans, water that came in through something, and harpoons that play along the chord of the score |
+| `join/crew.js` | The phone as a plan of the ship |
+
+`js/things.js` finds the closed shapes on a wall that stand out and can be gone round, and `js/soil.js` adds rails along the real edges, ledges with something to stand on, and good places to start: Swing, Vines, Prism, Downhill, Low Tide, Echo and Fathom share them. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
 
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
@@ -439,7 +462,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 ## Credits
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
-- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64, and what rolls in Downhill: domestophonics. Water, a boat, drops, bubbles and the reel in Low Tide: pflanigan, vnss, kretopi, ssierra1202, giddster, EpicWizard, swordofkings128, Infernus2 and Samulis. All on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
+- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64, and what rolls in Downhill: domestophonics. Water, a boat, drops, bubbles and the reel in Low Tide: pflanigan, vnss, kretopi, ssierra1202, giddster, EpicWizard, swordofkings128, Infernus2 and Samulis. The hull, the harpoons and everything that breaks, leaks and roars in Fathom: Anthousai, PureAudioNinja, SwampCommand, Zajo, batchku, celadon_noise, chripei, ecfike, epicdude959, j_p_higgins, ldezem, monotraum, morganpurkis, penetrermind, totalcult and waxsocks. All on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
 - The singers in Echo, and the choir behind them: [VocalSet](https://doi.org/10.5281/zenodo.1193957) by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), twenty professional singers, cut into single notes, moved by up to a few semitones and made longer or shorter. Yawns, snores, breaths, giggles, snaps, claps, a foot and the applause: SoundsForHim, JuanD20, sameerjain901, trullilulli, mattyharm, nikki bass, iokera, esperar, nitsuga94, inseedee, Reitanna, lemigoga, FunWithSound, ecfike, ehohnke, wicdz, lafashion, Kyanite_, rhythmpeople, mendihola, Macif, monte32 and Kubuzz on Freesound, all CC0, by way of FSD50K.
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.

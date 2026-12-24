@@ -31,14 +31,14 @@ void main(){ int k=int(H.x+.5); float v=clamp(vw/max(wd,1e-5),-1.,1.),px=uTx.y/m
   else if(k==9){ float core=exp(-v*v*4.5); c=a*core*(.8+G); cov=core*.35; }
   else { // a band of silver: long bodies without scales, darker bars on them
     float bar=smoothstep(.30,.62,vn(vec3(s*(14.+Q.y*30.),sd*30.,0.))); c=mix(a,a*.30,bar*.8)*(.03+.95*L2)+moon*sky*.25+b*G*exp(-pow((y-.35)/.14,2.))*(.35+.65*pow(.5+.5*sin(s*60.-uT*4.),3.))*.9+vec3(1.)*pow(L,18.)*.30; cov=.96; }
-  o=vec4(c*al*H.w,cov*al*H.w); }`;
+  o=vec4(max(c*al*H.w,vec3(0)),clamp(cov*al*H.w,0.,1.)); }`;
 
 export class Ribbons {
   constructor(stage) { this.s = stage; const { G } = stage; this.T = G.tex({ w: WIDE, h: MOST, ifmt: 'RGBA32F', filter: 'NEAREST' }); this.D = new Float32Array(WIDE * MOST * 4); this.n = 0; }
   free() { this.s.G.free(this.T); } begin() { this.n = 0; }
-  // P: [x, y, half its width] each. back: which side of the way it runs is its back
-  put(kind, P, { a = [1, 1, 1], b = a, glow = 1, seed = 0, k = 1, back = -1, p = 0, q = 0, r = 0, m = 0 } = {}) {
-    if (this.n >= MOST || P.length < 2 || k < .004) return; const D = this.D, o = this.n++ * WIDE * 4, n = Math.min(PTS, P.length); D.set([kind, n, seed, k, a[0], a[1], a[2], glow, b[0], b[1], b[2], m, back, p, q, r], o); let s = 0; for (let i = 0; i < n; i++) { const c = P[n === P.length ? i : Math.round(i * (P.length - 1) / (n - 1))], j = o + 16 + i * 4; if (i) s += Math.hypot(c[0] - D[j - 4], c[1] - D[j - 3]); D[j] = c[0]; D[j + 1] = c[1]; D[j + 2] = Math.max(.0002, c[2]); D[j + 3] = s; }
+  // P: [x, y, half its width] each. back: which side of the way it runs is its back. s0: how far along it already is, for one that goes on from another
+  put(kind, P, { a = [1, 1, 1], b = a, glow = 1, seed = 0, k = 1, back = -1, p = 0, q = 0, r = 0, m = 0, s0 = 0 } = {}) {
+    if (this.n >= MOST || P.length < 2 || k < .004) return; const D = this.D, o = this.n++ * WIDE * 4, n = Math.min(PTS, P.length); D.set([kind, n, seed, k, a[0], a[1], a[2], glow, b[0], b[1], b[2], m, back, p, q, r], o); let s = s0; for (let i = 0; i < n; i++) { const c = P[n === P.length ? i : Math.round(i * (P.length - 1) / (n - 1))], j = o + 16 + i * 4; if (i) s += Math.hypot(c[0] - D[j - 4], c[1] - D[j - 3]); D[j] = c[0]; D[j + 1] = c[1]; D[j + 2] = Math.max(.0002, c[2]); D[j + 3] = s; }
   }
   // all of them go over at once; then they can be drawn in any stretches
   load() { if (!this.n) return; const { g } = this.s; g.bindTexture(g.TEXTURE_2D, this.T.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, WIDE, this.n, g.RGBA, g.FLOAT, this.D.subarray(0, this.n * WIDE * 4)); }
