@@ -7,6 +7,8 @@
 - The counting is done in one place, a Durable Object, so many people at once can't make it count wrong.
 - The photo is passed on and forgotten. Who asked is kept as a number made from their address and the date, and only until the day is over. The log has the size of the picture, the tokens, what it cost, what the month has cost so far, and what went wrong.
 
+Open the helper's own address in a browser, https://flowscape-look.samuelling.workers.dev, and a small page (`page.js`) says how it stands: until there is a key that works, the steps for putting one in; after that, how much of the month is used. It tries a new key by itself, which costs nothing. If Claude turns a look down because of the account, nobody is offered one for an hour; a picture Claude can't read counts for whoever sent it.
+
 ## Putting it up
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages): **Create application**, **GitHub**, choose `flowscape`. The name has to be `flowscape-look`, the root directory `worker`, no build command, and `npx wrangler deploy` to deploy. From then on a change to `main` puts it up again; with `worker/*` and `js/ask.js` as the build watch paths, only one that matters to it. Or by hand: `cd worker && npx wrangler deploy`.

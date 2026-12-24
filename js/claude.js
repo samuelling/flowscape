@@ -11,7 +11,7 @@ export const key = {
   // the last four, so that somebody with several can tell which it is
   get tail() { return this.value.slice(-4); }, fits: v => /^sk-ant-[\w-]{20,}$/.test(v),
 };
-// How the shared key stands for whoever is here: { open, left, busy, month: this month’s money is gone }. null while nobody has asked, or where there is no helper with a key
+// How the shared key stands for whoever is here: { open, left, busy, month: this month’s money is gone, rest: Claude turned the last look down }. null while nobody has asked, or where there is no helper with a key
 let stand = null; export const shared = () => stand, way = () => key.value ? 'own' : stand ? 'lent' : '', ready = () => way() === 'own' || !!(stand?.open && stand.left > 0);
 const heads = k => ({ 'x-api-key': k, 'anthropic-version': VERSION, 'anthropic-dangerous-direct-browser-access': 'true' });
 
