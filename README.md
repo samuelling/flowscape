@@ -5,7 +5,7 @@ Projection mapping for any surface. Scan a wall, a mantelpiece, a church front o
 | Mode | What it does | Straight there |
 | --- | --- | --- |
 | **Exhibit** | Big, theatrical scenes in real perspective, and living light that grows along the contours. All of it moves with music | [#exhibit](https://linglab.org/flowscape/#exhibit) |
-| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
+| **Play** | Games that take the wall as their level: Kessler (one to four ships), Carom (pinball), Moths (one to eight, a phone each), Wanderers (bridges and ladders for a procession of small lights), Swing (one button, one silk, every edge of the wall), Vines (one to eight climbing plants, and nobody may grow into one) and Sanguine, a dance with blades | [#play](https://linglab.org/flowscape/#play) |
 | **Stars** | The real sky over your position, as if the ceiling were gone | [#stars](https://linglab.org/flowscape/#stars) |
 
 **Setting it up with a projector:** the [set-up guide](https://linglab.org/flowscape/setup/) goes step by step, and works on a phone beside the projector. Its room is real 3D (`setup/scene.js`): the projector there throws its picture through a shadow-casting light, so stripes, dark gaps and the camera's view behave as they do on a wall. A "Show me how" link in the app opens it at the step you are on. The guide has a Mac and a Windows version, with a switch at the top; it opens on the one you have, and `?on=windows` picks one in a link.
@@ -58,6 +58,7 @@ The first tab is always **Point**. Aim the phone at two lights, one after the ot
 | Moths, as a moth | The wall is drawn on the phone, with you on it. Touch where you want to fly | Let go to sit still | |
 | Wanderers | The wall is drawn on the phone. Touch the end of a ledge, and what fits there shows on both | Let go, and it is built. Tap it for it back | Bridge, Ladder, Umbrella, Sign, Open the door, Faster, Again |
 | Swing | The whole phone is one button | Hold: her silk catches an edge. Let go: she flies | Again |
+| Vines | A thumb anywhere on the glass says which way your vine grows | A short tap, or a second finger: the leap | |
 | Exhibit | Stir the light | Hold, let go, and it opens, or sets a big scene off right there | Next scene, Set it off |
 | Stars | Rest on a star, and it says its name and lights its constellation | Hold, flick and let go: a shooting star | |
 
@@ -205,6 +206,26 @@ An aerialist on a silk, and one button. Hold it, and the silk catches a real edg
 | `swing/play.js`, `swing/sound.js` | Acts, stars and phones; cloth in the air, and a bell for every hoop on a note of the chord |
 | `join/swing.js` | The phone as one button |
 
+### Vines
+
+Everybody grows a climbing plant, one to eight of them, and it never stops. Grow into a vine, anybody's or your own, and yours withers from the tip to the root, and its leaves turn and come down on the real shelves. The last one growing bursts into bloom. Three flowers win. Alone, you grow against the brambles that belong to the wall, one more of them in every garden, with three lives.
+
+**Real edges are what they climb.** `Soil` in `vines/garden.js` lays a rail along every traced outline that is long or clear enough. A vine that comes close at a slant takes hold and runs along it nearly twice as fast, round the corners of a frame and up the corner of a room. There is room for three beside each other on either side; when all are taken it has to let go. What stands out from the wall it goes round, and running into it costs only a moment. Climbing also fills a vine with sap, and with that it can let go of the wall for a third of a second and cross anything. Others can go through under the arch.
+
+**The brambles play by the same rules.** Every tenth of a second or so each of them grows a dozen vines in its head, one for each way it could steer, with the very code that moves real ones, and takes the way after which most of the wall is still open. How far it looks ahead and how often is what gets better from garden to garden.
+
+**The plants.** Eight flowers and their leaves were modelled petal by petal in `vines/make/plants.py`, from the bud to the open flower, and drawn once with the way every point of them faces, so that they can be lit on the wall. All that grows is drawn into a picture of its own; blurred, the same picture is the light it throws on the relief and the real edges.
+
+| File | Job |
+| --- | --- |
+| `vines/garden.js` | Rails, solid things, starts on real ledges; how a vine grows, holds on, leaps and withers; rounds; how a bramble makes up its mind |
+| `vines/plants.js`, `vines/make/` | The eight plants and the bramble, and how their pictures are made |
+| `vines/view.js` | Two lit strands wound round each other, leaves, flowers, what falls and where it lands, the light on the wall |
+| `vines/play.js`, `vines/sound.js` | Who grows which and with what in their hands; a harp string for every hold, a kalimba that ticks along while a vine climbs, leaves and twigs |
+| `join/vine.js` | A thumb stick wherever the thumb comes down |
+
+`js/things.js` finds the closed shapes on a wall that stand out and can be gone round; Swing and Vines share it. `js/tones.js` is a band of recorded instruments for the games on the wall: whatever rings takes its note from the chord the score is playing.
+
 A game on the wall is a folder with `play.js` (a `Game` that answers to what `js/arcade.js` asks of it) and `sound.js`, and one entry in `GAMES`.
 
 ## Sanguine
@@ -283,7 +304,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 ## Credits
 
 - Recorded instruments: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL), both CC0.
-- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE.
+- Recorded foley: the [FilmCow Royalty Free Sound Effects Library](https://filmcow.itch.io/filmcow-sfx), and VSCO 2 CE. Leaves, twigs and a creaking tree in Vines: elliotlp, Montacue, DSOADigital, Hjkloom11, Kinoton, SierraHWills, Glitchedtones, Adam_N, blukotek and Department64 on [Freesound](https://freesound.org), by way of [FSD50K](https://zenodo.org/record/4060432), all CC0.
 - [QR Code Generator](http://www.d-project.com/) by Kazuhiko Arase (MIT), in `kessler/vendor`.
 - [three.js](https://threejs.org) (MIT), [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT), and the star data credited in `stars/README.md`.
 - Satellite orbits from [CelesTrak](https://celestrak.org), weather from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).

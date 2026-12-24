@@ -3,7 +3,8 @@
 // Every act is flown by the game itself first, and the hoops hang where it flew. So there is always a way, and it knows how long it takes.
 // Units: the picture is 1 tall, x and y are counted from its middle, y goes down.
 import { Land, dice } from '../wanderers/road.js';
-import { far, soften } from '../kessler/arena.js';
+import { far } from '../kessler/arena.js';
+import { thingsOf, signed } from '../js/things.js';
 const hyp = Math.hypot, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 export const TICK = 1 / 120, PULL = 1.32, BODY = .020, FOOT = .078, REACH = .46, LONG = .27, SHORT = .115, FAST = 1.5, WANT = .86;
 export { dice };
@@ -15,15 +16,9 @@ export class Rig {
     // where the light ends below, a net is stretched
     const low = this.low = new Float32Array(97).fill(-9); for (let i = 0; i <= 96; i++) { const x = Math.round(clamp(i / 96) * (S.mw - 1)); for (let q = -3; q <= 3; q++) for (let y = S.mh - 1; y > 0; y--) if (S.mask[y * S.mw + clamp(x + q, 0, S.mw - 1)] > 127) { low[i] = Math.max(low[i], Y(y)); break; } } { let v = -9; for (const a of low) v = Math.max(v, a); for (let i = 0; i <= 96; i++) if (low[i] < -.2) low[i] = v; for (let t = 0; t < 10; t++) { const b = low.slice(); for (let i = 1; i < 96; i++) low[i] = Math.min(b[i], (b[i - 1] + 2 * b[i] + b[i + 1]) / 4); } }
     // things that stand out and that one can fly round
-    const lit = (x, y) => x >= 0 && y >= 0 && x < S.mw && y < S.mh && S.mask[y * S.mw + x] > 127, block = new Uint8Array(n), T = this.things = []; let room = 0; for (let j = 0; j < S.mask.length; j += 3) if (S.mask[j] > 127) room += 3;
-    for (const c of K.curves) {
-      const P = c.P, m = P.length, gap = hyp(P[0][0] - P[m - 1][0], P[0][1] - P[m - 1][1]); if (m < 20 || (!c.closed && gap > c.len * .2)) continue; let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); } if (x1 - x0 > S.mh * .36 || y1 - y0 > S.mh * .48) continue;
-      const cross = y => { const q = []; for (let i = 0; i < m; i++) { const a = P[i], b = P[(i + 1) % m]; if ((a[1] > y) !== (b[1] > y)) q.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } return q.sort((a, b) => a - b); }, on = new Set(); for (let y = Math.max(0, Math.ceil(y0 - .5)); y <= Math.min(S.mh - 1, y1); y++) { const q = cross(y + .5); for (let i = 0; i + 1 < q.length; i += 2) for (let x = Math.max(0, Math.ceil(q[i] - .5)); x < Math.min(S.mw, q[i + 1] - .5); x++) on.add(y * S.mw + x); }
-      let a = 0, na = 0, b = 0, nb = 0; const e = 14 * u; for (let y = Math.max(0, y0 - e | 0); y < Math.min(S.mh, y1 + e); y++) for (let x = Math.max(0, x0 - e | 0); x < Math.min(S.mw, x1 + e); x++) { if (!lit(x, y)) continue; const j = y * S.mw + x; if (on.has(j)) { a += S.surf[j * 4]; na++; } else { b += S.surf[j * 4]; nb++; } } const size = on.size / room, out = a / (na || 1) - b / (nb || 1); if (size < .003 || size > .066 || out < .03) continue;
-      T.push({ x: X((x0 + x1) / 2), y: Y((y0 + y1) / 2), w: (x1 - x0) / S.mh, h: (y1 - y0) / S.mh, P: P.map(p => [X(p[0]), Y(p[1])]) }); for (let y = 0; y < h; y++) { const q = cross((y + .5) / h * S.mh); for (let i = 0; i + 1 < q.length; i += 2) for (let x = Math.max(0, Math.ceil(q[i] / S.mw * w - .5)); x < Math.min(w, q[i + 1] / S.mw * w - .5); x++) block[y * w + x] = 1; }
-    }
+    const { list, block } = thingsOf(S, w, h, K); this.things = list;
     const rim = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = y * w + x; if (!A.inside[j] && (y + .5) / h - .5 < this.net(((x + .5) / w - .5) * asp) - .04) { rim[j] = 1; } } this.rimd = far(rim, w, h); for (let j = 0; j < n; j++) { this.rimd[j] *= this.cell; if (rim[j]) block[j] = 1; } this.rim = rim;
-    { const a = far(block, w, h), b = far(block.map(v => 1 - v), w, h), o = new Float32Array(n); for (let j = 0; j < n; j++) o[j] = clamp(block[j] ? .5 - b[j] : a[j] - .5, -30, 90) * this.cell; this.sdf = soften(o, w, h, 1, 3); }
+    this.sdf = signed(block, w, h);
     this.catches(K, X, Y, u); this.over(X, Y);
   }
   net(x) { const q = clamp((x / this.asp + .5) * 96, 0, 95.999), i = q | 0; return mix(this.low[i], this.low[i + 1], q - i) - .014; }
