@@ -1,7 +1,7 @@
 // The light of Understory. It is night on the forest floor, and what grows there glows. Mushrooms stand on your real ledges, one for every tongue of the two thumb pianos and the two of them turn about, so that the tune can be seen running from one to the other;
 // ferns unroll for the marimba, bells hang under the ledges for the balafon, the bass runs along your real edges as light in the threads under the ground, skins make the caps throw their dust, and whoever has breath is a moth.
 // It all comes up as the players join in, stands still when they listen, dances, and lies down again.
-import { NOISE, ROOM, Dust } from './stage.js';
+import { NOISE, ROOM, HID, Dust } from './stage.js';
 import { LAY } from '../lay.js';
 import { Ground } from './ground.js';
 import { Reader } from './reader.js';
@@ -23,7 +23,6 @@ void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); int k=wallOf(u); Lie L=lie(u); 
 // a mushroom, or a bell that hangs
 // Who gets which color: the two players, the bells, the ferns. Only the strong ones, the pale one is for the moth and for whatever is wet
 const DRESS = [[.6, .8, .2, 0], [.8, .2, .6, 0], [.2, .6, .8, 0], [.6, .2, .8, 0], [.8, .6, 0, .2]];
-const HID = `uniform sampler2D uSurf,uFront; uniform vec2 uTx; float hid(vec2 fc,vec2 w){ vec2 u=fc*uTx; float r=texture(uSurf,u).r-w.x,f=texture(uFront,u).r*255.; return (1.-smoothstep(.045,.085,r))*(f>.5&&abs(f-w.y)>.5&&r>.008?0.:1.); }`;
 const CAP_V = `uniform sampler2D uB; uniform float uAsp; out vec2 q; flat out vec4 a,b; flat out vec2 wh; void main(){ int i=gl_InstanceID,v=gl_VertexID%6; vec2 e=vec2(v==1||v==2||v==4?1.:-1.,v==2||v==4||v==5?1.:0.); a=texelFetch(uB,ivec2(0,i),0); b=texelFetch(uB,ivec2(1,i),0); wh=texelFetch(uB,ivec2(2,i),0).xy; q=vec2(e.x*1.05,e.y*1.42-.06); float H=a.z,sg=b.w>.5?-1.:1.; vec2 p=a.xy+vec2(q.x*H,-q.y*H*sg); gl_Position=H>.002?vec4(p.x*2./uAsp,p.y*2.,0,1):vec4(9,9,9,1); }`;
 const CAP_F = NOISE + HID + `in vec2 q; flat in vec4 a,b; flat in vec2 wh; uniform vec3 uPal[5]; uniform float uK,uT; out vec4 o;   // a: foot, height, lean. b: hue, glow, a number of its own, hangs
 vec3 pal(float t){ t=fract(t)*5.; int i=int(t); float f=smoothstep(0.,1.,fract(t)); return mix(uPal[i],uPal[(i+1)%5],f); } vec3 lift(vec3 c){ return c/max(max(c.r,max(c.g,c.b)),.05); }

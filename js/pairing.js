@@ -10,7 +10,7 @@ const FEEL = {
   undertow: [.25, .9, .3, .7], slick: [.3, .7, .5, .9], cortex: [.7, .3, .5, 1], tide: [.4, .45, .4, .6], lichen: [.3, 1, .3, .6], bubbles: [.2, .6, .7, .4], vespers: [.05, .5, .3, .1], serpent: [.6, .9, .4, .4], ghosts: [.2, .8, .4, .3], ivy: [.35, 1, .5, .4],
   striders: [.5, .8, .4, .3], shoal: [.35, .9, .5, .3], struck: [.5, .2, .4, .2], afterglow: [.6, .2, .6, .5], filigree: [.3, .3, .6, .4], infinite: [.35, .2, .5, .7], opus: [.5, .5, .4, .5], pillars: [.75, .1, .5, .5], overgrowth: [.4, 1, .4, .6], rosettes: [.4, .3, .6, .5],
   cascade: [.5, .6, .6, .4], drafting: [.3, .1, .5, .3], ascent: [.6, .6, .7, .6], breach: [.95, .3, .6, .6], lanterns: [.3, .4, .6, .5], organ: [.8, .2, .4, .7], flood: [.5, .7, .4, .7], kindling: [.7, .8, .6, .5], mercury: [.5, .6, .7, .4], nave: [.4, .4, .5, .7],
-  flock: [.5, .7, .6, .5], arc: [.85, .6, .3, .6], doors: [.5, .3, .6, .5], hole: [.6, .3, .3, .5], birds: [.6, .9, .4, .4], marbles: [.6, .3, .7, .5], liquid: [.55, .8, .7, .7], patch: [.6, .15, .4, .5], block: [.5, .3, .4, .5], weather: [.2, .8, .5, .4], loom: [.45, .4, .5, .4], foxfire: [.45, 1, .5, .4],
+  flock: [.5, .7, .6, .5], arc: [.85, .6, .3, .6], doors: [.5, .3, .6, .5], hole: [.6, .3, .3, .5], birds: [.6, .9, .4, .4], marbles: [.6, .3, .7, .5], liquid: [.55, .8, .7, .7], patch: [.6, .15, .4, .5], block: [.5, .3, .4, .5], weather: [.2, .8, .5, .4], loom: [.45, .4, .5, .4], foxfire: [.45, 1, .5, .4], dawn: [.85, .15, .5, .7],
 };
 // what goes with what. own: a scene made for the piece, which stays while it plays. grown: how grown the piece itself is. kin: how many times as likely it makes a scene
 const PIECE = {
@@ -18,7 +18,7 @@ const PIECE = {
   slow: { own: 'weather', grown: .8, kin: { undertow: 5, tide: 3, vespers: 3, shoal: 4, ghosts: 2, lanterns: 3, flood: 4, flock: 3, bubbles: 2, birds: 2, slick: 2 } },
   ground: { own: 'loom', grown: .4, kin: { filigree: 4, rosettes: 4, nave: 4, mercury: 4, drafting: 2, pillars: 2, opus: 3, ivy: 2, lanterns: 2, organ: 2 } },
   under: { own: 'foxfire', grown: 1, kin: { ivy: 4, overgrowth: 4, lichen: 3, striders: 4, serpent: 3, flock: 3, kindling: 3, birds: 4, liquid: 2 } },
-  day: { grown: .2, kin: { lanterns: 4, afterglow: 4, cortex: 3, organ: 3, doors: 4, breach: 4, marbles: 2, pillars: 3, infinite: 2 } },
+  day: { own: 'dawn', grown: .2, kin: { lanterns: 4, afterglow: 4, cortex: 3, organ: 3, doors: 4, breach: 4, marbles: 2, pillars: 3, infinite: 2 } },
   stoop: { own: 'block', grown: .35, kin: { struck: 3, afterglow: 3, slick: 3, marbles: 4, bubbles: 3, liquid: 3, infinite: 2, pillars: 2, doors: 2 } },
   volt: { own: 'patch', grown: .1, kin: { afterglow: 4, tide: 3, cortex: 3, drafting: 3, struck: 3, hole: 3, organ: 3, infinite: 2 } },
   chamber: { grown: .5, kin: { nave: 4, filigree: 3, mercury: 3, vespers: 2, birds: 2, ivy: 2, rosettes: 2 } },
