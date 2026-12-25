@@ -13,6 +13,7 @@ import { SecondLine, ParasolDance, Handkerchiefs, BeadThrow, Brass } from './sec
 import { FastWater, Rapids, RacingEdges, UnderWater, Waterfall } from './fast.js';
 import { MirrorFloor, LitFloor, StarLens, Mirrors } from './floor.js';
 import { LastSet, Curls, Spotlight, Tables, Brushes } from './last.js';
+import { PlayerOne, BigPixels, RasterBars, FallingBlocks, OnePixel } from './pixels.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -141,4 +142,9 @@ export const SHOW = [
   { id: 'spotlight', kind: Spotlight, name: 'Spotlight', note: 'A warm lamp over the wall that looks where your hand is, with the real shadows of the real things' },
   { id: 'tables', kind: Tables, name: 'Little lamps', note: 'A small flame on every real ledge, that lights what stands beside it' },
   { id: 'brushes', kind: Brushes, name: 'Brushes', note: 'A drummer\u2019s brushes go round and round your round things, and every wire draws a line' },
+  { id: 'playerone', kind: PlayerOne, name: 'Player one', note: 'Your wall is an old game: big squares first, then smaller ones, then none. A pixel runs along your real ledges and collects the tune. Hold your hand on it to see it the way you remember it. Made with the piece of the same name' },
+  { id: 'bigpixels', kind: BigPixels, name: 'Big pixels', note: 'Your real things as pictures in an old game, with a color that runs round their contours' },
+  { id: 'rasters', kind: RasterBars, name: 'Raster bars', note: 'Bars of color that swing up and down behind your things, over a sky of square stars' },
+  { id: 'blocks', kind: FallingBlocks, name: 'Falling blocks', note: 'Squares fall with the music, pile up on your real ledges, and a full row is gone' },
+  { id: 'onepixel', kind: OnePixel, name: 'One pixel', note: 'A pixel runs along your ledges, climbs over what stands there, jumps to the next one and collects coins' },
 ];

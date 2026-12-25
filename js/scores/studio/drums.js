@@ -1,4 +1,5 @@
 // A drum machine, worked out once before a piece starts. Everything here is made of sines and noise, the way the machines did it.
+import { CHIP } from './chip.js';
 const TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 class Two { constructor(sr) { this.sr = sr; this.a = this.b = 0; } set(f, q) { const g = Math.tan(Math.PI * clamp(f, 12, this.sr * .45) / this.sr); this.k = 1 / q; this.a1 = 1 / (1 + g * (g + this.k)); this.a2 = g * this.a1; this.a3 = g * this.a2; return this; } run(x) { const v3 = x - this.b, v1 = this.a1 * this.a + this.a2 * v3, v2 = this.b + this.a2 * this.a + this.a3 * v3; this.a = 2 * v1 - this.a; this.b = 2 * v2 - this.b; this.lo = v2; this.bp = v1 * this.k; this.hi = x - this.k * v1 - v2; return this; } }
 const done = (x, sr, to = .95, end = .012) => { let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); const n = x.length, e = end * sr; for (let i = 0; i < n; i++) x[i] *= to / p * Math.min(1, (n - i) / e); return x; };
@@ -19,6 +20,7 @@ function boom(sr, rnd) { const n = Math.floor(sr * 3.2), o = new Float32Array(n)
 function tick(sr, rnd, long, f = 1) { const n = Math.floor(sr * Math.min(.9, long * 7)), o = new Float32Array(n), F = [205.3, 304.4, 369.6, 522.7, 540, 800].map(v => v * f), P = F.map(() => rnd()), b = new Two(sr).set(8600, .9), h = new Two(sr).set(6800, .8); for (let i = 0; i < n; i++) { const t = i / sr; let s = 0; for (let k = 0; k < 6; k++) { P[k] += F[k] * 2 / sr; if (P[k] >= 1) P[k] -= 1; s += P[k] < .5 ? 1 : -1; } const x = s / 6 + (rnd() * 2 - 1) * .25; o[i] = h.run(b.run(x).bp * .7 + x * .4).hi * Math.exp(-t / long); } return done(o, sr, .9, .02); }
 
 const ALL = {
+  ...CHIP,
   kick: (sr, r) => [{ L: kick(sr, r), v: 1 }], deep: (sr, r) => [{ L: kick(sr, r, { f: 45, top: 150, fall: .04, long: .36, hard: 1.5, click: .28 }), v: 1 }], thud: (sr, r) => [{ L: kick(sr, r, { f: 52, top: 260, fall: .022, long: .17, hard: 2.4, click: .8 }), v: 1 }],
   clap: (sr, r) => [0, 1, 2].map(i => ({ ...clap(sr, r, .010 + .002 * i) })), snare: (sr, r) => [0, 1].map(i => ({ L: snare(sr, r, { f: 185 + 12 * i }) })), boom: (sr, r) => [{ L: boom(sr, r) }], tick: (sr, r) => [0, 1, 2].map(i => ({ L: tick(sr, r, .022 + .006 * i), v: .5 + .25 * i })), tack: (sr, r) => [0, 1].map(() => ({ L: tick(sr, r, .13) })),
 };
