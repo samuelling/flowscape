@@ -47,5 +47,5 @@ export const SHOW = [
   { id: 'alive', kind: Alive, name: 'Everything wakes', note: 'Your own things come to life. Candles burn, the clock shows its works, flowers grow from the vase, and each has its own part in the music. Say what they are under Edit objects' },
   { id: 'frost', kind: Frost, name: 'Frost', note: 'Ice ferns grow out of your real edges and bulbs hang from one thing to the next, a note each. People skate on the ledges, and northern lights come up behind it all. Made with Snowed In' },
   { id: 'fireworks', kind: Fireworks, name: 'Fireworks', note: 'Rockets go up from the tops of your things and burst behind them on the beat. There is a clock, a crowd with sparklers, and ten seconds counted in light bulbs. Made with Midnight' },
-  { id: 'shadows', kind: Shadows, name: 'Shadow play', note: 'A lamp swings on its cord and your things throw the shadows they really would. The shadows of people who aren’t there dance among them, cut to the drums. Then three lamps, and every shadow falls apart into colors. Made with Long Shadow' },
+  { id: 'shadows', kind: Shadows, name: 'Shadow play', note: 'A lamp swings on its cord and your things throw the shadows they really would. Blades, slats, rings and punched plates turn between it and the wall, cut to the drums. Then three lamps, and every shadow falls apart into colors. Made with Long Shadow' },
 ];
