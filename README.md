@@ -20,6 +20,16 @@ After that the menu is **the show at a glance**: a scene, a sound and a look, ea
 
 Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
+## Exhibits, and your own
+
+**Exhibits**, at the top of your show and first on the phone, starts whole evenings with one tap: a piece of music that writes itself, together with the light that was made for it (the table under [Music chooses the light](#music-chooses-the-light)).
+
+**Make your own** puts one together out of single parts. Pick the music: one of the pieces, the other instruments, the room's microphone, or silence. Add up to eight effects from the same shelves as Scene, and say how strong each of them is and **when** it is there: always, or in the quiet parts, on the climb, at the drop. "See it in" holds the light in one of those, so nobody has to wait two minutes for a drop to see what it looks like. The colors come from the key of the music, from its style, or from any palette. Give it a name, and it stands beside the others, on the computer and on every paired phone. All of it can be done on the phone, too, apart from typing the name.
+
+- A piece written for FlowScape says which part it is in, so an effect for the drop comes with the drop. Anything else is told apart by how loud and how busy it is, between the softest and the loudest of the last minutes. Silence goes round by itself: quiet, a climb, a drop, a minute and a half in all.
+- **Share a link** puts the whole recipe into an address (`#have=...`). Nothing is stored anywhere else, and only names of effects, music and palettes that the app knows are read from it. Whoever opens it gets the exhibit fitted to their own wall.
+- `js/exhibits.js` holds the cards, the shelf of saved ones (`store` key `exhibits`) and the phone's tab; `js/pairing.js` hangs what is wanted now (`hang`, `phase`).
+
 ## Changing what it found
 
 After a scan, and again at any time with **Edit objects** at the top of the screen, this screen and the wall show the same thing: what is lit in plain light, with a green line round it. Point at something, in the picture, on the wall with the mouse, or on the wall with a paired phone, and it lights up on both: rose if a tap would put it out, green if a tap would light it. **Done** goes back to where you were, and what was changed is kept with the scan.
@@ -56,7 +66,7 @@ What is asked, and how the answer is checked, is all in `js/ask.js`: only kinds,
 
 | | Tabs |
 | --- | --- |
-| Exhibit | **Scene**, one at a time or layered, with Next scene and Set it off. **Look**: colors, brightness, pace, darkness, how often the big scenes go off, lights out. **Sound**, with a volume |
+| Exhibit | **Exhibits**: whole ones with one tap, and putting your own together. **Scene**, one at a time or layered, with Next scene and Set it off. **Look**: colors, brightness, pace, darkness, how often the big scenes go off, lights out. **Sound**, with a volume |
 | Edit objects | Point at things on the wall and press, or choose the brush and the lines |
 | Stars | **Sky**: now or tonight, how fast the night goes by, constellations, trails, the Moon. **Place**: the phone's own position and compass, ceiling or wall, how much sky. **Sound** |
 | Play | **Games**: start one, and the phone turns into its controller |

@@ -38,6 +38,8 @@ const PIECE = {
   worms: { grown: .9, kin: { caps: 3, wind: 2, serpent: 5, lichen: 4, overgrowth: 3, undertow: 2, striders: 2, cortex: 2, liquid: 3, hole: 2, flood: 2 } },
   code: { own: 'codered', kin: {} },
 };
+// the light that was made for a piece, to show what it looks like
+export const lightOf = kind => [PIECE[kind]?.own].flat()[0];
 const NEVER = ['video', 'codered', 'none', 'ascent'], WEIGH = [1.4, .9, .6, .4];
 
 export class Pairing {
@@ -54,7 +56,7 @@ export class Pairing {
   get big() { return this.free.filter(id => SHOWS.includes(AT[id])); }
 
   // a piece begins
-  start(kind, an) { this.kind = kind; this.an = an; this.P = PIECE[kind] || { kin: {}, w: [1.6, 0, .9, .5] }; this.own = [this.P.own].flat()[0]; this.on = true; this.T.clear(); this.cast = {}; this.trip = null; this.part = ''; this.age = 0; this.calm = this.rush = 0; this.dense = 0; this.airy = .4; this.hits = null; this.done = ''; this.deal(); }
+  start(kind, an) { this.kind = kind; this.an = an; this.P = PIECE[kind] || { kin: {}, w: [1.6, 0, .9, .5] }; this.own = [this.P.own].flat()[0]; this.on = true; this.T.clear(); this.cast = {}; this.trip = null; this.part = ''; this.age = 0; this.calm = this.rush = 0; this.dense = 0; this.airy = .4; this.hits = null; this.done = ''; this.ph = ''; this.clock = 0; this.lo = this.hi = null; this.since = 0; this.deal(); }
   // the palette of its kind of music, if it has one
   style() { const s = this.on && this.P?.style; return (typeof s === 'function' ? s() : s) || ''; }
   stop() { this.on = false; this.kind = 'off'; const e = this.a.engine(); if (e) { e.tint = null; e.style = ''; e.pace = 1; e.led = false; } }
@@ -71,9 +73,22 @@ export class Pairing {
     if (!this.on) return; const e = this.a.engine(), T = this.T, A = m.arc; if (!e) return; if (A) T.read(A, dt); else if (this.an) T.listen(this.an, dt);
     // how much is going on, slowly and quickly
     if (this.hits === null) { this.hits = m.hits + m.snaps; this.calm = this.rush = m.level; } const n = m.hits + m.snaps - this.hits; this.hits = m.hits + m.snaps; this.dense += (n / Math.max(dt, .001) - this.dense) * Math.min(1, dt / 5); this.calm += (m.level - this.calm) * Math.min(1, dt / 9); this.rush += (m.level - this.rush) * Math.min(1, dt / 1.2); this.airy += (clamp(.25 + .9 * m.high) - this.airy) * Math.min(1, dt / 8); this.age += dt;
-    if (this.a.scenes()) { if (this.own && !A) this.show({ [this.own]: 1 }); else if (A) this.follow(A); else this.listen(m, dt); }
+    if (this.a.scenes()) { if (this.mine) this.hang(A, m, dt); else if (this.own && !A) this.show({ [this.own]: 1 }); else if (A) this.follow(A); else this.listen(m, dt); }
     e.led = this.a.scenes(); this.color(e, A, dt);
     const go = A ? { drift: .85, stir: .95, climb: mix(.95, 1.2, A.k), hold: .7, arrive: 1.15, glow: .9 }[A.name] || 1 : mix(.8, 1.15, clamp(this.calm * 1.2)); this.pace = (this.pace ?? 1) + (go - (this.pace ?? 1)) * Math.min(1, dt / 2.5); e.pace = this.a.scenes() ? this.pace : 1;
+  }
+  // An exhibit somebody put together. Each of its effects has the parts of the music it is there in: the quiet ones, the way up, the drop
+  hang(A, m, dt) {
+    const p = this.phase(A, m, dt), e = this.a.engine(); if (p !== this.ph) { const was = this.ph; this.ph = p; if (p === 'drop' && was) { e.swift = 1.1; if (!A && !this.peek) e.go(); } this.a.phase?.(); } this.night = null;
+    this.show(Object.fromEntries(this.mine.filter(l => !l.w.length || l.w.includes(p)).map(l => [l.id, l.v])));
+  }
+  // Which part it is. A piece of FlowScape's own says so, and the light for its drop sets off a moment early. Anything else goes by how loud it is, between the softest and the loudest it has been lately. In silence it goes round by itself
+  phase(A, m, dt) {
+    if (this.peek) return this.peek; if (A) return A.name === 'arrive' || (A.name === 'hold' && A.len - A.age < .3) ? 'drop' : A.name === 'climb' || A.name === 'hold' ? 'climb' : 'quiet';
+    this.clock += dt; this.since += dt; if (this.kind === 'silence') { const t = this.clock % 92; return t < 42 ? 'quiet' : t < 68 ? 'climb' : 'drop'; }
+    const v = this.rush; this.lo ??= v; this.hi ??= v + .1; this.lo += (v - this.lo) * Math.min(1, dt / (v < this.lo ? 1.5 : 80)); this.hi += (v - this.hi) * Math.min(1, dt / (v > this.hi ? 1.5 : 80));
+    const k = .72 * clamp((v - this.lo) / (this.hi - this.lo + .1)) + .28 * clamp(this.dense / 6), now = k > .70 ? 'drop' : k < .36 ? 'quiet' : 'climb', next = now === 'drop' && this.ph === 'quiet' && this.rush - this.calm < .2 ? 'climb' : now;
+    if (!this.ph || (next !== this.ph && this.since > 7) || (next === 'drop' && this.rush - this.calm > .32 && this.since > 3)) { this.since = 0; return next; } return this.ph;
   }
   // a piece that says where it is: something quiet to begin with, something that joins, and one that is there in time to break loose when the music opens
   follow(A) {

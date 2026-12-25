@@ -79,6 +79,7 @@ export class Lessons {
   constructor(a) { this.a = a; const S = a.store; this.L = [
     ['phone', 'Do it from the sofa', 'Your phone can be the remote, and point at the wall.', a.pair, () => a.remote.count > 0 || !!S.get('phones', 0) || a.phone],
     ['names', 'Bring your things to life', 'Tap a clock, a lamp or a vase, say what it is, and it wakes up with the music.', a.names, () => !!a.S.surface?.things?.length],
+    ['shows', 'Put an exhibit together', 'Some music, a few effects, and when each of them is there.', () => a.exhibits(), () => !!S.get('exhibits', [])?.length],
     ['layers', 'Put a second scene on top', 'Scenes add up as light.', a.layers, () => a.lit().length > 1],
     ['lead', 'Let the music choose the light', 'Scenes and colors that suit its key and its mood.', a.music, () => a.ear.kind !== 'off' && !!a.look.lead],
     ['objects', 'Put something out', 'Choose which things on the wall glow.', a.edit, () => !!a.S.surface?.touched],

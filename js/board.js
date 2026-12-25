@@ -3,7 +3,7 @@
 //
 // tabs() gives [{ id, name, list, foot }, …], or null while there is nothing to change. Every item is { kind, now, … }: now is how it stands, and do(…) what happens when it is touched. The kinds:
 //   say: a line of text (now) · head, note: words that stay (name) · go: a row of buttons (items: [{ id, name, hot, do }])
-//   shelf: scenes on shelves (items: [[shelf, [[n, name], …]], …], now: [n, …], do(n, on top of the rest)) · grid: buttons (cols, items: [[n, name], …], now: [n, …], do(n)) · chips: the same in one row that slides sideways · cards: big ones (items: [[n, name, line], …], do(n))
+//   shelf: scenes on shelves (items: [[shelf, [[n, name], …]], …], now: [n, …], do(n, on top of the rest); plain: a tap only ever lays one on or takes it off) · grid: buttons (cols, items: [[n, name], …], now: [n, …], do(n)) · chips: the same in one row that slides sideways · cards: big ones (items: [[n, name, line], …], do(n))
 //   pals: palettes (items: [[name, colours], …], now: n, do(n)) · slide: (name, now: [0…1, what it says], do(0…1)) · tick: (name, now, do(on))
 //   place: where the phone is (name, do(lat, lon)) · faces: which way it points (name, do(degrees))
 const whole = v => Math.round(v * 1000), HOW = { shelf: f => (v, w) => f(whole(v), w > .5), grid: f => v => f(whole(v)), chips: f => v => f(whole(v)), cards: f => v => f(whole(v)), pals: f => v => f(whole(v)), tick: f => v => f(v > .5), place: f => (v, w) => f(v * 180 - 90, w * 360 - 180), faces: f => v => f(v * 360) };

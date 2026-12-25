@@ -375,9 +375,10 @@ export class Engine {
     for (const i of this.order) if (!this.inn[i]) { this.lay[i] = L[i]; if (i === 7) this.cycle = 0; if (i === 5) this.bubbles?.reset(); }
   }
   snap() { this.pal = null; this.inn.fill(0); this.begin(); for (const i of this.order) { this.inn[i] = 1; this.lay[i] = this.s.layers[i]; } this.figOn = 1; }
+  // swift: for so many seconds everything comes and goes at once, because something has just dropped
   fade(dt) {
-    const L = this.s.layers;
-    for (let i = 0; i < LAYERS; i++) { const on = L[i] > 0 && this.has(i); this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / 5 : -dt / 3.5))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
+    const L = this.s.layers, q = this.swift > 0; if (q) this.swift -= dt;
+    for (let i = 0; i < LAYERS; i++) { const on = L[i] > 0 && this.has(i); this.inn[i] = Math.max(0, Math.min(1, this.inn[i] + (on ? dt / (q ? .55 : 5) : -dt / (q ? .8 : 3.5)))); if (on) this.lay[i] += (L[i] - this.lay[i]) * Math.min(1, dt * 5); }
   }
   // drift: the layer that has been up longest gives way to another of its kind
   wander() {
