@@ -18,6 +18,10 @@ import { Raking, RakedSand, TwoRulers, Pearls } from './phase.js';
 import { Silk } from './silk.js';
 import { Dominoes } from './domino.js';
 import { Sumi } from './sumi.js';
+import { SoundFigures } from './sand.js';
+import { PianoStrings } from './strung.js';
+import { TapeLoop } from './tape.js';
+import { Felt } from './felt.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -158,4 +162,8 @@ export const SHOW = [
   { id: 'silk', kind: Silk, name: 'Silk', note: 'A sheet of silk comes down over all your things, hangs in folds between them and billows with the bass. When the music lets go it is pulled off, and another one comes. Touch it from behind with your hand' },
   { id: 'domino', kind: Dominoes, name: 'Dominoes', note: 'They stand in rows on every ledge you really have, and fall in time, from shelf to shelf. Then time runs backwards and they get up again. Tip one with your hand' },
   { id: 'sumi', kind: Sumi, name: 'Brush and ink', note: 'Somebody paints your wall with a wet brush: long strokes along your real edges, circles round what is round, orchids and bamboo out of your ledges, a leaf for every note. Then water washes it away. Paint along with your hand' },
+  { id: 'felt', kind: Felt, name: 'Felt and tape', note: 'The inside of a piano at night: strings between your real things, a loop of tape, and fine sand on your shelves. The sand climbs up the wall and lies down in finer and finer figures, until the floor moves. Made with Quiet Hours' },
+  { id: 'klang', kind: SoundFigures, name: 'Sound figures', note: 'Fine sand on a wall that rings. It gathers where the wall stands still, in lines that bend round your real things, and every chord has another figure. Put a finger on it, and a line runs through your finger' },
+  { id: 'strung', kind: PianoStrings, name: 'Piano strings', note: 'Strings hang between your real things like in a piano, long ones for low notes and short ones for high. Each note swings its own, and the light runs down into your shelf. Draw your hand across them' },
+  { id: 'tape', kind: TapeLoop, name: 'Tape loop', note: 'A loop of tape runs over rollers and round your real things. Every note is written on it as light and comes round again, a little weaker: an echo that one can see. Pull it aside with your hand' },
 ];

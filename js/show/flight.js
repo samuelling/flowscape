@@ -18,7 +18,7 @@ export function outlines(s) {
   const d0 = spread(A.length ? A : B), d1 = spread(B), T = new Float32Array(n * 4); for (let i = 0; i < n; i++) { T[i * 4] = sqrt(d0[i]) / h; T[i * 4 + 1] = sqrt(d1[i]) / h; T[i * 4 + 3] = 1; }
   // where lines run from: the corners of what is lit, and the ends and turning points of the strongest edges
   const [x0, y0, x1, y1] = s.box, J = [], put = p => { if (J.length < RAILS && p[0] > x0 - .02 && p[0] < x1 + .02 && p[1] > y0 - .02 && p[1] < y1 + .02 && !J.some(q => hypot(q[0] - p[0], q[1] - p[1]) < .085)) J.push(p); }; for (const p of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) put(p); for (const c of C) { const P = c.P; let a = P[0], b = P[0], e = P[0], f = P[0]; for (const p of P) { if (p[0] + p[1] < a[0] + a[1]) a = p; if (p[0] + p[1] > b[0] + b[1]) b = p; if (p[0] - p[1] < e[0] - e[1]) e = p; if (p[0] - p[1] > f[0] - f[1]) f = p; } for (const p of [a, b, e, f]) put(s.p(p[0], p[1])); }
-  return s.lines.W = { tex: s.G.tex({ w, h, data: T, ifmt: 'RGBA16F' }), J };
+  return s.lines.W = { tex: s.G.tex({ w, h, data: T, ifmt: 'RGBA16F' }), J, w, h, D: d0.map(d => sqrt(d) / h) };
 }
 
 const HEAD = NOISE + ROOM + `out vec4 o; uniform sampler2D uSdf,uOpen; uniform vec4 uRm,uBr,uSn,uMo; uniform vec3 uAx,uB1,uB2,uC1,uC2,uW; uniform vec2 uBend; uniform int uWalls; uniform float uShut,uBead;
