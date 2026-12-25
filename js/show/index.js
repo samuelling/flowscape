@@ -14,6 +14,7 @@ import { FastWater, Rapids, RacingEdges, UnderWater, Waterfall } from './fast.js
 import { MirrorFloor, LitFloor, StarLens, Mirrors } from './floor.js';
 import { LastSet, Curls, Spotlight, Tables, Brushes } from './last.js';
 import { PlayerOne, BigPixels, RasterBars, FallingBlocks, OnePixel } from './pixels.js';
+import { Raking, RakedSand, TwoRulers, Pearls } from './phase.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -147,4 +148,8 @@ export const SHOW = [
   { id: 'rasters', kind: RasterBars, name: 'Raster bars', note: 'Bars of color that swing up and down behind your things, over a sky of square stars' },
   { id: 'blocks', kind: FallingBlocks, name: 'Falling blocks', note: 'Squares fall with the music, pile up on your real ledges, and a full row is gone' },
   { id: 'onepixel', kind: OnePixel, name: 'One pixel', note: 'A pixel runs along your ledges, climbs over what stands there, jumps to the next one and collects coins' },
+  { id: 'raking', kind: Raking, name: 'Raking light', note: 'Furrows run round your real things like in raked sand, and two lamps light them, one for each player. When one gets ahead, his lamp walks round the wall and the light falls apart into two colors. Made with In Phase' },
+  { id: 'rakes', kind: RakedSand, name: 'Raked sand', note: 'Furrows in rings round your real things and in long lines between them, under two lamps that go round each other. Put your hand in it like a stone' },
+  { id: 'moire', kind: TwoRulers, name: 'Two rulers', note: 'Two sets of thin lines that follow your real things. One slips under the other, and broad waves run through them that nobody drew' },
+  { id: 'pearls', kind: Pearls, name: 'Strings of pearls', note: 'Small lights run along the real edges in a row, one for every note, and swell and fade like a breath' },
 ];

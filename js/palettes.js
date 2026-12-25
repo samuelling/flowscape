@@ -59,6 +59,7 @@ export const LOOKS = [
   ['By music', {
     'Ambient': ['#1f4a66', '#6fb0bd', '#f6fbf6', '#c4e6d4', '#c3b8ec'],
     'Classical': ['#3d5a58', '#9fc0b0', '#fffdf3', '#e2c983', '#b5cfe0'],
+    'Minimalism': ['#0b3fae', '#ff5a2c', '#fffaf0', '#ff8f2a', '#2fa8ff'],
     'Swing': ['#4a4a3c', '#a39a80', '#fff6e0', '#e0bd7a', '#c2604a'],
     'Jazz': ['#06185a', '#0d46e0', '#fff3dc', '#ff8418', '#ffb05a'],
     'Blues': ['#042433', '#0b5f7d', '#e8f4f4', '#3fa7c9', '#d4934a'],
@@ -123,6 +124,7 @@ export const groupOf = name => Math.max(0, LOOKS.findIndex(q => name in q[1]));
 export const WHY = {
   'Ambient': 'Pale blue-green and pearl. The softer the music, the paler the colors people pick for it.',
   'Classical': 'White, most people say, with soft greens and old gold.',
+  'Minimalism': 'Orange-red and sky blue, nearly opposites, so that they make white where they meet.',
   'Swing': 'Champagne and brass, a little faded, as people hear a big band.',
   'Jazz': 'Blue, most people say, and one hot orange, as on the old record sleeves that could afford two inks.',
   'Blues': 'Dark blue that leans to green, as people hear it.',

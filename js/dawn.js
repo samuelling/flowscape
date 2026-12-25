@@ -56,7 +56,7 @@ export class Dawn {
   uniforms() { const r = new Float32Array(20); this.rings.forEach((w, i) => r.set(w, i * 4)); return { uArc: [this.taut, this.open, this.tide, this.circle], uStar: [this.star, this.flash, this.bass, 0], uRing: r, uKey: this.key % 1 }; }
 }
 // how bright everything else on the wall should be, so that any scene breathes with the piece
-export const breath = A => A ? { drift: .74, stir: mix(.76, .84, A.k), climb: mix(.84, 1.02, A.k), hold: mix(.8, .07, ease(A.k / .9)), arrive: .07 + 1.0 * ease((A.age + .02) / .42) - .10 * ease(A.age / 30), glow: mix(.97, .74, A.k) }[A.name] : 1;
+export const breath = A => A ? A.shine ?? { drift: .74, stir: mix(.76, .84, A.k), climb: mix(.84, 1.02, A.k), hold: mix(.8, .07, ease(A.k / .9)), arrive: .07 + 1.0 * ease((A.age + .02) / .42) - .10 * ease(A.age / 30), glow: mix(.97, .74, A.k) }[A.name] : 1;
 
 // Drawn along the lines themselves: a bead where each note lands, the light that runs from it, and embers that rise once it has opened
 Figures.prototype.ascent = function (L, dt, m, w) {
