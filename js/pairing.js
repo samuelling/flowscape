@@ -10,27 +10,27 @@ const FEEL = {
   undertow: [.25, .9, .3, .7], slick: [.3, .7, .5, .9], cortex: [.7, .3, .5, 1], tide: [.4, .45, .4, .6], lichen: [.3, 1, .3, .6], bubbles: [.2, .6, .7, .4], vespers: [.05, .5, .3, .1], serpent: [.6, .9, .4, .4], ghosts: [.2, .8, .4, .3], ivy: [.35, 1, .5, .4],
   striders: [.5, .8, .4, .3], shoal: [.35, .9, .5, .3], struck: [.5, .2, .4, .2], afterglow: [.6, .2, .6, .5], filigree: [.3, .3, .6, .4], infinite: [.35, .2, .5, .7], opus: [.5, .5, .4, .5], pillars: [.75, .1, .5, .5], overgrowth: [.4, 1, .4, .6], rosettes: [.4, .3, .6, .5],
   cascade: [.5, .6, .6, .4], drafting: [.3, .1, .5, .3], ascent: [.6, .6, .7, .6], breach: [.95, .3, .6, .6], lanterns: [.3, .4, .6, .5], organ: [.8, .2, .4, .7], flood: [.5, .7, .4, .7], kindling: [.7, .8, .6, .5], mercury: [.5, .6, .7, .4], nave: [.4, .4, .5, .7],
-  flock: [.5, .7, .6, .5], arc: [.85, .6, .3, .6], doors: [.5, .3, .6, .5], hole: [.6, .3, .3, .5], birds: [.6, .9, .4, .4], marbles: [.6, .3, .7, .5], liquid: [.55, .8, .7, .7], patch: [.6, .15, .4, .5], block: [.5, .3, .4, .5], weather: [.2, .8, .5, .4], loom: [.45, .4, .5, .4], foxfire: [.45, 1, .5, .4], dawn: [.85, .15, .5, .7], alive: [.5, .6, .5, .5], frost: [.45, .6, .6, .5], fireworks: [.9, .25, .5, .6], shadows: [.5, .4, .15, .7], rig: [.95, .05, .5, .7], beams: [.6, .15, .7, .5], lasers: [.85, .05, .5, .5], strings: [.5, .05, .5, .3], screen: [.6, .05, .5, .6], scanner: [.5, .05, .5, .4], jets: [.75, .4, .6, .3],
+  flock: [.5, .7, .6, .5], arc: [.85, .6, .3, .6], doors: [.5, .3, .6, .5], hole: [.6, .3, .3, .5], birds: [.6, .9, .4, .4], marbles: [.6, .3, .7, .5], liquid: [.55, .8, .7, .7], patch: [.6, .15, .4, .5], block: [.5, .3, .4, .5], weather: [.2, .8, .5, .4], loom: [.45, .4, .5, .4], foxfire: [.45, 1, .5, .4], dawn: [.85, .15, .5, .7], alive: [.5, .6, .5, .5], frost: [.45, .6, .6, .5], fireworks: [.9, .25, .5, .6], shadows: [.5, .4, .15, .7], rig: [.95, .05, .5, .7], beams: [.6, .15, .7, .5], lasers: [.85, .05, .5, .5], strings: [.5, .05, .5, .3], screen: [.6, .05, .5, .6], scanner: [.5, .05, .5, .4], jets: [.75, .4, .6, .3], voyage: [.55, .5, .6, .7], stream: [.45, .4, .7, .4], veil: [.15, .9, .6, .5], planet: [.12, .6, .5, .3], spiral: [.2, .7, .6, .4],
 };
 // patterns that grow out of themselves without end: right for a drone, only busy on a dance floor. And the stage taken apart, which is never laid over the whole of it
-const ENDLESS = ['undertow', 'slick', 'cortex', 'tide', 'lichen', 'bubbles', 'infinite', 'opus', 'rosettes', 'filigree', 'afterglow', 'overgrowth'], STAGE = ['beams', 'lasers', 'strings', 'screen', 'scanner', 'jets'];
-// what goes with what. own: a scene made for the piece, which stays while it plays; where there are several, the first has the first trip and after that it is up to chance. grown: how grown the piece itself is. kin: how many times as likely it makes a scene. not: what never goes with it
+const ENDLESS = ['undertow', 'slick', 'cortex', 'tide', 'lichen', 'bubbles', 'infinite', 'opus', 'rosettes', 'filigree', 'afterglow', 'overgrowth'], STAGE = ['beams', 'lasers', 'strings', 'screen', 'scanner', 'jets'], SPACE = ['voyage', 'stream', 'veil', 'planet', 'spiral'];
+// what goes with what. own: a scene made for the piece, which stays while it plays; where there are several, the first has the first trip and after that it is up to chance. grown: how grown the piece itself is. kin: how many times as likely it makes a scene. not: what never goes with it. space: how often a trip of it has the stars going by behind it, however slowly
 const PIECE = {
-  ascent: { own: 'ascent', grown: .6, kin: { birds: 4, flock: 3, lanterns: 2, vespers: 2 } },
-  slow: { own: 'weather', grown: .8, kin: { undertow: 5, tide: 3, vespers: 3, shoal: 4, ghosts: 2, lanterns: 3, flood: 4, flock: 3, bubbles: 2, birds: 2, slick: 2 } },
-  ground: { own: 'loom', grown: .4, kin: { filigree: 4, rosettes: 4, nave: 4, mercury: 4, drafting: 2, pillars: 2, opus: 3, ivy: 2, lanterns: 2, organ: 2 } },
-  under: { own: 'foxfire', grown: 1, kin: { ivy: 4, overgrowth: 4, lichen: 3, striders: 4, serpent: 3, flock: 3, kindling: 3, birds: 4, liquid: 2 } },
-  day: { own: ['rig', 'rig', 'dawn'], grown: .15, not: ENDLESS, kin: { lanterns: 4, lasers: 4, strings: 3, breach: 3, organ: 2, pillars: 2, marbles: 2, flock: 2 } },
-  stoop: { own: 'block', grown: .35, kin: { struck: 3, afterglow: 3, slick: 3, marbles: 4, bubbles: 3, liquid: 3, infinite: 2, pillars: 2, doors: 2 } },
-  volt: { own: 'patch', grown: .1, kin: { afterglow: 4, tide: 3, cortex: 3, drafting: 3, struck: 3, hole: 3, organ: 3, infinite: 2 } },
-  snow: { own: 'frost', grown: .5, kin: { flock: 4, birds: 3, vespers: 4, lanterns: 4, filigree: 3, rosettes: 3, marbles: 2, doors: 2, nave: 2 } },
-  midnight: { own: 'fireworks', grown: .2, not: ENDLESS, kin: { beams: 5, strings: 4, lanterns: 3, screen: 3, marbles: 3, mercury: 3, lasers: 2, doors: 2 } },
-  shadow: { own: 'shadows', grown: .4, kin: { lanterns: 3, kindling: 3, organ: 3, vespers: 2, ghosts: 3, slick: 2, struck: 2, hole: 2 } },
-  chamber: { grown: .5, kin: { nave: 4, filigree: 3, mercury: 3, vespers: 2, birds: 2, ivy: 2, rosettes: 2 } },
+  ascent: { space: .8, own: 'ascent', grown: .6, kin: { birds: 4, flock: 3, lanterns: 2, vespers: 2 } },
+  slow: { space: .55, own: 'weather', grown: .8, kin: { undertow: 5, tide: 3, vespers: 3, shoal: 4, ghosts: 2, lanterns: 3, flood: 4, flock: 3, bubbles: 2, birds: 2, slick: 2 } },
+  ground: { space: .35, own: 'loom', grown: .4, kin: { filigree: 4, rosettes: 4, nave: 4, mercury: 4, drafting: 2, pillars: 2, opus: 3, ivy: 2, lanterns: 2, organ: 2 } },
+  under: { space: .15, own: 'foxfire', grown: 1, kin: { ivy: 4, overgrowth: 4, lichen: 3, striders: 4, serpent: 3, flock: 3, kindling: 3, birds: 4, liquid: 2 } },
+  day: { space: .35, own: ['rig', 'rig', 'dawn'], grown: .15, not: ENDLESS, kin: { lanterns: 4, lasers: 4, strings: 3, breach: 3, organ: 2, pillars: 2, marbles: 2, flock: 2 } },
+  stoop: { space: .12, own: 'block', grown: .35, kin: { struck: 3, afterglow: 3, slick: 3, marbles: 4, bubbles: 3, liquid: 3, infinite: 2, pillars: 2, doors: 2 } },
+  volt: { space: .4, own: 'patch', grown: .1, kin: { afterglow: 4, tide: 3, cortex: 3, drafting: 3, struck: 3, hole: 3, organ: 3, infinite: 2 } },
+  snow: { space: .3, own: 'frost', grown: .5, kin: { flock: 4, birds: 3, vespers: 4, lanterns: 4, filigree: 3, rosettes: 3, marbles: 2, doors: 2, nave: 2 } },
+  midnight: { space: .3, own: 'fireworks', grown: .2, not: ENDLESS, kin: { beams: 5, strings: 4, lanterns: 3, screen: 3, marbles: 3, mercury: 3, lasers: 2, doors: 2 } },
+  shadow: { space: .12, own: 'shadows', grown: .4, kin: { lanterns: 3, kindling: 3, organ: 3, vespers: 2, ghosts: 3, slick: 2, struck: 2, hole: 2 } },
+  chamber: { grown: .5, kin: { nave: 4, spiral: 2, planet: 2, filigree: 3, mercury: 3, vespers: 2, birds: 2, ivy: 2, rosettes: 2 } },
   frisky: { grown: .4, kin: { marbles: 5, bubbles: 4, rosettes: 3, filigree: 3, flock: 3, lanterns: 3 } },
-  glass: { grown: .6, kin: { tide: 4, rosettes: 3, liquid: 4, slick: 3, flood: 3, shoal: 2, undertow: 2 } },
+  glass: { grown: .6, kin: { tide: 4, veil: 3, planet: 3, rosettes: 3, liquid: 4, slick: 3, flood: 3, shoal: 2, undertow: 2 } },
   guitar: { grown: .8, kin: { kindling: 5, ivy: 3, cascade: 2, mercury: 3, serpent: 2, filigree: 2, lanterns: 3 } },
-  orbit: { grown: .2, kin: { hole: 5, lanterns: 3, afterglow: 3, tide: 3, cortex: 2, struck: 3, infinite: 2 } },
+  orbit: { grown: .2, kin: { hole: 5, voyage: 5, stream: 3, spiral: 3, lanterns: 3, afterglow: 3, tide: 3, cortex: 2, struck: 3, infinite: 2 } },
   worms: { grown: .9, kin: { serpent: 5, lichen: 4, overgrowth: 3, undertow: 2, striders: 2, cortex: 2, liquid: 3, hole: 2, flood: 2 } },
   code: { own: 'codered', kin: {} },
 };
@@ -54,7 +54,10 @@ export class Pairing {
   stop() { this.on = false; this.kind = 'off'; const e = this.a.engine(); if (e) { e.tint = null; e.pace = 1; e.led = false; } }
   // the way the five colors lie to each other, and a little turn of the whole wheel
   deal() { const W = Object.keys(WAYS), odd = this.T.minor ? [3, 4, 2, 4] : [5, 2, 3, 3]; let r = Math.random() * odd.reduce((a, b) => a + b); this.way = W[odd.findIndex(v => (r -= v) <= 0)] || 'near'; const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); this.turn = g * mix(2, 40, this.whim ** 1.4); }
-  show(L) { const k = Object.entries(L).filter(q => q[1] > 0).map(([id, v]) => [AT[id], v]), key = JSON.stringify(k); if (key === this.done) return; this.done = key; this.layers = L; this.a.show(Object.fromEntries(k)); }
+  // The stars go by behind whatever else there is: always, if that is what somebody asked for, and otherwise on some trips
+  sky() { return Math.random() < (this.P.space || 0) * mix(.7, 1.3, this.whim) ? (this.P.grown > .7 || Math.random() < .3 ? SPACE[1 + (Math.random() * 4 | 0)] : 'voyage') : null; }
+  again() { if (this.bare) { this.done = ''; this.show(this.bare); } }
+  show(L) { this.bare = L; const up = this.a.space?.() ? 'voyage' : this.night; if (up && !Object.keys(L).some(id => SPACE.includes(id))) L = { ...L, [up]: up === 'voyage' ? .75 : .65 }; const k = Object.entries(L).filter(q => q[1] > 0).map(([id, v]) => [AT[id], v]), key = JSON.stringify(k); if (key === this.done) return; this.done = key; this.layers = L; this.a.show(Object.fromEntries(k)); }
   // what it wants to see for so much going on
   want(go, more = {}) { return [go, this.P.grown ?? .5, more.airy ?? mix(this.airy, this.T.minor ? .35 : .6, .4), more.full ?? mix(.3, .6, go)]; }
 
@@ -68,7 +71,7 @@ export class Pairing {
   }
   // a piece that says where it is: something quiet to begin with, something that joins, and one that is there in time to break loose when the music opens
   follow(A) {
-    const P = this.P, C = this.cast, n = A.name, fresh = n !== this.part; if (A.trip !== this.trip) { if (this.trip !== null) { this.deal(); if (Array.isArray(P.own)) this.own = P.own[Math.random() * P.own.length | 0]; } this.trip = A.trip; C.guest = null; if (!this.own) C.big = null; } const own = this.own; if (fresh) { this.part = n; this.age = 0; }
+    const P = this.P, C = this.cast, n = A.name, fresh = n !== this.part; if (A.trip !== this.trip) { if (this.trip !== null) { this.deal(); if (Array.isArray(P.own)) this.own = P.own[Math.random() * P.own.length | 0]; } this.night = this.sky(); this.trip = A.trip; C.guest = null; if (!this.own) C.big = null; } const own = this.own; if (fresh) { this.part = n; this.age = 0; }
     if (own) { // its own light all the way; now and then somebody joins it on the way up
       if (fresh && n === 'climb') C.guest = A.trip > 0 && Math.random() < mix(.25, .8, this.whim) ? this.draw(this.want(.5), this.free) : null; if (fresh && (n === 'glow' || n === 'drift')) C.guest = null; return this.show({ [own]: 1, ...(C.guest ? { [C.guest]: .6 } : {}) });
     }

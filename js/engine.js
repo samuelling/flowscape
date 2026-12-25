@@ -48,6 +48,7 @@ export const SHELVES = [
   ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 12, 8, 11, 9, 10, 20, 4]],
   ['Light', 'Light that knows the shape of things.', [27, 30, 7, 13, 15, 14]],
   ['Stage', 'Light with a job to do, hung on your real edges and ledges.', [50, 53, 51, 52, 54, 55, 56]],
+  ['Space', 'The wall is a window, and you are on your way.', [57, 58, 59, 60, 61]],
   ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40, 47, 48, 49]],
   ['Drawn', 'Your own edges, drawn over and built on.', [18, 19, 23, 21, 16]],
   ['Trance', 'Patterns that grow out of every real outline.', [17, 2, 1, 0, 3, 5, 6]],

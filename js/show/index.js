@@ -22,6 +22,7 @@ import { Dawn } from './dawn.js';
 import { Frost } from './frost.js';
 import { Fireworks } from './fireworks.js';
 import { Shadows } from './shadows.js';
+import { Voyage, Stream, Veil, Planet, Spiral } from './voyage.js';
 import { Rig, Beams, Lasers, Strings, Screen, Scanner, Jets } from './rig.js';
 import { Alive } from '../alive/index.js';
 export const SHOW = [
@@ -56,4 +57,9 @@ export const SHOW = [
   { id: 'screen', kind: Screen, name: 'Dot screen', note: 'The bare wall between your things is a screen made of dots. Bars stand on your ledges, one for every note' },
   { id: 'scanner', kind: Scanner, name: 'Scanner', note: 'Lines of laser light sweep the wall and jump over whatever stands out, by as much as it stands out' },
   { id: 'jets', kind: Jets, name: 'Smoke jets', note: 'White smoke shoots up out of your ledges on the big beats' },
+  { id: 'voyage', kind: Voyage, name: 'Far out', note: 'The wall is a window, and you are flying. Stars bend round your things and light them as they pass; quiet music drifts, a climb stretches the stars into lines, and a drop jumps you somewhere else' },
+  { id: 'stream', kind: Stream, name: 'Star stream', note: 'Only the stars, thousands of them, streaming past your things as fast as the music goes' },
+  { id: 'veil', kind: Veil, name: 'Veils', note: 'The torn, glowing threads a star leaves behind, coming slowly closer' },
+  { id: 'planet', kind: Planet, name: 'Planetrise', note: 'A world comes up from behind your longest ledge, or drifts by with its rings' },
+  { id: 'spiral', kind: Spiral, name: 'Galaxy', note: 'A galaxy hangs behind the wall and turns, and your things stand dark in front of it' },
 ];
