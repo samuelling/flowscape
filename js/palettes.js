@@ -39,7 +39,6 @@ export const LOOKS = [
   }],
   ['Loud', {
     'Acid': ['#1c0038', '#ff00c4', '#f6ffd2', '#c4ff00', '#00e2ff'],
-    'Miami': ['#34105e', '#ff3089', '#ffead8', '#00e0d4', '#ff9c40'],
     'Arcade': ['#0a2a96', '#ff0a50', '#ffffff', '#ffd60a', '#0ae65c'],
     'Rainbow': ['#ff2440', '#ff9f0a', '#faff4a', '#1ee890', '#3f5fff'],
     'Primary': ['#1240c8', '#ee2a1e', '#fff6e0', '#ffcc00', '#2f7bff'],
@@ -55,7 +54,139 @@ export const LOOKS = [
     'Peach and sage': ['#54604c', '#94a888', '#fff6ea', '#ffc4a0', '#f29a7c'],
     'Lavender field': ['#3c3470', '#7d6cc0', '#fbf6ff', '#c4a8f0', '#e8d48c'],
   }],
+  // What people pick when they hear a kind of music, and what that music has worn on its sleeves, flags and posters (sources in the README)
+  ['By music', {
+    'Ambient': ['#1f4a66', '#6fb0bd', '#f6fbf6', '#c4e6d4', '#c3b8ec'],
+    'Classical': ['#3d5a58', '#9fc0b0', '#fffdf3', '#e2c983', '#b5cfe0'],
+    'Swing': ['#4a4a3c', '#a39a80', '#fff6e0', '#e0bd7a', '#c2604a'],
+    'Jazz': ['#06185a', '#0d46e0', '#fff3dc', '#ff8418', '#ffb05a'],
+    'Blues': ['#042433', '#0b5f7d', '#e8f4f4', '#3fa7c9', '#d4934a'],
+    'Gospel': ['#3c55b8', '#a8c6ff', '#ffffff', '#ffe08c', '#d9a6ff'],
+    'Soul and funk': ['#3d0f33', '#b8420a', '#fff0cf', '#ff980f', '#d6246e'],
+    'Disco': ['#2c0866', '#b512d9', '#fff4dc', '#ffc52e', '#ff3f9e'],
+    'Rock': ['#2a0306', '#b30e12', '#fff0e2', '#ff3a1c', '#ff9636'],
+    'Metal': ['#1c0307', '#5e0810', '#f0e4d8', '#ff5210', '#b80018'],
+    'Punk': ['#2b2b2b', '#ff1a8c', '#ffffff', '#ffe800', '#19d3c5'],
+    'Psychedelic': ['#5a0f8c', '#ff5a14', '#fff4b8', '#ff2aa4', '#10c8a8'],
+    'Folk': ['#33522f', '#8db76a', '#fcfae6', '#cfe3a4', '#b0804c'],
+    'Country': ['#50351a', '#a8803a', '#fff7d8', '#e8d25a', '#6a9a4c'],
+    'Celtic': ['#043a20', '#0f9a48', '#f2ffe6', '#8fe04a', '#ffb648'],
+    'Reggae': ['#0a3f1c', '#0f9440', '#fff2bc', '#ffc414', '#e8121e'],
+    'Ska': ['#2c2c2c', '#8c8c8c', '#ffffff', '#ff8414', '#ff5c0a'],
+    'Salsa': ['#7c0a1c', '#f22c18', '#fff0b8', '#ffc414', '#ff7408'],
+    'Raga': ['#54100a', '#c2400a', '#fff0cc', '#ff9a10', '#d42468'],
+    'Hip-hop': ['#12163a', '#2c3fae', '#ffe9c0', '#ff2a1c', '#ffab1a'],
+    'Trip-hop': ['#16302f', '#3f7066', '#f6e6c4', '#e09a38', '#a8402c'],
+    'Pop': ['#b0127a', '#ff58b0', '#fffce8', '#ffe03c', '#4ccfff'],
+    'House': ['#40063a', '#d60d62', '#fff0e8', '#ff6a30', '#8a2cff'],
+    'Acid house': ['#3a0a66', '#ffd400', '#fffde0', '#ff48c4', '#24e878'],
+    'Techno': ['#23292f', '#66747f', '#ffffff', '#ff2e12', '#c8dce8'],
+    'Trance': ['#2a0078', '#c80082', '#fff0fa', '#ff3694', '#1cd6ff'],
+    'Dubstep': ['#14052c', '#4c18a4', '#efe4ff', '#a04cff', '#baff24'],
+    'Jungle': ['#08281a', '#167c42', '#f6ffdc', '#ffb01e', '#ff5a14'],
+    'Electronica': ['#06184a', '#0c58d0', '#e8fdff', '#10dcf4', '#ff58b8'],
+    'Synthwave': ['#2c0a66', '#ff2090', '#fff0e4', '#ff9a38', '#12dcff'],
+    'Vaporwave': ['#5c4cc0', '#ff98d8', '#fff8ff', '#8cf2e0', '#b89cff'],
+  }],
+  ['Holidays', {
+    'New Year’s Eve': ['#0a1440', '#28407c', '#ffffff', '#ffcf5c', '#c4d2e8'],
+    'Lunar New Year': ['#6a0408', '#e0120f', '#fff2c8', '#ffc020', '#ff5a2a'],
+    'Valentine’s Day': ['#5c0420', '#d8103c', '#fff2f2', '#ff8fae', '#ff3a5c'],
+    'Mardi Gras': ['#3a0a78', '#7a18d0', '#fff2c0', '#ffc414', '#0fae4c'],
+    'Holi': ['#1450e8', '#ff1a7a', '#fffbe0', '#ffd800', '#12c85a'],
+    'St. Patrick’s Day': ['#023c1a', '#0a9c3c', '#f6ffec', '#5ce05a', '#ff9a3c'],
+    'Nowruz': ['#17543a', '#3fb05c', '#fbfff2', '#ff5a2c', '#9a6ce0'],
+    'Cherry blossom': ['#3f6ea8', '#8cc0ee', '#fffafc', '#ffb3cc', '#ff86ac'],
+    'Easter': ['#8f7ad8', '#86d4c0', '#fffdf2', '#ffe272', '#ffaccb'],
+    'Eid': ['#04382c', '#0c8a5c', '#ffffff', '#ffd470', '#8fd8c8'],
+    'Pride': ['#7a1cd8', '#1a5cff', '#fff23c', '#10b848', '#ff2020'],
+    'Juneteenth': ['#102a8c', '#d0122c', '#ffffff', '#ff3a44', '#5a86ff'],
+    'Fourth of July': ['#0a1c7c', '#1c48e0', '#ffffff', '#ff2030', '#ffdc8c'],
+    'Halloween': ['#2a0a4c', '#6a1cae', '#ffe8c0', '#ff7a08', '#86f01e'],
+    'Day of the Dead': ['#4c0e74', '#e01a86', '#fff8e4', '#ff8c08', '#ffd21c'],
+    'Diwali': ['#12249c', '#c8108c', '#fff4c8', '#ffb40c', '#ff6408'],
+    'Thanksgiving': ['#4a1a10', '#a8441a', '#fff0d2', '#eca828', '#a81c38'],
+    'Hanukkah': ['#0a2c94', '#2a6ce8', '#ffffff', '#a8c8ee', '#ffd27c'],
+    'Christmas': ['#06381c', '#0e8a3c', '#fff4dc', '#ff1f24', '#ffc64c'],
+    'Kwanzaa': ['#1c0a06', '#c41414', '#fff0d0', '#12a044', '#ff9a2c'],
+    'Birthday': ['#6a3cd8', '#ff6ab4', '#fffdf0', '#ffd83c', '#38d0e0'],
+  }],
 ];
 export const PALETTES = Object.assign({}, ...LOOKS.map(q => q[1]));
-export const INK = { ...Object.fromEntries(Object.keys(LOOKS[1][1]).map(n => [n, 'one'])), ...Object.fromEntries(Object.keys(LOOKS[2][1]).map(n => [n, 'two'])), 'Black, white and red': 'spot' };
+export const INK = { ...Object.fromEntries(Object.keys(LOOKS[1][1]).map(n => [n, 'one'])), ...Object.fromEntries(Object.keys(LOOKS[2][1]).map(n => [n, 'two'])), 'Black, white and red': 'spot', 'Jazz': 'two', 'Ska': 'spot' };
 export const groupOf = name => Math.max(0, LOOKS.findIndex(q => name in q[1]));
+
+// why these, in a line. Shown under the one that is on
+export const WHY = {
+  'Ambient': 'Pale blue-green and pearl. The softer the music, the paler the colors people pick for it.',
+  'Classical': 'White, most people say, with soft greens and old gold.',
+  'Swing': 'Champagne and brass, a little faded, as people hear a big band.',
+  'Jazz': 'Blue, most people say, and one hot orange, as on the old record sleeves that could afford two inks.',
+  'Blues': 'Dark blue that leans to green, as people hear it.',
+  'Gospel': 'White, most people say, here with light through colored glass.',
+  'Soul and funk': 'Orange, most people say, with plum and brown.',
+  'Disco': 'Gold, magenta and violet, off a mirror ball.',
+  'Rock': 'Red first, black second.',
+  'Metal': 'The darkest of all, by ear and on the sleeves: near black, ember orange and blood red.',
+  'Punk': 'Shocking pink and yellow on torn black and white.',
+  'Psychedelic': 'Oil and ink on an overhead projector.',
+  'Folk': 'Green, most people say, then wood brown. Pale, like early leaves.',
+  'Country': 'Straw yellow, pasture green and saddle brown.',
+  'Celtic': 'Of 34 kinds of music, Irish tunes were heard as the greenest.',
+  'Reggae': 'Red, gold and green, from the old flag of Ethiopia.',
+  'Ska': 'Black and white checks. Only what is warm keeps its color, in the orange people hear in it.',
+  'Salsa': 'Of 34 kinds of music, heard as the reddest and the most vivid.',
+  'Raga': 'Saffron and vermilion, a little dark, as people hear a sitar.',
+  'Hip-hop': 'Red, most people say, and gold. By ear alone it leans to blue, so the night is blue.',
+  'Trip-hop': 'Smoke, petrol green and one amber lamp.',
+  'Pop': 'Pink. Nearly everybody says pink.',
+  'House': 'Crimson and magenta, as vivid as they come.',
+  'Acid house': 'Smiley yellow, under ultraviolet light.',
+  'Techno': 'Concrete, strobe white and one red warning light.',
+  'Trance': 'Vivid magenta, and cyan across from it.',
+  'Dubstep': 'Very dark violet, with a flash of poison green.',
+  'Jungle': 'Deep leaves, amber and signal orange.',
+  'Electronica': 'Cyan first, pink second, over deep blue.',
+  'Synthwave': 'Hot pink and cyan, from the four colors of an old computer, and a big orange sun.',
+  'Vaporwave': 'Candy pink, lavender and mint.',
+  'New Year’s Eve': 'Gold and silver on midnight blue.',
+  'Lunar New Year': 'Red for luck, gold for wealth and happiness.',
+  'Valentine’s Day': 'Red, white, and what they make together.',
+  'Mardi Gras': 'Purple, green and gold since the first Rex parade in New Orleans, in 1872.',
+  'Holi': 'Every powder at once: Krishna’s blue, turmeric yellow, pink, and green for new beginnings.',
+  'St. Patrick’s Day': 'Green on green, with a little white and orange.',
+  'Nowruz': 'From the New Year’s table: sprouting green, goldfish, hyacinth.',
+  'Cherry blossom': 'Petals on a spring sky.',
+  'Easter': 'The pastels of spring and painted eggs.',
+  'Eid': 'Green, white and gold, lamps and a thin moon.',
+  'Pride': 'The rainbow. Red is life, yellow sunlight, green nature, blue serenity, violet spirit.',
+  'Juneteenth': 'Red, white and blue, the colors of its flag.',
+  'Fourth of July': 'Red, white and blue, and sparks.',
+  'Halloween': 'Pumpkin orange, night, violet and a little poison green.',
+  'Day of the Dead': 'Marigolds, which show the dead the way home, with pink and purple cut paper.',
+  'Diwali': 'Lamps and marigolds, magenta and deep blue.',
+  'Thanksgiving': 'Falling leaves, harvest gold and cranberry.',
+  'Hanukkah': 'Blue, white and silver, and small flames.',
+  'Christmas': 'Evergreen, holly red and candle gold.',
+  'Kwanzaa': 'Black for the people, red for their struggle, green for the future.',
+  'Birthday': 'Icing, candles and balloons.',
+};
+// When a holiday comes round next: a day of the year, or, for the ones that go by the Moon, whatever the calendar in this browser says. [month, day, how long it goes on]
+const DAY = 864e5, on = (y, m, d) => new Date(y, m - 1, d), easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114; return on(y, Math.floor(n / 31), n % 31 + 1); };
+const moved = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+// the first day from a to b on which another calendar shows this month and day
+const calendar = (name, month, day) => (y, a = [1, 1], len = 366) => { try { const f = new Intl.DateTimeFormat('en-u-ca-' + name, { month: 'numeric', day: 'numeric' }); for (let i = 0; i < len; i++) { const d = moved(on(y, ...a), i), p = Object.fromEntries(f.formatToParts(d).map(q => [q.type, q.value])); if ((month === null || p.month === String(month)) && p.day === String(day)) return d; } } catch { /* this browser knows no other calendars */ } return null; };
+const moon = calendar('chinese', null, 1), full = calendar('chinese', null, 15), spring = calendar('chinese', 1, 1), kislev = (() => { try { const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { month: 'long', day: 'numeric' }); return y => { for (let i = 0; i < 62; i++) { const d = moved(on(y, 11, 20), i), p = Object.fromEntries(f.formatToParts(d).map(q => [q.type, q.value])); if (p.month === 'Kislev' && p.day === '25') return d; } return null; }; } catch { return () => null; } })(), shawwal = calendar('islamic-umalqura', 10, 1);
+// the new Moon of 2027 rises minutes before midnight in Beijing, and some browsers put it a day late
+const YEARS = { 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31] };
+const COMES = {
+  'New Year’s Eve': y => [on(y, 12, 31), 2], 'Lunar New Year': y => [YEARS[y] ? on(y, ...YEARS[y]) : spring(y, [1, 15], 45) || on(y, 2, 5), 15], 'Valentine’s Day': y => [on(y, 2, 14), 1], 'Mardi Gras': y => [moved(easter(y), -52), 6], 'Holi': y => [full(y, [2, 25], 31) || on(y, 3, 12), 2], 'St. Patrick’s Day': y => [on(y, 3, 17), 1], 'Nowruz': y => [on(y, 3, 20), 13], 'Cherry blossom': y => [on(y, 3, 25), 20], 'Easter': y => [easter(y), 2],
+  'Eid': y => [shawwal(y) || on(y, 6, 1), 3], 'Pride': y => [on(y, 6, 1), 30], 'Juneteenth': y => [on(y, 6, 19), 1], 'Fourth of July': y => [on(y, 7, 4), 1], 'Halloween': y => [on(y, 10, 31), 1], 'Day of the Dead': y => [on(y, 11, 1), 2], 'Diwali': y => [moved(moon(y, [10, 16], 31) || on(y, 11, 2), -1), 5], 'Thanksgiving': y => [on(y, 11, 22 + (4 - on(y, 11, 22).getDay() + 7) % 7), 2], 'Hanukkah': y => [moved(kislev(y) || on(y, 12, 12), -1), 9], 'Christmas': y => [on(y, 12, 24), 3], 'Kwanzaa': y => [on(y, 12, 26), 7],
+};
+// the holidays from the one that is on, or next, to the one that is furthest off: [name, days to go]
+let told = null;
+export function coming(now = new Date()) {
+  const day = now.toDateString(); if (told?.day === day) return told.L; const today = on(now.getFullYear(), now.getMonth() + 1, now.getDate()), L = Object.entries(COMES).map(([n, f]) => { for (const y of [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1]) { const [d, len] = f(y), go = Math.round((d - today) / DAY); if (go + len > 0) return [n, Math.max(0, go)]; } return [n, 999]; });
+  L.sort((a, b) => a[1] - b[1]); told = { day, L }; return L;
+}
+{ const H = LOOKS.find(q => q[0] === 'Holidays'); H[1] = Object.fromEntries([...coming().map(q => q[0]), ...Object.keys(H[1])].map(n => [n, H[1][n]])); }

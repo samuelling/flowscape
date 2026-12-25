@@ -2,6 +2,7 @@
 // Nothing is certain, so no evening repeats; but the odds are good that it fits.
 import { Tonal } from './tonal.js';
 import { tint, place, apart, WAYS } from './tint.js';
+import { coming } from './palettes.js';
 import { SCENES, SHOWS } from './engine.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, k) => a + (b - a) * k, AT = Object.fromEntries(SCENES.map((q, i) => [q.id, i]));
 
@@ -16,17 +17,19 @@ const FEEL = {
 // patterns that grow out of themselves without end: right for a drone, only busy on a dance floor. And the single things some scenes are made of, which are never laid over the whole they come from
 const ENDLESS = ['undertow', 'slick', 'cortex', 'tide', 'lichen', 'bubbles', 'infinite', 'opus', 'rosettes', 'filigree', 'afterglow', 'overgrowth'], PARTS = { rig: ['beams', 'lasers', 'strings', 'screen', 'scanner', 'jets'], shadows: ['lamp', 'plates', 'three', 'cars'], dawn: ['ball', 'behind', 'sunrise', 'dancers'], frost: ['ice', 'garland', 'aurora', 'snowfall'], fireworks: ['rockets', 'paper'], foxfire: ['caps'], weather: ['mist', 'rain', 'water', 'wind', 'snowfall'], voyage: ['stream', 'veil', 'planet', 'spiral'] }, SPACE = ['voyage', 'stream', 'veil', 'planet', 'spiral'];
 // what goes with what. own: a scene made for the piece, which stays while it plays; where there are several, the first has the first trip and after that it is up to chance. grown: how grown the piece itself is. kin: how many times as likely it makes a scene. not: what never goes with it. space: how often a trip of it has the stars going by behind it, however slowly
+// style: the palette that goes with its kind of music (palettes.js)
+const cold = () => { const [n, go] = coming()[0]; return n === 'Christmas' || (n === 'Hanukkah' && go < 9) ? n : 'First frost'; };
 const PIECE = {
-  ascent: { space: .8, own: 'ascent', grown: .6, kin: { aurora: 4, behind: 3, sunrise: 3, veil: 3, birds: 4, flock: 3, lanterns: 2, vespers: 2 } },
-  slow: { space: .55, own: 'weather', grown: .8, kin: { undertow: 5, tide: 3, vespers: 3, shoal: 4, ghosts: 2, lanterns: 3, flood: 4, flock: 3, bubbles: 2, birds: 2, slick: 2 } },
-  ground: { space: .35, own: 'loom', grown: .4, kin: { aurora: 2, behind: 2, ice: 2, filigree: 4, rosettes: 4, nave: 4, mercury: 4, drafting: 2, pillars: 2, opus: 3, ivy: 2, lanterns: 2, organ: 2 } },
-  under: { space: .15, own: 'foxfire', grown: 1, kin: { rain: 3, mist: 2, wind: 3, ivy: 4, overgrowth: 4, lichen: 3, striders: 4, serpent: 3, flock: 3, kindling: 3, birds: 4, liquid: 2 } },
-  day: { space: .35, own: ['rig', 'rig', 'dawn'], grown: .15, not: ENDLESS, kin: { ball: 5, behind: 4, sunrise: 2, lanterns: 4, lasers: 4, strings: 3, breach: 3, organ: 2, pillars: 2, marbles: 2, flock: 2 } },
-  stoop: { space: .12, own: 'block', grown: .35, kin: { cars: 4, plates: 3, lamp: 3, rain: 3, three: 2, struck: 3, afterglow: 3, slick: 3, marbles: 4, bubbles: 3, liquid: 3, infinite: 2, pillars: 2, doors: 2 } },
-  volt: { space: .4, own: 'patch', grown: .1, kin: { strings: 4, scanner: 4, screen: 3, lasers: 2, afterglow: 4, tide: 3, cortex: 3, drafting: 3, struck: 3, hole: 3, organ: 3, infinite: 2 } },
-  snow: { space: .3, own: 'frost', grown: .5, kin: { mist: 2, sunrise: 1.5, flock: 4, birds: 3, vespers: 4, lanterns: 4, filigree: 3, rosettes: 3, marbles: 2, doors: 2, nave: 2 } },
-  midnight: { space: .3, own: 'fireworks', grown: .2, not: ENDLESS, kin: { ball: 3, paper: 3, beams: 5, strings: 4, lanterns: 3, screen: 3, marbles: 3, mercury: 3, lasers: 2, doors: 2 } },
-  shadow: { space: .12, own: 'shadows', grown: .4, kin: { rain: 4, mist: 2, scanner: 2, lanterns: 3, kindling: 3, organ: 3, vespers: 2, ghosts: 3, slick: 2, struck: 2, hole: 2 } },
+  ascent: { style: 'Trance', space: .8, own: 'ascent', grown: .6, kin: { aurora: 4, behind: 3, sunrise: 3, veil: 3, birds: 4, flock: 3, lanterns: 2, vespers: 2 } },
+  slow: { style: 'Ambient', space: .55, own: 'weather', grown: .8, kin: { undertow: 5, tide: 3, vespers: 3, shoal: 4, ghosts: 2, lanterns: 3, flood: 4, flock: 3, bubbles: 2, birds: 2, slick: 2 } },
+  ground: { style: 'Classical', space: .35, own: 'loom', grown: .4, kin: { aurora: 2, behind: 2, ice: 2, filigree: 4, rosettes: 4, nave: 4, mercury: 4, drafting: 2, pillars: 2, opus: 3, ivy: 2, lanterns: 2, organ: 2 } },
+  under: { style: 'Folk', space: .15, own: 'foxfire', grown: 1, kin: { rain: 3, mist: 2, wind: 3, ivy: 4, overgrowth: 4, lichen: 3, striders: 4, serpent: 3, flock: 3, kindling: 3, birds: 4, liquid: 2 } },
+  day: { style: 'House', space: .35, own: ['rig', 'rig', 'dawn'], grown: .15, not: ENDLESS, kin: { ball: 5, behind: 4, sunrise: 2, lanterns: 4, lasers: 4, strings: 3, breach: 3, organ: 2, pillars: 2, marbles: 2, flock: 2 } },
+  stoop: { style: 'Hip-hop', space: .12, own: 'block', grown: .35, kin: { cars: 4, plates: 3, lamp: 3, rain: 3, three: 2, struck: 3, afterglow: 3, slick: 3, marbles: 4, bubbles: 3, liquid: 3, infinite: 2, pillars: 2, doors: 2 } },
+  volt: { style: 'Electronica', space: .4, own: 'patch', grown: .1, kin: { strings: 4, scanner: 4, screen: 3, lasers: 2, afterglow: 4, tide: 3, cortex: 3, drafting: 3, struck: 3, hole: 3, organ: 3, infinite: 2 } },
+  snow: { style: cold, space: .3, own: 'frost', grown: .5, kin: { mist: 2, sunrise: 1.5, flock: 4, birds: 3, vespers: 4, lanterns: 4, filigree: 3, rosettes: 3, marbles: 2, doors: 2, nave: 2 } },
+  midnight: { style: 'New Year’s Eve', space: .3, own: 'fireworks', grown: .2, not: ENDLESS, kin: { ball: 3, paper: 3, beams: 5, strings: 4, lanterns: 3, screen: 3, marbles: 3, mercury: 3, lasers: 2, doors: 2 } },
+  shadow: { style: 'Trip-hop', space: .12, own: 'shadows', grown: .4, kin: { rain: 4, mist: 2, scanner: 2, lanterns: 3, kindling: 3, organ: 3, vespers: 2, ghosts: 3, slick: 2, struck: 2, hole: 2 } },
   chamber: { grown: .5, kin: { aurora: 3, snowfall: 2, garland: 2, behind: 2, nave: 4, spiral: 2, planet: 2, filigree: 3, mercury: 3, vespers: 2, birds: 2, ivy: 2, rosettes: 2 } },
   frisky: { grown: .4, kin: { garland: 5, snowfall: 4, paper: 3, marbles: 5, bubbles: 4, rosettes: 3, filigree: 3, flock: 3, lanterns: 3 } },
   glass: { grown: .6, kin: { ice: 5, water: 4, aurora: 3, tide: 4, veil: 3, planet: 3, rosettes: 3, liquid: 4, slick: 3, flood: 3, shoal: 2, undertow: 2 } },
@@ -52,7 +55,9 @@ export class Pairing {
 
   // a piece begins
   start(kind, an) { this.kind = kind; this.an = an; this.P = PIECE[kind] || { kin: {}, w: [1.6, 0, .9, .5] }; this.own = [this.P.own].flat()[0]; this.on = true; this.T.clear(); this.cast = {}; this.trip = null; this.part = ''; this.age = 0; this.calm = this.rush = 0; this.dense = 0; this.airy = .4; this.hits = null; this.done = ''; this.deal(); }
-  stop() { this.on = false; this.kind = 'off'; const e = this.a.engine(); if (e) { e.tint = null; e.pace = 1; e.led = false; } }
+  // the palette of its kind of music, if it has one
+  style() { const s = this.on && this.P?.style; return (typeof s === 'function' ? s() : s) || ''; }
+  stop() { this.on = false; this.kind = 'off'; const e = this.a.engine(); if (e) { e.tint = null; e.style = ''; e.pace = 1; e.led = false; } }
   // the way the five colors lie to each other, and a little turn of the whole wheel
   deal() { const W = Object.keys(WAYS), odd = this.T.minor ? [3, 4, 2, 4] : [5, 2, 3, 3]; let r = Math.random() * odd.reduce((a, b) => a + b); this.way = W[odd.findIndex(v => (r -= v) <= 0)] || 'near'; const g = Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); this.turn = g * mix(2, 40, this.whim ** 1.4); }
   // The stars go by behind whatever else there is: always, if that is what somebody asked for, and otherwise on some trips
@@ -93,7 +98,7 @@ export class Pairing {
   }
   // the washes stay with the key, the accents go with the chord
   color(e, A, dt) {
-    if (!this.a.colors()) { e.tint = null; return; } const T = this.T; if (T.key === null) { e.tint = null; return; } const home = place(T.key, T.minor), off = apart(home, place(T.root ?? T.key, T.low)), open = A ? A.open : clamp(this.calm), taut = A ? A.tension : 0; const id = [home, off, this.way, +T.minor, Math.round(open * 8), Math.round(this.turn)].join(); if (id === this.last) return; this.last = id;
+    const how = this.a.colors(); e.style = how === 'style' ? this.style() : ''; if (how !== 'key') { e.tint = null; this.last = ''; return; } const T = this.T; if (T.key === null) { e.tint = null; return; } const home = place(T.key, T.minor), off = apart(home, place(T.root ?? T.key, T.low)), open = A ? A.open : clamp(this.calm), taut = A ? A.tension : 0; const id = [home, off, this.way, +T.minor, Math.round(open * 8), Math.round(this.turn)].join(); if (id === this.last) return; this.last = id;
     e.tint = tint({ home, off, way: this.way, low: T.minor ? 1 : 0, warm: clamp(.42 + .3 * open + (T.minor ? -.12 : .12) - .1 * taut), turn: this.turn });
   }
   say() { return this.on ? this.T.say() : ''; }
