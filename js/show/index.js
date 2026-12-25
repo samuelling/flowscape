@@ -1,6 +1,7 @@
 // The big scenes, as they are listed. Each kind is a class that knows how to step, draw, and break loose
 import { Breach } from './breach.js';
 import { Pinhole, Dots, Bars } from './pinhole.js';
+import { Measure, Boxes, Rulers } from './measure.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -85,4 +86,7 @@ export const SHOW = [
   { id: 'pinhole', kind: Pinhole, name: 'One point', note: 'Rings of dots run out of one point of light, over everything real, and at the end they all go back into it' },
   { id: 'dots', kind: Dots, name: 'Dot rings', note: 'Thousands of dots on circles round one point. What stands out bends the circles' },
   { id: 'bars', kind: Bars, name: 'Light bars', note: 'Broad bars of light lean across the room and break on everything that stands out' },
+  { id: 'measure', kind: Measure, name: 'Square by square', note: 'Your wall is measured in squares, finer and finer, until they fit everything on it. Then the drums get them' },
+  { id: 'boxes', kind: Boxes, name: 'Blocks', note: 'Large squares on the bare wall, small ones along every real edge, and they jump out with the music' },
+  { id: 'rulers', kind: Rulers, name: 'Measuring', note: 'A ruler of light lies across your things, and thin lines measure them from edge to edge' },
 ];
