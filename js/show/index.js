@@ -2,6 +2,7 @@
 import { Breach } from './breach.js';
 import { Pinhole, Dots, Bars } from './pinhole.js';
 import { Measure, Boxes, Rulers } from './measure.js';
+import { Flight, Gates, Eclipse } from './flight.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -89,4 +90,7 @@ export const SHOW = [
   { id: 'measure', kind: Measure, name: 'Square by square', note: 'Your wall is measured in squares, finer and finer, until they fit everything on it. Then the drums get them' },
   { id: 'boxes', kind: Boxes, name: 'Blocks', note: 'Large squares on the bare wall, small ones along every real edge, and they jump out with the music' },
   { id: 'rulers', kind: Rulers, name: 'Measuring', note: 'A ruler of light lies across your things, and thin lines measure them from edge to edge' },
+  { id: 'flight', kind: Flight, name: 'Room after room', note: 'Your own room flies at you out of the distance, again and again, and lands exactly on itself on the beat' },
+  { id: 'gates', kind: Gates, name: 'Gates', note: 'The outlines of your things come at you one behind another, and each fits as it arrives' },
+  { id: 'eclipse', kind: Eclipse, name: 'Eclipse', note: 'A dark disc slides over a sun behind your things, and you see the fire round its rim' },
 ];
