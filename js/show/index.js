@@ -22,6 +22,7 @@ import { Dawn } from './dawn.js';
 import { Frost } from './frost.js';
 import { Fireworks } from './fireworks.js';
 import { Shadows } from './shadows.js';
+import { Rig, Beams, Lasers, Strings, Screen, Scanner, Jets } from './rig.js';
 import { Alive } from '../alive/index.js';
 export const SHOW = [
   { id: 'breach', kind: Breach, name: 'Breach', note: 'The wall cracks along its own lines, bursts open on a furnace of light, and flies back together' },
@@ -48,4 +49,11 @@ export const SHOW = [
   { id: 'frost', kind: Frost, name: 'Frost', note: 'Ice ferns grow out of your real edges and bulbs hang from one thing to the next, a note each. People skate on the ledges, and northern lights come up behind it all. Made with Snowed In' },
   { id: 'fireworks', kind: Fireworks, name: 'Fireworks', note: 'Rockets go up from the tops of your things and burst behind them on the beat. There is a clock, a crowd with sparklers, and ten seconds counted in light bulbs. Made with Midnight' },
   { id: 'shadows', kind: Shadows, name: 'Shadow play', note: 'A lamp swings on its cord and your things throw the shadows they really would. Blades, slats, rings and punched plates turn between it and the wall, cut to the drums. Then three lamps, and every shadow falls apart into colors. Made with Long Shadow' },
+  { id: 'rig', kind: Rig, name: 'Main stage', note: 'Your real edges are strings of LEDs, moving lights stand on your ledges, and lasers fan out from their ends and stop at whatever is in their way. It is worked like a real stage, cue by cue. Made for Daybreak' },
+  { id: 'beams', kind: Beams, name: 'Beams', note: 'Moving lights stand on your real ledges and swing together. They pass behind your things, and land on them' },
+  { id: 'lasers', kind: Lasers, name: 'Lasers', note: 'Fans of thin light from the ends of your ledges. Every line stops where it hits something real' },
+  { id: 'strings', kind: Strings, name: 'LED edges', note: 'Every real edge is a string of little lights, and the beat runs through all of them' },
+  { id: 'screen', kind: Screen, name: 'Dot screen', note: 'The bare wall between your things is a screen made of dots. Bars stand on your ledges, one for every note' },
+  { id: 'scanner', kind: Scanner, name: 'Scanner', note: 'Lines of laser light sweep the wall and jump over whatever stands out, by as much as it stands out' },
+  { id: 'jets', kind: Jets, name: 'Smoke jets', note: 'White smoke shoots up out of your ledges on the big beats' },
 ];
