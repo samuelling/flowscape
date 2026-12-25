@@ -9,6 +9,7 @@ import { Robots } from './robots.js';
 import { Heat, Haze, Glow } from './heat.js';
 import { RedPaper, Windows, Serpent, Lanterns, Crackers } from './redpaper.js';
 import { Walls, SoftWall, Flashlight, SecondHand } from './walls.js';
+import { SecondLine, ParasolDance, Handkerchiefs, BeadThrow, Brass } from './second.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -118,4 +119,9 @@ export const SHOW = [
   { id: 'softwall', kind: SoftWall, name: 'Soft wall', note: 'The wall is a skin that is held fast along your real edges. Every note pushes from behind, and what it pushes runs to the edges and back' },
   { id: 'flashlight', kind: Flashlight, name: 'Flashlight', note: 'All is dark but for one flashlight that looks round. Your real things throw the shadows they really would. Point, and it goes where you point' },
   { id: 'secondhand', kind: SecondHand, name: 'Clocks', note: 'Whatever is round or closed on your wall turns into the face of a clock, and its second hand goes one mark farther with every beat' },
+  { id: 'second', kind: SecondLine, name: 'Second line', note: 'Parasols fly open and dance along your real ledges, beads are thrown and hang where they land, and every note of the horns lights up the wall. Made with the piece of the same name' },
+  { id: 'parasols', kind: ParasolDance, name: 'Parasols', note: 'They dance along your real ledges, up on the beat, round and round, as large as the room above them allows' },
+  { id: 'kerchiefs', kind: Handkerchiefs, name: 'Handkerchiefs', note: 'White cloths are waved to the tune. Take one in your hand' },
+  { id: 'beads', kind: BeadThrow, name: 'Beads', note: 'Strings of beads are thrown and hang over your real ledges, in loops that swing with the drum' },
+  { id: 'brass', kind: Brass, name: 'Brass', note: 'Every note opens the bell of a horn, and its light falls on what is really there' },
 ];

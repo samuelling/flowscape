@@ -45,13 +45,13 @@ export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9
 // and on shelves, by what they do with the wall
 export const SHELVES = [
   ['Openings', 'The wall gives way, along its own lines.', [26, 35, 32, 28, 36]],
-  ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22, 75, 104]],
-  ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 102, 106, 12, 8, 11, 9, 10, 20, 4, 76, 96, 69]],
+  ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22, 75, 104, 112]],
+  ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 102, 106, 110, 111, 12, 8, 11, 9, 10, 20, 4, 76, 96, 69]],
   ['Weather', 'What the sky does, on your own ledges.', [68, 72, 78, 73, 70, 77, 79, 80, 74]],
-  ['Light', 'Light that knows the shape of things.', [27, 62, 63, 64, 65, 66, 67, 71, 101, 103, 91, 99, 107, 108, 30, 7, 13, 15, 14]],
+  ['Light', 'Light that knows the shape of things.', [27, 62, 63, 64, 65, 66, 67, 71, 101, 103, 91, 99, 107, 108, 113, 30, 7, 13, 15, 14]],
   ['Stage', 'Light with a job to do, hung on your real edges and ledges.', [50, 53, 51, 52, 54, 55, 56, 98, 94, 95, 82, 83, 85]],
   ['Space', 'The wall is a window, and you are on your way.', [57, 58, 59, 60, 61, 92, 88, 89]],
-  ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40, 47, 48, 49, 81, 84, 87, 90, 93, 97, 100, 105]],
+  ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40, 47, 48, 49, 81, 84, 87, 90, 93, 97, 100, 105, 109]],
   ['Drawn', 'Your own edges, drawn over and built on.', [18, 19, 23, 21, 16, 86]],
   ['Trance', 'Patterns that grow out of every real outline.', [17, 2, 1, 0, 3, 5, 6]],
 ], ORDER = SHELVES.flatMap(q => q[2]);
