@@ -1,5 +1,6 @@
 // The big scenes, as they are listed. Each kind is a class that knows how to step, draw, and break loose
 import { Breach } from './breach.js';
+import { Pinhole, Dots, Bars } from './pinhole.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -81,4 +82,7 @@ export const SHOW = [
   { id: 'rain', kind: Rain, name: 'Rain', note: 'It comes down and splashes on every real top there is' },
   { id: 'water', kind: Water, name: 'Open water', note: 'Your best ledge is a shore, and under it lies the sea, with the moon in it' },
   { id: 'wind', kind: Wind, name: 'Wind', note: 'Threads of light that the wind carries. They go round whatever is in their way' },
+  { id: 'pinhole', kind: Pinhole, name: 'One point', note: 'Rings of dots run out of one point of light, over everything real, and at the end they all go back into it' },
+  { id: 'dots', kind: Dots, name: 'Dot rings', note: 'Thousands of dots on circles round one point. What stands out bends the circles' },
+  { id: 'bars', kind: Bars, name: 'Light bars', note: 'Broad bars of light lean across the room and break on everything that stands out' },
 ];
