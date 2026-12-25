@@ -47,11 +47,11 @@ export const SHELVES = [
   ['Openings', 'The wall gives way, along its own lines.', [26, 35, 32, 28, 36]],
   ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 118, 29, 34, 22, 75, 104, 112]],
   ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 102, 106, 110, 111, 12, 8, 11, 9, 10, 20, 4, 76, 96, 69]],
-  ['Weather', 'What the sky does, on your own ledges.', [68, 72, 78, 73, 70, 77, 79, 80, 115, 117, 74]],
-  ['Light', 'Light that knows the shape of things.', [27, 62, 63, 64, 65, 66, 67, 71, 101, 103, 121, 122, 91, 99, 116, 107, 108, 113, 30, 7, 13, 15, 14]],
+  ['Weather', 'What the sky does, on your own ledges.', [68, 72, 78, 124, 73, 70, 77, 79, 80, 115, 117, 74]],
+  ['Light', 'Light that knows the shape of things.', [27, 62, 63, 64, 65, 66, 67, 71, 101, 103, 121, 122, 125, 126, 127, 91, 99, 116, 107, 108, 113, 30, 7, 13, 15, 14]],
   ['Stage', 'Light with a job to do, hung on your real edges and ledges.', [50, 53, 51, 52, 54, 55, 56, 120, 98, 94, 95, 82, 83, 85]],
   ['Space', 'The wall is a window, and you are on your way.', [57, 58, 59, 60, 61, 92, 88, 89]],
-  ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40, 47, 48, 49, 81, 84, 87, 90, 93, 97, 100, 105, 109, 114, 119]],
+  ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40, 47, 48, 49, 81, 84, 87, 90, 93, 97, 100, 105, 109, 114, 119, 123]],
   ['Drawn', 'Your own edges, drawn over and built on.', [18, 19, 23, 21, 16, 86]],
   ['Trance', 'Patterns that grow out of every real outline.', [17, 2, 1, 0, 3, 5, 6]],
 ], ORDER = SHELVES.flatMap(q => q[2]);
@@ -247,7 +247,7 @@ vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.6
   if(cr>.001&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=cr*A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
   return c; }
 // some looks have fewer colors than a room, so all of it is printed again in their inks. uInkHow: 1 in shades of one, 2 the warm in one and the cool in the other, 3 black and white and what is red
-vec3 inked(vec3 c){ float pk=max(c.r,max(c.g,c.b)); if(pk<=0.) return c; float l=mix(dot(c,vec3(.30,.56,.14)),pk,.45),w=smoothstep(.45,1.25,l); vec3 a; if(uInkHow<1.5) a=mix(mix(uInk[0],uInk[1],smoothstep(.02,.40,l)),uInk[2],w); else if(uInkHow<2.5) a=mix(mix(uInk[0],uInk[1],smoothstep(-.06,.36,(c.r+.25*c.g-c.b*1.1)/pk)),uInk[2],w*.85); else a=mix(uInk[2],uInk[1],smoothstep(.18,.50,(c.r-max(c.g,c.b))/pk)); return a*l*1.06; }
+vec3 inked(vec3 c){ float pk=max(c.r,max(c.g,c.b)); if(pk<=0.) return c; float l=mix(dot(c,vec3(.30,.56,.14)),pk,.45),w=smoothstep(.45,1.25,l); vec3 a; if(uInkHow<1.5) a=mix(mix(uInk[0],uInk[1],smoothstep(.02,.40,l)),uInk[2],w); else if(uInkHow<2.5) a=mix(mix(uInk[0],uInk[1],smoothstep(-.34,.52,(c.r+.25*c.g-c.b*1.1)/pk)),uInk[2],w*.85); else a=mix(uInk[2],uInk[1],smoothstep(.18,.50,(c.r-max(c.g,c.b))/pk)); return a*l*1.06; }
 void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd; float h=s.h; vec3 n=s.n;
   vec3 c=vec3(0); if(uSumOn>.5) c=texelFetch(uSum,ivec2(gl_FragCoord.xy),0).rgb;   // every layer is light, so layers simply add
   if(uPic>.5) c+=texture(uVid,u).rgb;   // clouds, made ready beforehand

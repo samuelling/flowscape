@@ -12,6 +12,7 @@ import { Walls, SoftWall, Flashlight, SecondHand } from './walls.js';
 import { SecondLine, ParasolDance, Handkerchiefs, BeadThrow, Brass } from './second.js';
 import { FastWater, Rapids, RacingEdges, UnderWater, Waterfall } from './fast.js';
 import { MirrorFloor, LitFloor, StarLens, Mirrors } from './floor.js';
+import { LastSet, Curls, Spotlight, Tables, Brushes } from './last.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -135,4 +136,9 @@ export const SHOW = [
   { id: 'litfloor', kind: LitFloor, name: 'Dance floor', note: 'Glass tiles go back into the wall from every real ledge and light up in patterns, on the beat. Step on one with your hand' },
   { id: 'starlens', kind: StarLens, name: 'Star lens', note: 'Wherever your real edges catch the light there is a star, the way old television made them' },
   { id: 'mirrors', kind: Mirrors, name: 'Endless mirrors', note: 'Your frames, clocks and plates turn into mirrors in front of mirrors, with rings of lamps that never end' },
+  { id: 'lastset', kind: LastSet, name: 'Smoke and a spotlight', note: 'Threads of smoke rise from your real ledges, bend round what is really there and come apart in veils, and every note is a small light in them. Made with Last Set' },
+  { id: 'curls', kind: Curls, name: 'Curling smoke', note: 'Thin smoke that stands up from your ledges, goes round your things and folds over itself. Move your hand through it' },
+  { id: 'spotlight', kind: Spotlight, name: 'Spotlight', note: 'A warm lamp over the wall that looks where your hand is, with the real shadows of the real things' },
+  { id: 'tables', kind: Tables, name: 'Little lamps', note: 'A small flame on every real ledge, that lights what stands beside it' },
+  { id: 'brushes', kind: Brushes, name: 'Brushes', note: 'A drummer\u2019s brushes go round and round your round things, and every wire draws a line' },
 ];
