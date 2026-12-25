@@ -3,6 +3,7 @@ import { Breach } from './breach.js';
 import { Pinhole, Dots, Bars } from './pinhole.js';
 import { Measure, Boxes, Rulers } from './measure.js';
 import { Flight, Gates, Eclipse } from './flight.js';
+import { Sunday, Bands, Moon } from './sunday.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -93,4 +94,7 @@ export const SHOW = [
   { id: 'flight', kind: Flight, name: 'Room after room', note: 'Your own room flies at you out of the distance, again and again, and lands exactly on itself on the beat' },
   { id: 'gates', kind: Gates, name: 'Gates', note: 'The outlines of your things come at you one behind another, and each fits as it arrives' },
   { id: 'eclipse', kind: Eclipse, name: 'Eclipse', note: 'A dark disc slides over a sun behind your things, and you see the fire round its rim' },
+  { id: 'gravity', kind: Sunday, name: 'Low gravity', note: 'Broad bands of color part and go round your things, a large soft moon comes up, and dust hops off your ledges' },
+  { id: 'bands', kind: Bands, name: 'Painted bands', note: 'Bands of color run along the wall, go round whatever stands in their way, and paint it as they pass' },
+  { id: 'moon', kind: Moon, name: 'Moon', note: 'A large soft moon lies behind your things, and its light moves over the craters' },
 ];
