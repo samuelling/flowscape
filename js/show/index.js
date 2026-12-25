@@ -7,6 +7,7 @@ import { Sunday, Bands, Moon } from './sunday.js';
 import { Sequins, Glitter, Roll } from './sequins.js';
 import { Robots } from './robots.js';
 import { Heat, Haze, Glow } from './heat.js';
+import { RedPaper, Windows, Serpent, Lanterns, Crackers } from './redpaper.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -107,4 +108,9 @@ export const SHOW = [
   { id: 'heat', kind: Heat, name: 'White heat', note: 'A torch runs along your real edges and leaves them glowing. Sparks hop off your ledges, and smoke flows round your things through wedges of light. Made with Hot Work' },
   { id: 'haze', kind: Haze, name: 'Laser smoke', note: 'Threads of smoke flow round your things and roll up behind them, and two lamps cut wedges out of it, with the real shadows' },
   { id: 'iron', kind: Glow, name: 'Glowing edges', note: 'Your real edges are iron. They are struck, glow white, orange and dark red, and cool' },
+  { id: 'redpaper', kind: RedPaper, name: 'Red paper', note: 'Your wall is a paper window, and every note lights a pane. Then firecrackers, a dragon that winds itself round your real things, and lanterns. Made with the piece of the same name' },
+  { id: 'panes', kind: Windows, name: 'Paper windows', note: 'A lattice like cracks in ice, with your real things in frames of their own, and paper in between that lights up pane by pane with the music' },
+  { id: 'dragon', kind: Serpent, name: 'Dragon', note: 'A golden dragon runs after a shining pearl. It goes behind your real things, comes out on the other side, and winds itself round them' },
+  { id: 'lampions', kind: Lanterns, name: 'Paper lanterns', note: 'Red lanterns hang from your real ledges and swing with the drum. When it is quiet they let go and drift up past your things' },
+  { id: 'crackers', kind: Crackers, name: 'Firecrackers', note: 'Strings of them hang from your real ledges and burn from the bottom up, and the red scraps come down and lie on whatever is really there' },
 ];

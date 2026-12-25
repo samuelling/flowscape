@@ -4,6 +4,9 @@
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, hyp = Math.hypot;
 export const CELL = 1 / 40;   // of the grid that says which pieces of edge are near
 
+// worked out once for a scan, for everybody who asks
+export const ground = s => (s.lines ||= {}).G ||= new Ground(s.S, s.K, s.e.asp);
+
 export class Ground {
   // S: the scan, K: its lines, asp: how wide it is
   constructor(S, K, asp) {
