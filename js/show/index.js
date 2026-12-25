@@ -19,6 +19,7 @@ import { Weather } from './weather.js';
 import { Loom } from './loom.js';
 import { Foxfire } from './foxfire.js';
 import { Dawn } from './dawn.js';
+import { Frost } from './frost.js';
 import { Alive } from '../alive/index.js';
 export const SHOW = [
   { id: 'breach', kind: Breach, name: 'Breach', note: 'The wall cracks along its own lines, bursts open on a furnace of light, and flies back together' },
@@ -42,4 +43,5 @@ export const SHOW = [
   { id: 'foxfire', kind: Foxfire, name: 'Foxfire', note: 'Mushrooms glow on your ledges, one for every note of two thumb pianos. Ferns unroll, bells hang under the shelves, and a moth flies the tune. Made with Understory' },
   { id: 'dawn', kind: Dawn, name: 'First light', note: 'People come out on your ledges and dance under a mirror ball, and when it all comes together the sun rises behind your own skyline. Made with Daybreak' },
   { id: 'alive', kind: Alive, name: 'Everything wakes', note: 'Your own things come to life. Candles burn, the clock shows its works, flowers grow from the vase, and each has its own part in the music. Say what they are under Edit objects' },
+  { id: 'frost', kind: Frost, name: 'Frost', note: 'Ice ferns grow out of your real edges and bulbs hang from one thing to the next, a note each. People skate on the ledges, and northern lights come up behind it all. Made with Snowed In' },
 ];
