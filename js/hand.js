@@ -41,9 +41,9 @@ void main(){ vec2 uv=gl_FragCoord.xy*uTx,p=(uv-.5)*vec2(uAsp,1.),v=texture(uVel,
 
 // The part that belongs to the picture itself: every scene is read where its light came from, and the hand has a light of its own
 export const TOUCH = `
-uniform sampler2D uHand; uniform float uHandOn,uBend,uHold,uUnit; uniform vec4 uLamp,uRing[4],uPetal;
-// a ripple bends what it passes
-vec2 carried(vec2 p,vec4 hd){ vec2 D=hd.xy; for(int k=0;k<4;k++){ vec4 w=uRing[k]; if(w.w<.003) continue; vec2 q=(p-w.xy)/uUnit; float r=length(q),x=(r-w.z*.50)/(.032+.040*w.z); D+=q/max(r,1e-3)*x*exp(-x*x)*w.w*.05*uUnit; } return D*uHandOn; }
+uniform sampler2D uHand; uniform float uHandOn,uBend,uHold,uUnit,uSoft; uniform vec4 uLamp,uRing[4],uPetal;
+// a ripple bends what it passes. uSoft: how much of all this the scene follows. Light does, a string or a tape hardly: they are held, and answer the hand in their own way
+vec2 carried(vec2 p,vec4 hd){ vec2 D=hd.xy; for(int k=0;k<4;k++){ vec4 w=uRing[k]; if(w.w<.003) continue; vec2 q=(p-w.xy)/uUnit; float r=length(q),x=(r-w.z*.50)/(.032+.040*w.z); D+=q/max(r,1e-3)*x*exp(-x*x)*w.w*.05*uUnit; } return D*uHandOn*uSoft; }
 // what opens where it lets go: three rows of petals drawn in light, one inside the other
 float flower(vec2 q,float t,float amp){ float r=length(q),S=(.040+.115*amp)*(1.-exp(-t*2.4)); if(r>S*1.1+.03) return 0.; float n=floor(5.5+3.*amp),th=atan(q.y,q.x)+.30*t+amp*9.,wd=.0016+.0045*t,v=0.;
   for(int j=0;j<3;j++){ float f=float(j),c=abs(cos((th+f*1.5708/n*2.)*n*.5)),R=S*(1.-.30*f)*(.40+.60*pow(c,.62)),d=(r-R)/wd; v+=exp(-d*d)*(1.-.2*f)+.20*exp(-abs(d)*.16)*step(r,R); } return v; }

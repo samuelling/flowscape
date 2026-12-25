@@ -44,12 +44,12 @@ export class Figures {
 
 // One moment in the life of a grain. xy: where it is, zw: how fast. uBox: the light. uFg: from one figure to the next, how far, how much of the sand is up on the wall, how loose it is. uWd: how thick the lines lie, before and after
 // uHit: a beat: how hard, and where from. uHop: notes that make the sand on the shelves jump: where, how hard, how wide. uFinger: a finger on the plate
-const GO = NOISE + `uniform sampler2D uP,uA_,uB_,uSdf,uLand; uniform vec4 uBox,uFg,uHit,uHop[${HOPS}],uFinger,uAir; uniform vec2 uWd; uniform float uThick; uniform float uAsp,uStep,uT,uNew; uniform int uRow; out vec4 o;
+const GO = NOISE + `uniform sampler2D uP,uA_,uB_,uSdf,uLand; uniform vec4 uBox,uFg,uHit,uHop[${HOPS}],uFinger,uLean,uAir; uniform vec2 uWd; uniform float uThick; uniform float uAsp,uStep,uT,uNew; uniform int uRow; out vec4 o;
 vec2 U(vec2 p){ return p/vec2(uAsp,1.)+.5; }
 // four numbers for every grain that are as good as thrown, and the same on every machine
 vec4 rnd(uint n){ uvec4 v=uvec4(n,n^0x9e3779b9u,n*0x85ebca6bu+1u,n+0xc2b2ae35u)*1664525u+1013904223u; v.x+=v.y*v.w; v.y+=v.z*v.x; v.z+=v.x*v.y; v.w+=v.y*v.z; v^=v>>16u; v.x+=v.y*v.w; v.y+=v.z*v.x; v.z+=v.x*v.y; v.w+=v.y*v.z; return vec4(v>>8u)/16777216.; }
-// how far the wall swings here, and which way that grows. Under a finger it cannot swing
-vec3 figure(vec2 p,float k,float hw){ vec2 u=(p-uBox.xy)/uBox.zw; vec3 F=mix(texture(uA_,u).xyz,texture(uB_,u).xyz,k); if(uFinger.z>.01){ vec2 f=p-uFinger.xy; float z=dot(f,f)/(hw*hw*30.),w=uFinger.z*exp(-z); F=vec3(F.x-uFinger.w*w,F.yz+uFinger.w*2.*f/(hw*hw*30.)*w); } return F; }
+// how far the wall swings here, and which way that grows. Under a finger it cannot swing, so the line that is nearest comes over to it. uLean: which way that one lies, how far around the finger is felt, and how much the wall leans that way
+vec3 figure(vec2 p,float k,float hw){ vec2 u=(p-uBox.xy)/uBox.zw; vec3 F=mix(texture(uA_,u).xyz,texture(uB_,u).xyz,k); if(uFinger.z>.01){ vec2 f=p-uFinger.xy; float w=uFinger.z*exp(-dot(f,f)/uLean.z),b=uFinger.w+uLean.w*dot(f,uLean.xy); F=vec3(F.x-b*w,F.yz-uLean.w*uLean.xy*w+b*2.*f/uLean.z*w); } return F; }
 // which way it is away from the nearest real edge, and how far
 vec3 rim(vec2 p){ vec2 x=vec2(1.5/360.,0.),b=U(p); vec2 g=vec2(texture(uSdf,U(p+x.xy)).r-texture(uSdf,U(p-x.xy)).r,texture(uSdf,U(p+x.yx)).r-texture(uSdf,U(p-x.yx)).r); return vec3(g/max(length(g),1e-4),texture(uSdf,b).r); }
 void main(){ ivec2 c=ivec2(gl_FragCoord.xy); float id=float(c.y*uRow+c.x); vec4 s=texelFetch(uP,c,0); vec4 t1=rnd(uint(c.y*uRow+c.x)),t2=rnd(uint(c.y*uRow+c.x)+0x20000000u); vec2 g1=t1.xy,g2=t1.zw,j=h22(gl_FragCoord.xy*.37+fract(uT*7.13)*97.)*2.-1.; vec2 home=uBox.xy+g1*uBox.zw; float dt=uStep;
@@ -100,7 +100,7 @@ export function landing(s) {
 
 export class Sand {
   constructor(s, { many = 480 } = {}) {
-    this.s = s; const { G } = s; this.N = many; const F = G.floatRT ? 'RGBA32F' : 'RGBA16F'; this.P = [0, 1].map(() => G.target({ w: many, h: many, ifmt: F, filter: 'NEAREST' })); this.F = new Figures(s); this.land = landing(s); this.new = 1; this.t = R() * 60; this.a = this.b = null; this.k = 1; this.up = 0; this.want = 0; this.loose = 0; this.hit = [0, 0, 0, 0]; this.hops = []; this.resize(); this.rate = 7.5; this.left = 0; this.dust = 0; this.thick = 1; this.finger = [9, 9, 0, 0];
+    this.s = s; const { G } = s; this.N = many; const F = G.floatRT ? 'RGBA32F' : 'RGBA16F'; this.P = [0, 1].map(() => G.target({ w: many, h: many, ifmt: F, filter: 'NEAREST' })); this.F = new Figures(s); this.land = landing(s); this.new = 1; this.t = R() * 60; this.a = this.b = null; this.k = 1; this.up = 0; this.want = 0; this.loose = 0; this.hit = [0, 0, 0, 0]; this.hops = []; this.resize(); this.rate = 7.5; this.left = 0; this.dust = 0; this.thick = 1; this.finger = [9, 9, 0, 0]; this.lean = [1, 0, 1, 0];
   }
   resize() { const { G, w, h } = this.s; G.free(this.D); G.free(this.S); this.D = this.s.target(w, h); this.S = this.s.target(max(8, w >> 1), max(8, h >> 1)); }
   free() { const { G } = this.s; for (const p of this.P) G.free(p); G.free(this.D); G.free(this.S); this.F.free(); }
@@ -111,12 +111,17 @@ export class Sand {
   // want: how much of it is up on the wall
   step(dt, real) { this.t += real; this.F.work(this.b ? 3 : 14); if (this.next?.tex && this.k > .6) { this.a = this.b || this.next; this.b = this.next; this.next = null; this.k = this.a === this.b ? 1 : 0; } if (this.k < 1) this.k = min(1, this.k + real / (this.over || .5)); const d = (this.b ? this.want : 0) - this.up; this.up += clamp(d, -real * .55, real * .34); this.left = min(this.left + real, .05); }
   simulate() {
-    const { s } = this, { G, g } = s, [x0, y0, x1, y1] = s.box, N = this.N; g.disable(g.BLEND); const one = this.a?.tex || this.blank(), two = this.b?.tex || one, H = s.e.hand, hp = new Float32Array(HOPS * 4); this.hops.forEach((q, i) => hp.set(q, i * 4)); let n = clamp(round(this.left * 60), 1, 3); const h = min(1 / 40, this.left / n); this.left = 0; const ef = f => f ? .0022 + f.half * .058 * this.thick : .02, wv = ease(this.k); if (H && this.b?.tex) { this.finger = [H.x, H.y, ease(H.k), this.value(H.x, H.y)]; } else this.finger[2] = 0;
-    for (let i = 0; i < n; i++) { G.draw(s.prog('sandGo', GO), this.P[1], N, N, { uP: this.P[0], uA_: one, uB_: two, uSdf: outlines(s).tex, uLand: this.land, uBox: [x0, y0, x1 - x0, y1 - y0], uFg: [this.loose, wv, this.rate, this.up], uHit: i ? [0, 0, 0, 0] : this.hit, uHop: i ? new Float32Array(HOPS * 4) : hp, uFinger: this.finger, uAir: [0, 0, 0, this.dust ? 2600 : 0], uWd: [ef(this.a), ef(this.b)], uThick: this.thick, uAsp: s.e.asp, uStep: h, uT: this.t + i * h, uNew: this.new, uRow: N }); this.P.reverse(); this.new = 0; } this.hit = [0, 0, 0, 0]; this.hops = [];
+    const { s } = this, { G, g } = s, [x0, y0, x1, y1] = s.box, N = this.N; g.disable(g.BLEND); const one = this.a?.tex || this.blank(), two = this.b?.tex || one, H = s.e.hand, hp = new Float32Array(HOPS * 4); this.hops.forEach((q, i) => hp.set(q, i * 4)); let n = clamp(round(this.left * 60), 1, 3); const h = min(1 / 40, this.left / n); this.left = 0; const ef = f => f ? .0022 + f.half * .058 * this.thick : .02, wv = ease(this.k); if (H && this.b?.tex) this.touch(H.x, H.y, ease(H.k), ef(this.b)); else this.finger[2] = 0;
+    for (let i = 0; i < n; i++) { G.draw(s.prog('sandGo', GO), this.P[1], N, N, { uP: this.P[0], uA_: one, uB_: two, uSdf: outlines(s).tex, uLand: this.land, uBox: [x0, y0, x1 - x0, y1 - y0], uFg: [this.loose, wv, this.rate, this.up], uHit: i ? [0, 0, 0, 0] : this.hit, uHop: i ? new Float32Array(HOPS * 4) : hp, uFinger: this.finger, uLean: this.lean, uAir: [0, 0, 0, this.dust ? 2600 : 0], uWd: [ef(this.a), ef(this.b)], uThick: this.thick, uAsp: s.e.asp, uStep: h, uT: this.t + i * h, uNew: this.new, uRow: N }); this.P.reverse(); this.new = 0; } this.hit = [0, 0, 0, 0]; this.hops = [];
   }
   blank() { return this.none ||= this.s.G.tex({ w: 1, h: 1, data: new Float32Array([1, .001, .001, 1]), ifmt: 'RGBA16F' }); }
+  // a finger: how far the wall would swing there, and where the nearest line is
+  touch(x, y, k, hw) {
+    const v = this.value(x, y), was = this.lean, fresh = this.finger[2] < .02; let far = .5, dx = was[0], dy = was[1]; for (let i = 0; i < 32; i++) { const c = cos(i / 16 * PI), q = sin(i / 16 * PI); for (let r = .008; r < far; r += .008) if (this.value(x + c * r, y + q * r) * v <= 0) { far = r; dx = c; dy = q; break; } }
+    const to = [dx, dy, max(far * .9, hw * 3) ** 2, v / max(far, .02) * .40]; this.lean = fresh ? to : was.map((a, i) => mix(a, to[i], .35)); this.finger = [x, y, k, v];
+  }
   // how far the wall swings at a place, read off the picture that was drawn for it. (Kept small: only for a finger)
-  value(x, y) { const f = this.b, [x0, y0, x1, y1] = this.s.box; if (!f.cpu) { const { g } = this.s, fb = g.createFramebuffer(), D = new Float32Array(FW * FH * 4); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, f.tex.t, 0); if (g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE) g.readPixels(0, 0, FW, FH, g.RGBA, g.FLOAT, D); g.deleteFramebuffer(fb); f.cpu = D; } const i = clamp((x - x0) / (x1 - x0) * FW | 0, 0, FW - 1), j = clamp((y - y0) / (y1 - y0) * FH | 0, 0, FH - 1); return f.cpu[(j * FW + i) * 4] || 0; }
+  value(x, y) { const f = this.b, [x0, y0, x1, y1] = this.s.box; if (!f.cpu) { const { g } = this.s, fb = g.createFramebuffer(), D = new Float32Array(FW * FH * 4); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, f.tex.t, 0); if (g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE) g.readPixels(0, 0, FW, FH, g.RGBA, g.FLOAT, D); g.deleteFramebuffer(fb); f.cpu = D; } const X = clamp((x - x0) / (x1 - x0) * FW - .5, 0, FW - 1.001), Y = clamp((y - y0) / (y1 - y0) * FH - .5, 0, FH - 1.001), i = X | 0, j = Y | 0, D = f.cpu, k = (j * FW + i) * 4; return mix(mix(D[k], D[k + 4], X - i), mix(D[k + FW * 4], D[k + FW * 4 + 4], X - i), Y - j) || 0; }
   // C: what lies still, what moves, what glints, the lamp on the wall. lamp: x, y, height, how bright. how: light without the lamp, how round, how much of the wall itself, dust
   draw(U, c, C, lamp, { amb = .12, round: rd = 1, wall = 0, dust = 0, window: wn = .5 } = {}) {
     const { s } = this, { G, g } = s, N = this.N; this.dust = dust > 0; this.simulate(); g.bindFramebuffer(g.FRAMEBUFFER, this.D.f); g.viewport(0, 0, c.w, c.h); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); s.add(); const px = max(1.5, c.h * .0021); G.bind(s.prog('sandDots', DOT_F, DOT_V), this.D, c.w, c.h, { uP: this.P[0], uAsp: s.e.asp, uSz: px, uT: this.t, uRow: N, uAir: [0, 0, dust, dust > 0 ? 2600 : 0], uBox: s.box }); g.drawArrays(g.POINTS, 0, N * N); s.plain();
@@ -128,6 +133,7 @@ Sand.early = [[GO], [DOT_F, DOT_V], [SOFT], [SHOW_]];
 // By itself, to any music: the louder and the higher, the finer the figure
 export const FINE = [8, 11.5, 15.5, 19.5, 24, 29, 35, 45];
 export class SoundFigures {
+  static soft = .25;
   static get early() { return Sand.early; }
   constructor(s) { this.s = s; this.read = new Reader(s); this.sand = new Sand(s); this.t = 0; this.at = R() * 6.28; this.high = .3; this.lv = .3; this.since = 0; this.n = 0; this.name = ''; const F = this.sand.F; this.set = FINE.map((K, i) => F.ask('a' + i, K)); this.now = this.set[2]; this.sand.to(this.now, .8); this.sand.want = 1; this.beat = 0; }
   free() { this.sand.free(); } resize() { this.sand.resize(); }

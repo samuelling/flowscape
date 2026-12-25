@@ -18,10 +18,10 @@ export function wires(s) {
 
 // a: where it is, how long, how thick. b: how far it swings in three ways at once, and where it is in that. c: its color, how bright it is when nobody plays
 const WIRE_V = ROOM + `uniform sampler2D uW; out vec2 q; flat out vec4 a,b,c; void main(){ int i=gl_VertexID/6,v=gl_VertexID%6; a=texelFetch(uW,ivec2(i,0),0); b=texelFetch(uW,ivec2(i,1),0); c=texelFetch(uW,ivec2(i,2),0); float w=.0032+abs(b.x)*1.25+abs(b.y)+abs(b.z)+uTx.y*2.; vec2 e=vec2(v==1||v==2||v==4?1.:-1.,v==2||v==4||v==5?1.:0.); q=vec2(e.x*w,e.y); vec2 p=vec2(a.x+e.x*w,mix(a.y,a.z,e.y)); gl_Position=a.w>0.?vec4(p.x*2./uAsp,p.y*2.,0,1):vec4(9,9,9,1); }`;
-const WIRE_F = ROOM + `in vec2 q; flat in vec4 a,b,c; out vec4 o; uniform vec3 uWhite; uniform vec4 uLp; void main(){ vec2 u=gl_FragCoord.xy*uTx; vec4 S=texture(uSurf,u); float s=q.y,px=uTx.y,th=max(a.w,px*.62),s1=sin(3.14159*s),s2=sin(6.28318*s),s3=sin(9.42478*s),E=abs(b.x*s1)+abs(b.y*s2)+abs(b.z*s3),now=b.x*s1*cos(b.w)+b.y*s2*cos(b.w*2.03+.4)+b.z*s3*cos(b.w*3.07+1.1);
+const WIRE_F = ROOM + `in vec2 q; flat in vec4 a,b,c; out vec4 o; uniform vec3 uWhite; uniform vec4 uLp; uniform float uGn; void main(){ vec2 u=gl_FragCoord.xy*uTx; vec4 S=texture(uSurf,u); float s=q.y,px=uTx.y,th=max(a.w,px*.62),s1=sin(3.14159*s),s2=sin(6.28318*s),s3=sin(9.42478*s),E=abs(b.x*s1)+abs(b.y*s2)+abs(b.z*s3),now=b.x*s1*cos(b.w)+b.y*s2*cos(b.w*2.03+.4)+b.z*s3*cos(b.w*3.07+1.1);
   // what one sees of something that swings: most where it turns round, least in the middle, and a trace of where it is just now
   float d=q.x-now,l=exp(-d*d/(th*th)),k=q.x/max(E,1e-5),in_=smoothstep(1.+px/max(E,px),1.-px/max(E,px)*.5,abs(k)),blur=in_*min(1.9,.30/sqrt(max(1.-k*k,.012)))*smoothstep(px*.6,px*3.,E),on=smoothstep(0.,.0035,E); vec2 p=vec2(a.x+q.x,mix(a.y,a.z,s)),e=uLp.xy-p; float lamp=uLp.w*(exp(-dot(e,e)*2.1)*2.1+.10),wind=.86+.14*sin((a.z-a.y)*s*2400.)*step(.0011,a.w);
-  vec3 col=mix(c.rgb,uWhite,.25+.35*on); o=vec4((c.rgb*l*c.a*lamp*wind*(1.-on*.6)+col*l*on*1.15+mix(c.rgb,uWhite,.22)*blur*on*1.35)*step(.001,S.b)*uK,1); }`;
+  vec3 col=mix(c.rgb,uWhite,.25+.35*on); o=vec4((c.rgb*l*c.a*lamp*wind*(1.-on*.6)+(col*l*on*1.15+mix(c.rgb,uWhite,.22)*blur*on*1.35)*uGn)*step(.001,S.b)*uK,1); }`;
 // the light of those that sound, on the wall and into the wood. uL1: a string: where, from, to, how bright. uL2: its color, and how long ago it was struck
 const GLOW = ROOM + `out vec4 o; uniform vec4 uL1[${LIT}],uL2[${LIT}]; uniform float uBody; void main(){ vec2 u=gl_FragCoord.xy*uTx,p=P2(u); vec4 S=texture(uSurf,u); if(S.b<=0.){ o=vec4(0,0,0,1); return; } int w=wallOf(u); vec3 n=facing(u,w,1.5); float ed=smoothstep(.12,.85,S.g),lum=.45+.55*S.a; vec3 c=vec3(0);
   for(int i=0;i<${LIT};i++){ vec4 a=uL1[i],b=uL2[i]; if(a.w<.004) continue; float y=clamp(p.y,a.y+.02,a.z-.02); vec2 e=vec2(a.x,y)-p; float l=length(e),g=max(0.,1.-l/.26); g=g*g*g*g; vec3 L=normalize(uA[w]*e.x+uC[w]*e.y+uN[w]*.07); float f=max(0.,dot(n,L)); c+=b.rgb*a.w*g*(.055+f*f*.30+ed*.60*f)*(1.-exp(-l*l*2600.));
@@ -41,20 +41,21 @@ export class Wires {
   // the foot lifts: all of them stop
   still() { for (const w of this.L) w.off = min(w.off, w.t + .02); }
   step(real) {
-    const H = this.s.e.hand; if (H && H.k > .3) { if (this.hx !== null && abs(H.x - this.hx) > .0004) { const a = min(H.x, this.hx), b = max(H.x, this.hx), v = clamp(abs(H.x - this.hx) / max(.008, real) * .35, .25, .95); for (const w of this.L) if (w.x > a && w.x <= b && H.y > w.y0 && H.y < w.y1) this.hit(w, v, 1.6, true); } this.hx = H.x; } else this.hx = null;
+    const H = this.s.e.hand; if (H && H.k > .3) { if (this.hx !== null && abs(H.x - this.hx) > .0004) { const a = min(H.x, this.hx), b = max(H.x, this.hx), v = clamp(abs(H.x - this.hx) / max(.008, real) * .22, .22, .62); for (const w of this.L) if (w.x > a && w.x <= b && H.y > w.y0 && H.y < w.y1) this.hit(w, v, 1.6, true); } this.hx = H.x; } else this.hx = null;
     for (const w of this.L) { w.t += real; w.hit += real; w.a *= exp(-real * (w.t > w.off ? 9 : mix(.42, 1.5, w.k))); if (w.a < .003) w.a = 0; }
   }
   // C: long ones, short ones, what they turn into when they sound. idle: how much one sees of those that are still
-  draw(U, c, C, lamp, { idle = .5, wash = 1, body = 1, felt = .8, k = 1 } = {}) {
+  draw(U, c, C, lamp, { idle = .5, wash = 1, body = 1, felt = .8, k = 1, gain = 1 } = {}) {
     const { s, D } = this, { G, g } = s; D.fill(0); this.L.forEach((w, i) => { const col = [0, 1, 2].map(j => mix(C[0][j], C[1][j], ease(w.k * 1.15))), A = w.a * k * mix(.0165, .0074, w.k) * min(1, w.l / .3 + .3); D.set([w.x, w.y0, w.y1, mix(.00155, .00072, w.k)], i * 4); D.set([A, A * .55 * exp(-w.t * 1.7), A * .42 * exp(-w.t * 3.1), w.ph + w.t * w.f], (MOST + i) * 4); D.set([...col, idle], (MOST * 2 + i) * 4); });
-    g.bindTexture(g.TEXTURE_2D, this.tex.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, MOST, 3, g.RGBA, g.FLOAT, D); s.add(); const on = this.L.filter(w => w.a > .02).sort((a, b) => b.a - a.a).slice(0, LIT), a = new Float32Array(LIT * 4), b = new Float32Array(LIT * 4), h = new Float32Array(LIT * 4); on.forEach((w, i) => { a.set([w.x, w.y0, w.y1, w.a * k * wash], i * 4); b.set([0, 1, 2].map(j => mix(mix(C[0][j], C[1][j], w.k), C[2][j], .22)).concat(w.t), i * 4); }); let n = 0; for (const w of this.L) if (w.hit < .3 && n < LIT) h.set([w.x, mix(w.y0, w.y1, w.p), w.v * exp(-w.hit * 16) * felt * k, 0], n++ * 4);
+    g.bindTexture(g.TEXTURE_2D, this.tex.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, MOST, 3, g.RGBA, g.FLOAT, D); s.add(); const on = this.L.filter(w => w.a > .02).sort((a, b) => b.a - a.a).slice(0, LIT), a = new Float32Array(LIT * 4), b = new Float32Array(LIT * 4), h = new Float32Array(LIT * 4); on.forEach((w, i) => { a.set([w.x, w.y0, w.y1, w.a * k * wash * gain], i * 4); b.set([0, 1, 2].map(j => mix(mix(C[0][j], C[1][j], w.k), C[2][j], .22)).concat(w.t), i * 4); }); let n = 0; for (const w of this.L) if (w.hit < .3 && n < LIT) h.set([w.x, mix(w.y0, w.y1, w.p), w.v * exp(-w.hit * 16) * felt * k, 0], n++ * 4);
     if (on.length) G.draw(s.prog('strungGlow', GLOW), c, c.w, c.h, { ...U, uL1: a, uL2: b, uBody: body }); if (n || this.arch) G.draw(s.prog('strungFelt', FELT_), c, c.w, c.h, { ...U, uH: h, uCf: C[1], uArch: this.arch ? idle * .7 : 0, uPts: this.pts || new Float32Array(33), uBx: s.box });
-    G.bind(s.prog('strung', WIRE_F, WIRE_V), c, c.w, c.h, { ...U, uW: this.tex, uWhite: C[2], uLp: lamp }); g.drawArrays(g.TRIANGLES, 0, this.L.length * 6); s.plain();
+    G.bind(s.prog('strung', WIRE_F, WIRE_V), c, c.w, c.h, { ...U, uW: this.tex, uWhite: C[2], uLp: lamp, uGn: gain }); g.drawArrays(g.TRIANGLES, 0, this.L.length * 6); s.plain();
   }
 }
 Wires.early = [[WIRE_F, WIRE_V], [GLOW], [FELT_]];
 
 export class PianoStrings {
+  static soft = .10;
   static get early() { return Wires.early; }
   constructor(s) { this.s = s; this.read = new Reader(s); this.w = new Wires(s); this.t = R() * 60; this.lv = .3; this.name = ''; }
   free() { this.w.free(); } resize() { }
