@@ -51,13 +51,18 @@ void main(){ vec2 u=gl_FragCoord.xy*uPx; float hid=0.; if(vB>0){ vec4 a=texture(
 const BV = `uniform sampler2D uBd; uniform float uAsp; flat out vec4 vC; out vec2 vQ; void main(){ int i=gl_InstanceID,y=i/128,x=(i%128)*2; vec4 a=texelFetch(uBd,ivec2(x,y),0); vC=texelFetch(uBd,ivec2(x+1,y),0); vQ=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(-1,1),vec2(1,-1),vec2(1,1))[gl_VertexID]; vec2 p=a.xy+vQ*a.z; gl_Position=a.z>0.?vec4(p.x*2./uAsp,p.y*2.,-a.w*.8,1):vec4(9,9,9,1); }`;
 const BF = `flat in vec4 vC; in vec2 vQ; uniform float uK,uLit; uniform vec3 uCw; out vec4 o; void main(){ float q=dot(vQ,vQ); if(q>1.) discard; vec3 n=vec3(vQ,sqrt(1.-q)),L=normalize(vec3(-.45,-.75,.6)); float l=max(0.,dot(n,L)),s=pow(max(0.,2.*n.z*dot(n,L)-L.z),18.),s2=pow(max(0.,dot(n,normalize(vec3(.6,.5,.62)))),14.); vec3 c=vC.rgb*(.10+.75*l+.45*s2+vC.a*.9)+uCw*(s*(.85+1.5*vC.a)); o=vec4(c*uK*(.35+.65*uLit),1); }`;
 
+// Every one of the real things on a card of its own, so that something can go behind some of them and not behind the one that it stands on: two pictures with four things in each
+export function cards(s) { const I = isles(s), n = I.W * I.H, D = [new Uint8Array(n * 4), new Uint8Array(n * 4)]; for (let y = 0; y < I.H; y++) for (let x = 0; x < I.W; x++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const i = I.id[clamp(y + b, 0, I.H - 1) * I.W + clamp(x + a, 0, I.W - 1)]; if (i >= 0) { const q = (y * I.W + x) * 4 + (i & 3); D[i >> 2][q] = min(255, D[i >> 2][q] + 16 * (2 - abs(a)) * (2 - abs(b))); } } return D.map(data => s.G.tex({ w: I.W, h: I.H, data })); }
+// How much of a thing's outline is really an edge on the wall. A scan sometimes closes a loop where there is nothing
+const rim = (s, I, l) => { if (l.rim !== undefined) return l.rim; const { surf, mw, mh } = s.S; let n = 0, on = 0; for (const j of l.J) { const x = j % I.W, y = j / I.W | 0, v = I.id[j]; if (x < 1 || y < 1 || x > I.W - 2 || y > I.H - 2 || I.id[j - 1] === v && I.id[j + 1] === v && I.id[j - I.W] === v && I.id[j + I.W] === v) continue; n++; let m = 0; for (let b = -3; b < 4; b++) for (let a = -3; a < 4; a++) { const X = clamp((x + a + .5) / I.W * mw | 0, 0, mw - 1), Y = clamp((y + b + .5) / I.H * mh | 0, 0, mh - 1); m = max(m, surf[(Y * mw + X) * 4 + 1]); } if (m > .3) on++; } return l.rim = n ? on / n : 1; };
+// Along a ledge, up to so high: which things stand in front, one bit for each. A real thing that fills most of the way is what one stands on, or in; everything else is in front
+export function before(s, l, high, share = .42) { const I = isles(s), c = {}; let m = 0, bits = 0; for (let i = 0; i < 40; i++) for (const h of [.16, .43, .7]) { const x = mix(l.x0, l.x1, (i + .5) / 40), y = mix(l.y0, l.y1, (i + .5) / 40) - high * h, X = (x / s.e.asp + .5) * I.W | 0, Y = (y + .5) * I.H | 0; if (X < 0 || Y < 0 || X >= I.W || Y >= I.H) continue; m++; const id = I.id[Y * I.W + X]; if (id >= 0) c[id] = (c[id] || 0) + 1; } I.L.forEach((l, i) => { if ((c[i] || 0) < m * share && rim(s, I, l) > .72) bits |= 1 << i; }); return bits; }
 const NF = 13;
 class Mesh {
   static early = [[MF, MV]];
   constructor(s, most = 30000) {
     this.s = s; const { g } = s; this.A = new Float32Array(most * NF); this.most = most; this.n = 0; this.va = g.createVertexArray(); this.vb = g.createBuffer(); g.bindVertexArray(this.va); g.bindBuffer(g.ARRAY_BUFFER, this.vb); g.bufferData(g.ARRAY_BUFFER, this.A.byteLength, g.DYNAMIC_DRAW); this.ok = false; g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, null);
-    // every one of the real things, in a layer of its own, so that a parasol can go behind some of them and not behind the one that it dances on
-    const I = this.I = isles(s), n = I.W * I.H, D = [new Uint8Array(n * 4), new Uint8Array(n * 4)]; for (let y = 0; y < I.H; y++) for (let x = 0; x < I.W; x++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const i = I.id[clamp(y + b, 0, I.H - 1) * I.W + clamp(x + a, 0, I.W - 1)]; if (i >= 0) { const q = (y * I.W + x) * 4 + (i & 3); D[i >> 2][q] = min(255, D[i >> 2][q] + 16 * (2 - abs(a)) * (2 - abs(b))); } } this.T = D.map(data => s.G.tex({ w: I.W, h: I.H, data }));
+    this.T = cards(s);
   }
   free() { const { g, G } = this.s; g.deleteVertexArray(this.va); g.deleteBuffer(this.vb); for (const t of this.T) G.free(t); }
   // a, b, c: where and which way it faces, and optionally where on the cloth
@@ -71,14 +76,13 @@ class Mesh {
 const RIBS = 8, RINGS = 4, RIBBON = 13;
 export class Parasols {
   constructor(s, { most = MOST } = {}) {
-    this.s = s; const [x0, y0, x1, y1] = s.box, all = ground(s).lines(s.box), I = isles(s), over = (x, y) => { let d = min(.36, y - y0); for (const l of all) if (x > l.x0 && x < l.x1) { const q = y - mix(l.y0, l.y1, (x - l.x0) / (l.x1 - l.x0)); if (q > .03 && q < d) d = q; } return d; };
+    this.s = s; const [x0, y0, x1, y1] = s.box, all = ground(s).lines(s.box), over = (x, y) => { let d = min(.36, y - y0); for (const l of all) if (x > l.x0 && x < l.x1) { const q = y - mix(l.y0, l.y1, (x - l.x0) / (l.x1 - l.x0)); if (q > .03 && q < d) d = q; } return d; };
     let W = all.filter(l => l.x1 - l.x0 > .17 && abs(l.y1 - l.y0) < .35 * (l.x1 - l.x0)).map(l => { let h = 0; for (let i = 1; i < 6; i++) h += over(mix(l.x0, l.x1, i / 6), mix(l.y0, l.y1, i / 6)) / 5; return { ...l, len: l.x1 - l.x0, h }; }).filter(l => l.h > .11).sort((a, b) => b.len * min(b.h, .26) - a.len * min(a.h, .26)); if (!W.length) W = [{ x0: x0 + .05, x1: x1 - .05, y0: y1 - .03, y1: y1 - .03, len: x1 - x0 - .1, h: .28 }];
     // no two rows on top of each other
     const row = []; for (const l of W) { l.r = clamp(l.h / 3.15, .034, .078); if (row.length < 4 && !row.some(q => abs((q.y0 + q.y1) - (l.y0 + l.y1)) / 2 < 1.3 * (q.r + l.r) && min(q.x1, l.x1) - max(q.x0, l.x0) > .3 * min(q.len, l.len))) row.push(l); } W = this.W = row;
     this.L = []; const sum = W.reduce((v, l) => v + l.len / l.r, 0); W.forEach((w, j) => {
       const n = max(1, min(floor(w.len / (w.r * 3.0)), Math.round(most * w.len / w.r / sum) || 1)); w.d = R() < .5 ? 1 : -1;
-      // a real thing that fills most of the way is what it dances on, or in. Everything else stands in front
-      const c = {}; let m = 0; for (let i = 0; i < 40; i++) for (const h of [.5, 1.3, 2.1]) { const x = mix(w.x0, w.x1, (i + .5) / 40), y = mix(w.y0, w.y1, (i + .5) / 40) - w.r * h, X = (x / s.e.asp + .5) * I.W | 0, Y = (y + .5) * I.H | 0; if (X < 0 || Y < 0 || X >= I.W || Y >= I.H) continue; m++; const id = I.id[Y * I.W + X]; if (id >= 0) c[id] = (c[id] || 0) + 1; } w.bits = 0; I.L.forEach((_, i) => { if ((c[i] || 0) < m * .42) w.bits |= 1 << i; });
+      w.bits = before(s, w, w.r * 3);
       for (let i = 0; i < n && this.L.length < most; i++) { const q = { w, u: (i + .5) / n, r: w.r * mix(.90, 1.06, R()), open: 0, to: 0, v: 0, spin: R() * TAU, sp: 1, ph: j * .5 + i * .22, j: this.L.length, sw: 0, in: 1, pump: 0, k: 0, rb: [0, 1].map(() => new Float32Array(RIBBON * 4)), a: R() * 9 }; this.L.push(q); }
     });
     // where there are few ledges, others dance by whom nobody sees. Only their light passes

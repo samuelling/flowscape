@@ -11,6 +11,7 @@ import { RedPaper, Windows, Serpent, Lanterns, Crackers } from './redpaper.js';
 import { Walls, SoftWall, Flashlight, SecondHand } from './walls.js';
 import { SecondLine, ParasolDance, Handkerchiefs, BeadThrow, Brass } from './second.js';
 import { FastWater, Rapids, RacingEdges, UnderWater, Waterfall } from './fast.js';
+import { MirrorFloor, LitFloor, StarLens, Mirrors } from './floor.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -130,4 +131,8 @@ export const SHOW = [
   { id: 'racers', kind: RacingEdges, name: 'Racing edges', note: 'Lights race along your real edges and jump from one thing to the next, one for every stroke of the drums' },
   { id: 'underwater', kind: UnderWater, name: 'Under water', note: 'The net of light at the bottom of a pool, bent by whatever really stands out. Every note is a drop that falls in' },
   { id: 'falls', kind: Waterfall, name: 'Waterfall', note: 'It comes down the wall, parts at everything that stands out, and sprays off your real ledges' },
+  { id: 'mirrorfloor', kind: MirrorFloor, name: 'Mirror floor', note: 'Every real ledge is a dance floor of glass, and your things stand on it, lit from below. With mirrors in your frames, stars where the light catches, and the ball. Made with the piece of the same name' },
+  { id: 'litfloor', kind: LitFloor, name: 'Dance floor', note: 'Glass tiles go back into the wall from every real ledge and light up in patterns, on the beat. Step on one with your hand' },
+  { id: 'starlens', kind: StarLens, name: 'Star lens', note: 'Wherever your real edges catch the light there is a star, the way old television made them' },
+  { id: 'mirrors', kind: Mirrors, name: 'Endless mirrors', note: 'Your frames, clocks and plates turn into mirrors in front of mirrors, with rings of lamps that never end' },
 ];
