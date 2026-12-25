@@ -8,6 +8,7 @@ import { Sequins, Glitter, Roll } from './sequins.js';
 import { Robots } from './robots.js';
 import { Heat, Haze, Glow } from './heat.js';
 import { RedPaper, Windows, Serpent, Lanterns, Crackers } from './redpaper.js';
+import { Walls, SoftWall, Flashlight, SecondHand } from './walls.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -113,4 +114,8 @@ export const SHOW = [
   { id: 'dragon', kind: Serpent, name: 'Dragon', note: 'A golden dragon runs after a shining pearl. It goes behind your real things, comes out on the other side, and winds itself round them' },
   { id: 'lampions', kind: Lanterns, name: 'Paper lanterns', note: 'Red lanterns hang from your real ledges and swing with the drum. When it is quiet they let go and drift up past your things' },
   { id: 'crackers', kind: Crackers, name: 'Firecrackers', note: 'Strings of them hang from your real ledges and burn from the bottom up, and the red scraps come down and lie on whatever is really there' },
+  { id: 'walls', kind: Walls, name: 'In the walls', note: 'Your wall is a skin, and something is behind it. It knocks, crawls and pushes, and somebody goes looking for it with a flashlight. Made with Something in the Walls' },
+  { id: 'softwall', kind: SoftWall, name: 'Soft wall', note: 'The wall is a skin that is held fast along your real edges. Every note pushes from behind, and what it pushes runs to the edges and back' },
+  { id: 'flashlight', kind: Flashlight, name: 'Flashlight', note: 'All is dark but for one flashlight that looks round. Your real things throw the shadows they really would. Point, and it goes where you point' },
+  { id: 'secondhand', kind: SecondHand, name: 'Clocks', note: 'Whatever is round or closed on your wall turns into the face of a clock, and its second hand goes one mark farther with every beat' },
 ];

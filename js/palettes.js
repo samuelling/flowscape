@@ -15,6 +15,7 @@ export const LOOKS = [
     'Lava lamp': ['#4a0033', '#ff3a1c', '#ffe392', '#ff8f00', '#c9006e'],
     'Northern sky': ['#04243c', '#0c7a62', '#e6fff3', '#45ffae', '#b04dff'],
     'Old postcard': ['#1d5668', '#dba06a', '#fff1d2', '#e8562c', '#79b544'],
+    'Ghost story': ['#10221f', '#3f6259', '#f2ecd2', '#b0180c', '#8fae7a'],
   }],
   ['One color', {
     'Greyscale': ['#3a3a3a', '#7c7c7c', '#ffffff', '#c4c4c4', '#9a9a9a'],
