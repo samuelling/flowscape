@@ -15,6 +15,9 @@ import { MirrorFloor, LitFloor, StarLens, Mirrors } from './floor.js';
 import { LastSet, Curls, Spotlight, Tables, Brushes } from './last.js';
 import { PlayerOne, BigPixels, RasterBars, FallingBlocks, OnePixel } from './pixels.js';
 import { Raking, RakedSand, TwoRulers, Pearls } from './phase.js';
+import { Silk } from './silk.js';
+import { Dominoes } from './domino.js';
+import { Sumi } from './sumi.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -152,4 +155,7 @@ export const SHOW = [
   { id: 'rakes', kind: RakedSand, name: 'Raked sand', note: 'Furrows in rings round your real things and in long lines between them, under two lamps that go round each other. Put your hand in it like a stone' },
   { id: 'moire', kind: TwoRulers, name: 'Two rulers', note: 'Two sets of thin lines that follow your real things. One slips under the other, and broad waves run through them that nobody drew' },
   { id: 'pearls', kind: Pearls, name: 'Strings of pearls', note: 'Small lights run along the real edges in a row, one for every note, and swell and fade like a breath' },
+  { id: 'silk', kind: Silk, name: 'Silk', note: 'A sheet of silk comes down over all your things, hangs in folds between them and billows with the bass. When the music lets go it is pulled off, and another one comes. Touch it from behind with your hand' },
+  { id: 'domino', kind: Dominoes, name: 'Dominoes', note: 'They stand in rows on every ledge you really have, and fall in time, from shelf to shelf. Then time runs backwards and they get up again. Tip one with your hand' },
+  { id: 'sumi', kind: Sumi, name: 'Brush and ink', note: 'Somebody paints your wall with a wet brush: long strokes along your real edges, circles round what is round, orchids and bamboo out of your ledges, a leaf for every note. Then water washes it away. Paint along with your hand' },
 ];
