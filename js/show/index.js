@@ -15,13 +15,13 @@ import { Liquid } from './liquid.js';
 import { Doors } from './doors.js';
 import { Patch } from './patch.js';
 import { Block } from './block.js';
-import { Weather } from './weather.js';
+import { Weather, Mist, Rain, Water, Wind } from './weather.js';
 import { Loom } from './loom.js';
-import { Foxfire } from './foxfire.js';
-import { Dawn } from './dawn.js';
-import { Frost } from './frost.js';
-import { Fireworks } from './fireworks.js';
-import { Shadows } from './shadows.js';
+import { Foxfire, Caps } from './foxfire.js';
+import { Dawn, Ball, Behind, Sunrise, Dancers } from './dawn.js';
+import { Frost, Ice, Garland, Aurora, Snowfall } from './frost.js';
+import { Fireworks, Rockets, Paper } from './fireworks.js';
+import { Shadows, Lamp, Plates, Three, Cars } from './shadows.js';
 import { Voyage, Stream, Veil, Planet, Spiral } from './voyage.js';
 import { Rig, Beams, Lasers, Strings, Screen, Scanner, Jets } from './rig.js';
 import { Alive } from '../alive/index.js';
@@ -62,4 +62,23 @@ export const SHOW = [
   { id: 'veil', kind: Veil, name: 'Veils', note: 'The torn, glowing threads a star leaves behind, coming slowly closer' },
   { id: 'planet', kind: Planet, name: 'Planetrise', note: 'A world comes up from behind your longest ledge, or drifts by with its rings' },
   { id: 'spiral', kind: Spiral, name: 'Galaxy', note: 'A galaxy hangs behind the wall and turns, and your things stand dark in front of it' },
+  { id: 'lamp', kind: Lamp, name: 'Swinging lamp', note: 'One lamp swings on its cord, and everything that stands out throws the shadow it really would' },
+  { id: 'plates', kind: Plates, name: 'Cut metal', note: 'Blades, slats, rings and punched plates turn between a lamp and your wall, and jump to the beat' },
+  { id: 'three', kind: Three, name: 'Three lamps', note: 'Red, green and blue. Where all three meet it is white, and every shadow falls apart into colors' },
+  { id: 'cars', kind: Cars, name: 'Passing cars', note: 'Headlights go by outside and draw a window across the room, over everything that is in it' },
+  { id: 'ball', kind: Ball, name: 'Mirror ball', note: 'It hangs in the room and turns. Its spots run over every wall and climb over your things' },
+  { id: 'behind', kind: Behind, name: 'Light from behind', note: 'Rays come round everything that stands out, as if there were a room full of light behind your wall' },
+  { id: 'sunrise', kind: Sunrise, name: 'Sunrise', note: 'The sun comes up behind your own skyline, as far as the music takes it' },
+  { id: 'dancers', kind: Dancers, name: 'Dancers', note: 'Little people come out on your ledges and dance' },
+  { id: 'ice', kind: Ice, name: 'Ice ferns', note: 'Ferns of ice grow out of every real edge and never cross one' },
+  { id: 'garland', kind: Garland, name: 'String lights', note: 'Strings of bulbs hang from one of your things to the next, and the tune runs along them' },
+  { id: 'aurora', kind: Aurora, name: 'Northern lights', note: 'Curtains of light move behind your things, brighter as the music opens' },
+  { id: 'snowfall', kind: Snowfall, name: 'Snowfall', note: 'Snow falls slowly and piles up on your real ledges' },
+  { id: 'rockets', kind: Rockets, name: 'Rockets', note: 'They go up from the tops of your things and burst behind them' },
+  { id: 'paper', kind: Paper, name: 'Paper rain', note: 'Bits of paper flutter down and stay lying on your ledges' },
+  { id: 'caps', kind: Caps, name: 'Mushrooms', note: 'They come up on your ledges and glow, one for every note' },
+  { id: 'mist', kind: Mist, name: 'Mist', note: 'It lies on your ledges, rolls over their ends and hides what is behind it' },
+  { id: 'rain', kind: Rain, name: 'Rain', note: 'It comes down and splashes on every real top there is' },
+  { id: 'water', kind: Water, name: 'Open water', note: 'Your best ledge is a shore, and under it lies the sea, with the moon in it' },
+  { id: 'wind', kind: Wind, name: 'Wind', note: 'Threads of light that the wind carries. They go round whatever is in their way' },
 ];

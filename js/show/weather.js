@@ -88,7 +88,7 @@ export class Weather {
 
   step(dt, real, M) {
     const A = this.read.read(real, M), n = A.name, w = this.w, [x0, y0, x1, y1] = this.box; this.t += dt; this.swell *= Math.exp(-dt * .35); this.gust *= Math.exp(-dt * .5);
-    let k = KINDS.indexOf(A.word); if (k < 0) { if (A.trip !== this.trip || this.kind < 0) { this.trip = A.trip; do k = R() * 8 | 0; while (k === this.kind); } else k = this.kind; } if (this.s.e.s.weather !== undefined) k = this.s.e.s.weather; if (k !== this.kind) { const first = this.kind < 0; this.kind = k; this.age = 0; if (first) w[k] = .6; } this.age += dt;
+    let k = KINDS.indexOf(A.word); if (k < 0) { if (A.trip !== this.trip || this.kind < 0) { this.trip = A.trip; do k = R() * 8 | 0; while (k === this.kind); } else k = this.kind; } if (this.s.e.s.weather !== undefined) k = this.s.e.s.weather; if (this.constructor.only !== undefined) k = this.constructor.only; if (k !== this.kind) { const first = this.kind < 0; this.kind = k; this.age = 0; if (first) w[k] = .6; } this.age += dt;
     for (let i = 0; i < 8; i++) { const to = i === k ? 1 : 0; w[i] += clamp(to - w[i], -dt / 9, dt / 7); } const stir = n === 'stir' ? ease(A.k) : 0; this.calm = 1 - .55 * stir;   // something is moving in
     for (const e of A.due) {
       if (e.m === undefined) continue; const by = e.by, hue = (e.m % 12) / 12 * .55 + .28 * (this.kind % 3); if (by === 'deep' || by === 'bass' || e.k === 'bass') { this.swell = Math.min(1, this.swell + .6 * e.v); continue; }
@@ -132,3 +132,8 @@ export class Weather {
     s.plain(); s.sparks(D, k, c, U); this.dust.draw(U, c); s.plain();
   }
 }
+// one kind of weather, for as long as you like
+export class Mist extends Weather { static only = 1; }
+export class Rain extends Weather { static only = 2; }
+export class Water extends Weather { static only = 3; }
+export class Wind extends Weather { static only = 6; }

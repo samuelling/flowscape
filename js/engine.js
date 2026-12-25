@@ -10,6 +10,7 @@ import { Figures, KIND } from './figures.js';
 import './builds.js';
 import { Stage } from './show/stage.js';
 import { SHOW } from './show/index.js';
+import { PALETTES, INK } from './palettes.js';
 
 export const SCENES = [
   { id: 'undertow', name: 'Undertow', note: 'Dye bleeds out of every real edge, sinks, and slides off whatever is underneath' },
@@ -44,24 +45,18 @@ export const ASCENT = 25, BUILDS = [18, 25, 19, 20, 21, 22, 23], FIGURES = [8, 9
 // and on shelves, by what they do with the wall
 export const SHELVES = [
   ['Openings', 'The wall gives way, along its own lines.', [26, 35, 32, 28, 36]],
-  ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22]],
-  ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 12, 8, 11, 9, 10, 20, 4]],
-  ['Light', 'Light that knows the shape of things.', [27, 30, 7, 13, 15, 14]],
+  ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 29, 34, 22, 75]],
+  ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 12, 8, 11, 9, 10, 20, 4, 76, 69]],
+  ['Weather', 'What the sky does, on your own ledges.', [68, 72, 78, 73, 70, 77, 79, 80, 74]],
+  ['Light', 'Light that knows the shape of things.', [27, 62, 63, 64, 65, 66, 67, 71, 30, 7, 13, 15, 14]],
   ['Stage', 'Light with a job to do, hung on your real edges and ledges.', [50, 53, 51, 52, 54, 55, 56]],
   ['Space', 'The wall is a window, and you are on your way.', [57, 58, 59, 60, 61]],
   ['Composed', 'Each was made with one of the pieces under Sound, and knows what comes next in it.', [25, 42, 43, 44, 45, 41, 40, 47, 48, 49]],
   ['Drawn', 'Your own edges, drawn over and built on.', [18, 19, 23, 21, 16]],
   ['Trance', 'Patterns that grow out of every real outline.', [17, 2, 1, 0, 3, 5, 6]],
 ], ORDER = SHELVES.flatMap(q => q[2]);
-export const PALETTES = {                                // Vespers reads these as: wash, wash, pearl, wisp, ember
-  'Night chapel': ['#2408c8', '#5b1391', '#dbeaff', '#3fe58f', '#d3185f'],
-  'Overhead projector': ['#f2356d', '#ff9a1f', '#fbe36a', '#14b8a6', '#5b2bd9'],
-  'Tidepool': ['#053b50', '#0fa3a3', '#c8f2d0', '#ff7f6b', '#6a2c91'],
-  'Moss light': ['#12331f', '#5c8f2f', '#e6e27a', '#e0703a', '#4a1e3d'],
-  'Night bloom': ['#140a3c', '#4127c9', '#e14fc0', '#ffc7a8', '#1c7ed6'],
-  'Embers': ['#2a0612', '#a5141f', '#ff6a1a', '#ffe08a', '#6d1a5c'],
-};
-const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
+export { PALETTES } from './palettes.js';   // Vespers reads them as: wash, wash, pearl, wisp, ember
+const NOINK = new Float32Array(9), hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
 
 export const DEFAULTS = {
   layers: { 26: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
@@ -227,7 +222,7 @@ const RAW = { 0: 'undertow(u,n)', 1: 'slick(u,p,n,h)', 2: 'cortex(u,p,h)', 3: 't
 // one of them. A new one seeps in along the relief
 const light = i => LIGHTS + `void main(){ Spot s=spot(); vec2 u=s.u,p=s.p; float h=s.h,k=1.; vec3 n=s.n; if(uIn[${i}]<1.){ float seep=fbm(vec3(p*2.2,uT*.02))*.75+.25*texture(uSurf,u).g; k=smoothstep(seep-.12,seep+.12,uIn[${i}]*1.24-.12); } vec3 c=${RAW[i]}; ${i < 5 ? 'c=hush(c,p,h,u);' : ''} ${i === 6 ? '' : 'c=keep(c);'} o=vec4(c*uLay[${i}]*k,1.); }`;
 const LIGHT = Object.fromEntries(Object.keys(RAW).map(i => [i, light(+i)]));
-const FINAL = BASE + `
+const FINAL = BASE + `uniform vec3 uInk[3]; uniform float uInkHow,uInkK;
 // A skin that grows. Each cell waits for the front to reach its own centre, then opens; uGrow is front, back, weight, seed
 vec3 growth(vec2 u,vec2 p,vec3 n,vec3 A,vec3 B,vec3 C){ vec3 sum=vec3(0); float id=texelFetch(uGeo,ivec2(clamp(u,vec2(0),vec2(.9999))*uGs),0).b, e=texture(uGeo,u).a; vec2 q0=p+n.xy*.018; float clear=smoothstep(.4,2.2,e)*step(.0005,id);
   for(int k=0;k<2;k++){ vec4 G=uGrow[k]; if(G.z<=0.) continue; vec4 gg=texture(uGeo,u); float a0=k==0?gg.r:gg.g; if(a0>G.x+60.||a0<G.y-60.) continue;
@@ -251,12 +246,14 @@ vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.6
   if(ring>.001) for(int k=0;k<6;k++){ vec4 w=uWave[k]; if(uWamp[k]<=0.) continue; float D=distance(p,w.xy),x=(D-w.z*.34)/(.035+.03*w.z); float b=exp(-x*x)*exp(-w.z*.75)*uWamp[k]*ring; c+=(w.w>.5?C:mix(A,B,.35))*b*(ed*ed*2.2+.10*max(0.,dot(n,normalize(vec3(p-w.xy,.25)))))*uReveal*1.6; }
   if(cr>.001&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=cr*A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
   return c; }
+// some looks have fewer colors than a room, so all of it is printed again in their inks. uInkHow: 1 in shades of one, 2 the warm in one and the cool in the other, 3 black and white and what is red
+vec3 inked(vec3 c){ float pk=max(c.r,max(c.g,c.b)); if(pk<=0.) return c; float l=mix(dot(c,vec3(.30,.56,.14)),pk,.45),w=smoothstep(.45,1.25,l); vec3 a; if(uInkHow<1.5) a=mix(mix(uInk[0],uInk[1],smoothstep(.02,.40,l)),uInk[2],w); else if(uInkHow<2.5) a=mix(mix(uInk[0],uInk[1],smoothstep(-.06,.36,(c.r+.25*c.g-c.b*1.1)/pk)),uInk[2],w*.85); else a=mix(uInk[2],uInk[1],smoothstep(.18,.50,(c.r-max(c.g,c.b))/pk)); return a*l*1.06; }
 void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd; float h=s.h; vec3 n=s.n;
   vec3 c=vec3(0); if(uSumOn>.5) c=texelFetch(uSum,ivec2(gl_FragCoord.xy),0).rgb;   // every layer is light, so layers simply add
   if(uPic>.5) c+=texture(uVid,u).rgb;   // clouds, made ready beforehand
   if(uFigOn>.001){ vec2 g=uHandOn>.01?p0+D*uBend:p; c+=figs(g/vec2(uAsp,1.)+.5,g,n,h)*uFigOn; }   // what is alive keeps more of its shape than what is only drawn
   if(uHandOn>.01){ vec4 l=hand(at,p0,n,D,hd); c=c*l.a+l.rgb; }
-  vec4 skin=texture(uTint,at); float m=skin.a; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,s.on);
+  if(uInkK>.002) c=mix(c,inked(c),uInkK); vec4 skin=texture(uTint,at); float m=skin.a; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,s.on);
   vec3 alb=pow(skin.rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
   c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
 
@@ -420,7 +417,9 @@ export class Engine {
     const g = this.gl.g; g.bindTexture(g.TEXTURE_2D, this.waveT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 256, 9, g.RED, g.UNSIGNED_BYTE, B);
   }
   // The five colors there are now, on their way to the ones that are wanted: a palette, or, while music chooses them, the colors of its key (tint). The washes take their time, the accents go with the chord
-  paint(dt) { const name = this.s.palette, want = this.tint || ((this.pots ||= {})[name] ||= new Float32Array(PALETTES[name].flatMap(hex))), P = this.pal ||= Float32Array.from(want); for (let i = 0; i < 15; i++) P[i] += (want[i] - P[i]) * (1 - Math.exp(-dt * (this.tint ? i < 6 ? .9 : 2.2 : 3.5))); return P; }
+  paint(dt) {
+    const name = PALETTES[this.s.palette] ? this.s.palette : 'Night chapel', C = PALETTES[name], how = this.tint || this.guest || this.mode === 'sky' ? '' : INK[name] || ''; if (how) { const V = C.map(hex).map(c => c.map(v => v / Math.max(...c, .01))), warm = c => c[0] + .25 * c[1] - 1.1 * c[2], [a, b] = [V[1], V[3]]; this.ink = { how: { one: 1, two: 2, spot: 3 }[how], C: new Float32Array(how === 'two' && warm(a) > warm(b) ? [...b, ...a, ...V[2]] : [...a, ...b, ...V[2]]) }; } this.inkK = (this.inkK || 0) + ((how ? 1 : 0) - (this.inkK || 0)) * (1 - Math.exp(-dt * 5));
+    const want = this.tint || ((this.pots ||= {})[name + C.join('')] ||= new Float32Array(C.flatMap(hex))), P = this.pal ||= Float32Array.from(want); for (let i = 0; i < 15; i++) P[i] += (want[i] - P[i]) * (1 - Math.exp(-dt * (this.tint ? i < 6 ? .9 : 2.2 : 3.5))); return P; }
   uses(i) { return this.inn[i] > 0 && this.has(i); }
   // A layer comes in once its programs are there. Making them takes Windows a second or two the first time, and meanwhile everything else goes on. (patient: false, and it waits for them on the spot)
   has(i) { if (this.fit.has(i)) return true; if (this.patient && !this.gl.ready(NEEDS(i))) return false; this.fit.add(i); return true; }
@@ -471,7 +470,7 @@ export class Engine {
     const { width: w, height: h } = this.canvas, U = {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.guest ? this.stage.c : cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
-      uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uHub: this.hub, uAud: this.aud, uBeat: this.beats, uWaveT: this.waveT, uPack: this.packT || this.none, uPackT: this.pack ? this.pack.t - this.pack.born : 0, ...(lay || {}),
+      uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uInk: this.ink?.C || NOINK, uInkHow: this.ink?.how || 1, uInkK: this.inkK || 0, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uHub: this.hub, uAud: this.aud, uBeat: this.beats, uWaveT: this.waveT, uPack: this.packT || this.none, uPackT: this.pack ? this.pack.t - this.pack.born : 0, ...(lay || {}),
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
     };
     // the washes and the fractals first, each on top of the others
