@@ -4,6 +4,8 @@ import { Pinhole, Dots, Bars } from './pinhole.js';
 import { Measure, Boxes, Rulers } from './measure.js';
 import { Flight, Gates, Eclipse } from './flight.js';
 import { Sunday, Bands, Moon } from './sunday.js';
+import { Sequins, Glitter, Roll } from './sequins.js';
+import { Robots } from './robots.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -97,4 +99,8 @@ export const SHOW = [
   { id: 'gravity', kind: Sunday, name: 'Low gravity', note: 'Broad bands of color part and go round your things, a large soft moon comes up, and dust hops off your ledges' },
   { id: 'bands', kind: Bands, name: 'Painted bands', note: 'Bands of color run along the wall, go round whatever stands in their way, and paint it as they pass' },
   { id: 'moon', kind: Moon, name: 'Moon', note: 'A large soft moon lies behind your things, and its light moves over the craters' },
+  { id: 'orders', kind: Sequins, name: 'Orders', note: 'The wall is sewn with sequins, and they turn the way a voice tells them: up, down, left, right, off, on' },
+  { id: 'sequins', kind: Glitter, name: 'Sequins', note: 'Shiny sequins turn over in rings around your things and ripple with every beat. Brush them with your hand' },
+  { id: 'roll', kind: Roll, name: 'Tune in sequins', note: 'Every note is turned over as a block, high ones high up, from left to right' },
+  { id: 'robots', kind: Robots, name: 'Tin robots', note: 'Small tin robots unfold on your real ledges and dance, stiffly and exactly on the beat' },
 ];
