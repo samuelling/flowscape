@@ -14,7 +14,7 @@ const FS = NOISE + ROOM + `out vec4 o; uniform sampler2D uSdf; uniform vec4 uGa,
 float away(vec2 p){ float d=texture(uSdf,U2(p)).r; return uStone.z>.002?min(d,max(0.,length(p-uStone.xy)-uStone.z)):d; }
 float wide(vec2 p,vec4 G){ return G.x<.5?dot(p,vec2(cos(G.z),sin(G.z)))+3.:G.x<1.5?length(p-G.zw):p.y+3.+.040*sin(p.x*5.7+G.z)+.017*sin(p.x*12.1+G.w); }
 // is anything real between here and the lamp
-float clear_(vec2 p,vec3 L,float h0,float j){ vec2 d=L.xy-p; float up=max(L.z-h0,.01),end=min(1.,max(0.,uTall*1.45-h0)/up),s=1.; for(int i=0;i<20;i++){ float f=(float(i)+j)/20.,t=end*f*sqrt(f),e=rise(U2(p+d*t))-(h0+up*t); s=min(s,1.-smoothstep(0.,.0035+.045*t,e-.0022)); if(s<.02) return 0.; } return s; }
+float clear_(vec2 p,vec3 L,float h0,float j){ vec2 d=L.xy-p; float up=max(L.z-h0,.01),end=min(1.,max(0.,uTall*1.45-h0)/up),s=1.; for(int i=0;i<34;i++){ float f=(float(i)+.25+j*.5)/34.,t=end*f*sqrt(f),e=rise(U2(p+d*t))-(h0+up*t); s=min(s,1.-smoothstep(0.,.005+.060*t,e-.0018)); if(s<.02) return 0.; } return s; }
 // f: how many lines from the first one, g: how fast that grows, and where to. la, lb: towards the lamps, sa, sb: how much of them gets here
 vec3 rake(float f,vec2 g,vec3 la,vec3 lb,float sa,float sb){
   float L=max(length(g),1e-3); vec2 d=g/L; float ax=L*uTx.y,ok=1.-smoothstep(.20,.55,ax),n=floor(f),x=f-n; int i=int(mod(n,12.)); float s=sin(3.14159*x),Ha=uHa[i],h=s*s,q=3.14159*sin(6.28318*x)*uRk.y; vec3 c;
