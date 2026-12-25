@@ -1,0 +1,21 @@
+// The real edges, for scenes that run along them.
+const { abs, hypot, min, round } = Math, clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mod = (a, n) => ((a % n) + n) % n;
+// By how much the wall really steps at a line that has been traced on it. A line that is only painted there has none, and a floor that slopes away doesn't count as a step
+const stepAt = (S, c, i) => { const [ax, ay] = c.P[i - 3], [bx, by] = c.P[i + 3], l = hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / l, ny = (bx - ax) / l, at = (x, y) => { const u = round(clamp(x, 0, S.mw - 1)), v = round(clamp(y, 0, S.mh - 1)), k = (v * S.mw + u) * 4; return S.surf[k + 2] > 0 ? S.surf[k] : NaN; }, h = k => at(c.P[i][0] + nx * k, c.P[i][1] + ny * k); return h(4) - h(-4) - (h(-4) - h(-10) + h(10) - h(4)) * .667; };
+export function stepOf(S, c) { let a = 0, n = 0; for (let i = 3; i < c.P.length - 3; i += 5) { const d = stepAt(S, c, i); if (d === d) { a += d; n++; } } return n ? abs(a / n) : 0; }
+// The lines worth running along, the real steps first, as smooth paths with a point every so often: [{ P: [x, y, x, y ...], n, shut, step }]. All of them together have at most so many points
+export function traces(s, { gap = .0055, most = 3400, few = 40 } = {}) {
+  const { S, K } = s, [x0, y0, x1, y1] = s.box, C = K.curves.filter(c => c.len > 26 && c.str > .3).map(c => ({ c, step: stepOf(S, c) })).map(q => ({ ...q, w: q.c.len * min(1.2, q.c.str) * (q.step > .012 ? 1 : q.step > .006 ? .35 : .05) })).filter((q, i, all) => q.w > 14 || all.length < 6).sort((a, b) => b.w - a.w).slice(0, few), L = [], seen = new Map(), cell = (x, y) => round(x / gap / 1.6) * 4096 + round(y / gap / 1.6); let all = 0, walked = 0;
+  // the rim of the light itself is no edge of anything
+  const rim = (x, y) => { const u = (x / s.e.asp + .5) * S.mw, v = (y + .5) * S.mh; for (let k = 0; k < 8; k++) { const i = round(u + Math.cos(k * .785) * 9), j = round(v + Math.sin(k * .785) * 9); if (i >= 0 && j >= 0 && i < S.mw && j < S.mh && S.surf[(j * S.mw + i) * 4 + 2] <= 0) return true; } return false; };
+  for (const { c, step, w } of C) {
+    const Q = c.P, m = Q.length, q = m > 40 ? 4 : 2, shut = c.closed || hypot(Q[0][0] - Q[m - 1][0], Q[0][1] - Q[m - 1][1]) < 4, T = Q.map((p, i) => { let x = 0, y = 0, n = 0; for (let k = -q; k <= q; k++) { const j = shut ? mod(i + k, m) : i + k; if (j < 0 || j >= m || !shut && (i - q < 0 || i + q >= m) && k) continue; x += Q[j][0]; y += Q[j][1]; n++; } return s.p(x / n, y / n); }); if (shut) T.push(T[0]);
+    // where a line runs on over a stretch without any step in it, onto a floor for example, it isn't followed
+    const D = Q.map((_, i) => i < 3 || i >= m - 3 ? NaN : stepAt(S, c, i)), bare = i => { let t = 0, n = 0; for (let k = -12; k <= 12; k++) { const v = D[shut ? mod(i + k, m) : i + k]; if (v === v && v !== undefined) { t += v; n++; } } return n > 4 && abs(t / n) < min(.010, step * .3); };
+    // even points along it, and whether each is worth keeping. A stretch that has been walked before, by this line or another, isn't walked again
+    const Z = []; let left = 0; for (let i = 0; i < T.length - 1; i++) { const [ax, ay] = T[i], [bx, by] = T[i + 1], l = hypot(bx - ax, by - ay); if (l > .05 || bare(i)) { Z.push(null); left = 0; continue; } let t = left; while (t < l) { const x = ax + (bx - ax) * t / l, y = ay + (by - ay) * t / l, k = cell(x, y), at = seen.get(k); if (!(x > x0 + .004 && x < x1 - .004 && y > y0 + .004 && y < y1 - .004) || rim(x, y)) Z.push(null); else { Z.push({ x, y, old: at !== undefined && walked + Z.length - at > 14 }); if (at === undefined) seen.set(k, walked + Z.length); } t += gap; } left = t - l; } walked += Z.length + 99;
+    for (let i = 0, j; i < Z.length; i = j) { j = i + 1; if (!Z[i]?.old) continue; while (j < Z.length && (Z[j]?.old || Z[j + 1]?.old || Z[j + 2]?.old)) j++; if (j - i > 7) Z.fill(null, i, j); }
+    let P = []; const end = () => { if (P.length >= 24) { L.push({ P, n: P.length / 2, shut: shut && P.length / 2 > 20 && hypot(P[0] - P[P.length - 2], P[1] - P[P.length - 1]) < gap * 2.5, step, w }); all += P.length / 2; } P = []; }; for (const q of Z) { if (all + P.length / 2 >= most) break; if (q) P.push(q.x, q.y); else end(); } end(); if (all >= most) break;
+  }
+  return L;
+}

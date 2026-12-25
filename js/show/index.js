@@ -6,6 +6,7 @@ import { Flight, Gates, Eclipse } from './flight.js';
 import { Sunday, Bands, Moon } from './sunday.js';
 import { Sequins, Glitter, Roll } from './sequins.js';
 import { Robots } from './robots.js';
+import { Heat, Haze, Glow } from './heat.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -103,4 +104,7 @@ export const SHOW = [
   { id: 'sequins', kind: Glitter, name: 'Sequins', note: 'Shiny sequins turn over in rings around your things and ripple with every beat. Brush them with your hand' },
   { id: 'roll', kind: Roll, name: 'Tune in sequins', note: 'Every note is turned over as a block, high ones high up, from left to right' },
   { id: 'robots', kind: Robots, name: 'Tin robots', note: 'Small tin robots unfold on your real ledges and dance, stiffly and exactly on the beat' },
+  { id: 'heat', kind: Heat, name: 'White heat', note: 'A torch runs along your real edges and leaves them glowing. Sparks hop off your ledges, and smoke flows round your things through wedges of light. Made with Hot Work' },
+  { id: 'haze', kind: Haze, name: 'Laser smoke', note: 'Threads of smoke flow round your things and roll up behind them, and two lamps cut wedges out of it, with the real shadows' },
+  { id: 'iron', kind: Glow, name: 'Glowing edges', note: 'Your real edges are iron. They are struck, glow white, orange and dark red, and cool' },
 ];
