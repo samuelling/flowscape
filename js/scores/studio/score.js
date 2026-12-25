@@ -3,23 +3,25 @@ const FILE = new URL('./core.js', import.meta.url), ready = new Map(), AHEAD = 2
 // wave tables, and drums that are worked out, take a moment, so a helper does it off to one side
 const prepare = (sr, want) => { const key = sr + want.join(); if (!ready.has(key)) { const p = new Promise((ok, no) => { const w = new Worker(FILE, { type: 'module' }); w.onmessage = e => { ok(e.data); w.terminate(); }; w.onerror = e => { w.terminate(); no(new Error(e.message || 'helper')); }; w.postMessage({ sr, want }); }).catch(() => import(FILE).then(m => m.make(sr, want))); ready.set(key, p); p.catch(() => ready.delete(key)); } return ready.get(key); };
 // Recordings, packed end to end in one mp3 with a map of where each one starts. A click at 0.1 s says how much silence this browser added when it decoded the file
-async function records(ctx, url) {
+async function records(ctx, url, only) {
   const get = async (u, how) => { const r = await fetch(u); if (!r.ok) throw new Error('recordings ' + r.status); return r[how](); }, [map, raw] = await Promise.all([get(url + '.json', 'json'), get(url + '.mp3', 'arrayBuffer')]), buf = await new Promise((ok, no) => { const q = ctx.decodeAudioData(raw, ok, no); q?.catch?.(no); }), ch = Array.from({ length: Math.min(2, buf.numberOfChannels) }, (_, c) => buf.getChannelData(c).slice()), sr = buf.sampleRate, d = ch[0]; let k = 0, v = 0; for (let i = 0; i < sr * .28; i++) if (Math.abs(d[i]) > v) { v = Math.abs(d[i]); k = i; }
-  const off = v > .2 ? k / sr - map._mark : 0; delete map._mark; for (const L of Object.values(map)) for (const e of L) e.t += off; return { ch, sr, map };
+  const off = v > .2 ? k / sr - map._mark : 0; delete map._mark; if (only) for (const q in map) if (!only.includes(q)) delete map[q]; for (const L of Object.values(map)) for (const e of L) e.t += off; return { ch, sr, map };
 }
-// piece: { Composer, RIG, BANKS, WANT?, RING? }, here: the folder it lives in
-export async function studio(ctx, out, piece, here, { seed = 1 } = {}) { ctx.__studio ||= ctx.audioWorklet.addModule(FILE); const [made, , ...banks] = await Promise.all([prepare(ctx.sampleRate, piece.WANT || []), ctx.__studio, ...(piece.BANKS || []).map(u => records(ctx, new URL(u, here).href))]); return new Score(ctx, out, piece, made, banks, seed); }
+// piece: { Composer, RIG, BANKS, WANT?, RING? }, here: the folder it lives in. A bank may be asked for some of its instruments only: 'bank:vn,vc'
+export async function studio(ctx, out, piece, here, { seed = 1 } = {}) { ctx.__studio ||= ctx.audioWorklet.addModule(FILE); const [made, , ...banks] = await Promise.all([prepare(ctx.sampleRate, piece.WANT || []), ctx.__studio, ...(piece.BANKS || []).map(u => { const [f, only] = u.split(':'); return records(ctx, new URL(f, here).href, only?.split(',')); })]); return new Score(ctx, out, piece, made, banks, seed); }
 
 export class Score {
   constructor(ctx, out, piece, made, banks, seed) {
     Object.assign(this, { ctx, piece, seed, show: [], t0: 0, running: false }); this.out = ctx.createGain(); this.out.connect(out); this.node = new AudioWorkletNode(ctx, 'fs-studio', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: { seed, made, rig: piece.RIG } }); this.node.connect(this.out); for (const b of banks) this.node.port.postMessage({ bank: b }, b.ch.map(c => c.buffer)); this.c = new piece.Composer(seed); this.timer = setInterval(() => this.write(), 60);
   }
   send(E) { this.node.port.postMessage(E); }
-  begin(wait = false) { this.t0 = this.ctx.currentTime + .15; this.c.wait = wait; this.running = true; this.write(); }
+  begin(wait = false) { this.t0 = this.ctx.currentTime + .15; this.c.wait = wait; this.running = true; this.clock(); this.c.wake?.(); this.write(); }
+  // what the time of day is when this piece's own clock stands at nought
+  clock() { this.c.epoch = Date.now() / 1000 - (this.ctx.currentTime - this.t0); }
   // What the light gets to see of a page: every note, with who plays it (by). The ones that carry a beat are called pluck, bell, blow, bass or tune; the rest are just notes. Besides: every new part (chord), what stands under it all (tone), and how fast the record turns (spin, and the hand on it)
   seen(e) { if (e.k === 'set') return { k: 'spin', t: e.t, to: e.v, over: e.d }; if (e.k === 'see') return { k: e.of, t: e.t, first: e.first, of: e.name }; const big = e.see === 'big' || e.see === 'far', q = { k: big ? 'hit' : e.see || 'note', t: e.t, m: e.m, v: Math.min(1, e.v ?? .5), pan: e.pan || 0, by: e.s || e.p || e.b, bank: e.b, d: e.d }; if (big) q.of = e.see; if (e.who) { q.who = e.who; q.on = e.on; } if (e.hand) q.hand = e.hand; if (e.sw) q.sw = e.sw; return q; }
   write() {
-    if (!this.running || this.ctx.state !== 'running') return; const c = this.c, now = this.ctx.currentTime; if (c.T[c.b] + this.t0 < now - 1) this.t0 = now + .1 - c.T[c.b];   // the machine slept: carry on from here
+    if (!this.running || this.ctx.state !== 'running') return; const c = this.c, now = this.ctx.currentTime; if (c.T[c.b] + this.t0 < now - 1) this.t0 = now + .1 - c.T[c.b]; this.clock();   // the machine slept: carry on from here
     let some = false; while (c.T[c.b] + this.t0 < now + AHEAD) { const at = c.T[c.b] + this.t0, E = c.beat().events, n = c.now; if (n && n !== this.stood) { this.stood = n; this.show.push({ k: 'tone', t: at, pcs: n.pcs, root: n.root }); some = true; } for (const e of E) { e.t += this.t0; if (e.see || e.k === 'see' || e.p === 'rec.spin' || (e.k.length === 1 && e.m !== null && (e.v ?? 1) > .01)) { this.show.push(this.seen(e)); some = true; } } this.send(E.filter(e => e.k !== 'see')); } if (some) this.show.sort((a, b) => a.t - b.t);
   }
   // Go somewhere now rather than when the page says so: what is already written past that moment is torn up
