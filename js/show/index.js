@@ -10,6 +10,7 @@ import { Heat, Haze, Glow } from './heat.js';
 import { RedPaper, Windows, Serpent, Lanterns, Crackers } from './redpaper.js';
 import { Walls, SoftWall, Flashlight, SecondHand } from './walls.js';
 import { SecondLine, ParasolDance, Handkerchiefs, BeadThrow, Brass } from './second.js';
+import { FastWater, Rapids, RacingEdges, UnderWater, Waterfall } from './fast.js';
 import { Flood } from './flood.js';
 import { Organ } from './organ.js';
 import { Kindling } from './kindling.js';
@@ -124,4 +125,9 @@ export const SHOW = [
   { id: 'kerchiefs', kind: Handkerchiefs, name: 'Handkerchiefs', note: 'White cloths are waved to the tune. Take one in your hand' },
   { id: 'beads', kind: BeadThrow, name: 'Beads', note: 'Strings of beads are thrown and hang over your real ledges, in loops that swing with the drum' },
   { id: 'brass', kind: Brass, name: 'Brass', note: 'Every note opens the bell of a horn, and its light falls on what is really there' },
+  { id: 'fastwater', kind: FastWater, name: 'Fast water', note: 'A river of light parts at your real things, and lights race along your real edges. When the drums are cut up, so are they. Made with the piece of the same name' },
+  { id: 'rapids', kind: Rapids, name: 'Rapids', note: 'Threads of light flow round your things like water round stones, seen by a camera that looks for a long time. Hold your hand in it' },
+  { id: 'racers', kind: RacingEdges, name: 'Racing edges', note: 'Lights race along your real edges and jump from one thing to the next, one for every stroke of the drums' },
+  { id: 'underwater', kind: UnderWater, name: 'Under water', note: 'The net of light at the bottom of a pool, bent by whatever really stands out. Every note is a drop that falls in' },
+  { id: 'falls', kind: Waterfall, name: 'Waterfall', note: 'It comes down the wall, parts at everything that stands out, and sprays off your real ledges' },
 ];
