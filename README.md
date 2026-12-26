@@ -42,7 +42,7 @@ If not, the corners are pulled into place, a kind of keystoning in three dimensi
 | A room that isn't square | Click a seam wherever it bends. A corner hangs down from the bend by itself, along the plumb line, even behind a curtain or a tree. No angle is ever typed |
 | A seam it missed | Click where it begins, then wherever it turns, and the last point once more. A bay window with five walls takes six clicks. A line that runs straight up becomes a corner |
 | Say what is what | Tap a surface: wall, ceiling or floor. Several can be ceiling. Any of them can be left dark |
-| Everything lies a little beside where it should | **Tug it back**, see below |
+| Everything lies a little beside where it should | **Scan it back** or **Tug it**, see below |
 
 It is there again at any time: Edit objects, then "Change the walls". What had a name, was put out or painted comes along to the new layout.
 
@@ -86,7 +86,13 @@ Where a scan has a ceiling or a floor, the walls keep the exhibit and those two 
 
 For a projector that stays where it is, one scan is enough. **Save this setup** (at the bottom of the show's card and of the Objects card) gives a wall a name. From then on its picture is on the start page. One tap opens the light window, and once that fills the projector the grid goes up with the outline of everything the scan found, to see whether it still fits. Then the show goes on: surfaces, names, what was left dark, the scene, the colors and the music, as they were when that wall was last used. What is changed on a wall that was opened this way is kept in it.
 
-**Tug it back** is for a projector that was knocked. Take hold of an outline on the wall and pull it onto the real thing. The first tug shifts everything, and every spot that is let go of is pinned, so the next one only turns or stretches the rest. A projector that was only turned moves its picture the way a photo moves when it is seen from another side, whatever stands in the room, and that is what four pins put right exactly (`js/pin.js`). The arrow keys move the last pin by one pixel.
+### A projector that was bumped
+
+**Scan it back** is a short second scan, about half a minute, that only finds out how far the picture slipped. Then the first, careful scan is moved along by that, with its surfaces, its names and everything that was switched off or painted. It is offered whenever a kept wall is opened, and at the bottom of a running show under "It was bumped". The camera can stand anywhere this time, as long as it sees nearly all of the light. Any practice room has a **Bump it**, on the Walls card, to try it on.
+
+It works because a scan says which pixel of the projector lit which place of the wall. So each of the two can be turned into the picture that the projector itself would have taken if it were a camera. Those two pictures are taken from almost the same spot, wherever the real camera stood, and all that lies between them is the bump. A projector that was only turned shifts its picture as one, whatever stands in the room. One that moved aside as well shifts near things more than far ones, and since the first scan knows how deep everything is, that follows from three more numbers (`js/realign.js`). On the practice walls the light lands within a pixel or two of where it was, and further off only where a wall has next to nothing on it to go by. Another wall is refused, and so is one with too little to recognize.
+
+**Tug it** does the same by hand. Take hold of an outline on the wall and pull it onto the real thing. The first tug shifts everything, and every spot that is let go of is pinned, so the next one only turns or stretches the rest. A projector that was only turned moves its picture the way a photo moves when it is seen from another side, whatever stands in the room, and that is what four pins put right exactly (`js/pin.js`). The arrow keys move the last pin by one pixel.
 
 **Save a file** makes a copy, `Living room.flowscape`: to put somewhere safe, or to open on another computer that takes over the projector. Drop it anywhere on the page, or use "Open a saved file". It is between about 4 and 15 MB and holds the finished surface, what the camera saw (so the corners can still be changed), and a photo of the wall. Nothing is uploaded anywhere.
 

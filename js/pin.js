@@ -18,12 +18,15 @@ export function fit(pins, asp = 16 / 9) {
 }
 // The map from the projector's pixels to the wall, pulled along. It is always made from the one the scan gave (warp0), so pulling often does no harm
 export function pinned(s, M) {
-  const W = s.warp0 ||= s.warp; s.pin = M || undefined; if (!M) { s.warp = W; return s; } const { gw, gh } = s, I = inv3(M), o = s.warp !== W && s.warp.length === W.length ? s.warp : new Float32Array(W.length), sharp = s.sharp || 6 / gw;
+  const W = s.warp0 ||= s.warp; s.pin = M || undefined; if (!M) { s.warp = W; return s; } const I = inv3(M); s.warp = drift(W, s.gw, s.gh, s.sharp || 6 / s.gw, (a, b) => { const z = I[6] * a + I[7] * b + I[8]; return z > 0 ? [(I[0] * a + I[1] * b + I[2]) / z, (I[3] * a + I[4] * b + I[5]) / z] : [-9, -9]; }, s.warp !== W && s.warp.length === W.length ? s.warp : undefined); return s;
+}
+// W, read somewhere else: from(a, b) says where in it the light that leaves the projector at a, b belongs
+export function drift(W, gw, gh, sharp, from, o = new Float32Array(W.length)) {
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const k = (j * gw + i) * 4, a = (i + .5) / gw, b = (j + .5) / gh, z = I[6] * a + I[7] * b + I[8], X = (I[0] * a + I[1] * b + I[2]) / z * gw - .5, Y = (I[3] * a + I[4] * b + I[5]) / z * gh - .5; if (!(z > 0) || X < -.5 || Y < -.5 || X > gw - .5 || Y > gh - .5) { o[k] = o[k + 1] = o[k + 2] = 0; o[k + 3] = 1; continue; }
+    const k = (j * gw + i) * 4, [u, v] = from((i + .5) / gw, (j + .5) / gh), X = u * gw - .5, Y = v * gh - .5; if (!(X >= -.5) || !(Y >= -.5) || X < -.5 || Y < -.5 || X > gw - .5 || Y > gh - .5) { o[k] = o[k + 1] = o[k + 2] = 0; o[k + 3] = 1; continue; }
     const x = Math.max(0, Math.min(gw - 1, X)), y = Math.max(0, Math.min(gh - 1, Y)), x0 = Math.min(gw - 2, x | 0), y0 = Math.min(gh - 2, y | 0), f = x - x0, g = y - y0, A = (y0 * gw + x0) * 4, B = A + 4, C = A + gw * 4, D = C + 4, near = g < .5 ? f < .5 ? A : B : f < .5 ? C : D;
     const torn = Math.max(W[A], W[B], W[C], W[D]) - Math.min(W[A], W[B], W[C], W[D]) > sharp || Math.max(W[A + 1], W[B + 1], W[C + 1], W[D + 1]) - Math.min(W[A + 1], W[B + 1], W[C + 1], W[D + 1]) > sharp;   // across the edge of a thing nothing is mixed
     if (torn) { o[k] = W[near]; o[k + 1] = W[near + 1]; o[k + 2] = W[near + 2]; } else for (let c = 0; c < 3; c++) o[k + c] = (W[A + c] * (1 - f) + W[B + c] * f) * (1 - g) + (W[C + c] * (1 - f) + W[D + c] * f) * g; o[k + 3] = 1;
   }
-  s.warp = o; return s;
+  return o;
 }

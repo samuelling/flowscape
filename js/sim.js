@@ -23,7 +23,7 @@ export class Room {
     const S = this.space = SPACES.find(x => x.id === set) || SPACES[0], asp = w / h; G.early([[LOOK], [ROOM(S)]]); this.look = G.prog(LOOK); const room = G.prog(ROOM(S));
     this.g0 = G.target({ w, h, ifmt: F, filter: 'NEAREST' }); this.g1 = G.tex({ w, h, filter: 'NEAREST' });
     g.bindFramebuffer(g.FRAMEBUFFER, this.g0.f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT1, g.TEXTURE_2D, this.g1.t, 0); g.drawBuffers([g.COLOR_ATTACHMENT0, g.COLOR_ATTACHMENT1]);
-    G.draw(room, this.g0, w, h, { uRes: [w, h], uPAsp: engine.canvas.width / engine.canvas.height, uCam: S.cam, uAt: asp > 1.2 ? S.at : S.atTall, uLamp: S.lamp, uAim: S.aim, uFit: Math.min(S.fov, asp * S.tall), uZoom: S.zoom });
+    this.stand = P => { this.told = null; G.draw(room, this.g0, w, h, { uRes: [w, h], uPAsp: engine.canvas.width / engine.canvas.height, uCam: S.cam, uAt: asp > 1.2 ? S.at : S.atTall, uLamp: P.lamp, uAim: P.aim, uFit: Math.min(S.fov, asp * S.tall), uZoom: S.zoom }); }; this.stand(S);
     this.shot = G.target({ w, h }); this.proj = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.eye = { width: w, height: h, instant: true, pace: 90, luma: async (k, lut) => this.luma(k, lut), photo: async k => this.photo(k) };
   }
@@ -31,6 +31,10 @@ export class Room {
     this.gl.image(this.proj, this.e.canvas);
     this.gl.draw(this.look, tgt, w, h, { uG: this.g0, uM: this.g1, uProj: this.proj, uRes: [w, h], uAmb: amb, uNoise: noise, uSeed: Math.random() * 9, uGain: 1.75, uSky: amb > .3 ? [1.02, .95, .86] : [.55, .6, 1], uFlip: tgt ? 0 : 1, uCont: tgt ? 0 : (w / h) / (this.w / this.h), uSoft: this.soft || 0, uLens: this.lens || 0, uTone: this.tone || 0, uMix: this.mix || 0 });
   }
+  // somebody walks into the projector: it turns by two or three degrees, and moves a little aside
+  bump() { const S = this.space, d = Math.hypot(...S.lamp.map((v, i) => v - S.aim[i])), by = a => (.7 + .3 * Math.random()) * a * d * (Math.random() < .5 ? -1 : 1); this.stand({ lamp: S.lamp.map((v, i) => v + by([.012, .005, .010][i])), aim: S.aim.map((v, i) => v + by([.042, .022, 0][i])) }); }
+  // where the light that lies on a place of this view (0 to 1) leaves the projector, or null where none does
+  from(x, y) { const T = this.told ||= this.truth(), i = (Math.min(this.h - 1, Math.max(0, y * this.h | 0)) * this.w + Math.min(this.w - 1, Math.max(0, x * this.w | 0))) * 4; return T[i + 2] > .06 ? [T[i] + .5, T[i + 1] + .5] : null; }
   show(amb = .022) { this.render(null, this.canvas.width, this.canvas.height, amb, .010); }
   bytes(noise) { const g = this.gl.g, d = new Uint8Array(this.w * this.h * 4); this.render(this.shot, this.w, this.h, .05, noise); g.bindFramebuffer(g.FRAMEBUFFER, this.shot.f); g.readPixels(0, 0, this.w, this.h, g.RGBA, g.UNSIGNED_BYTE, d); return d; }
   luma(k, lut) { this.show(); const o = new Float32Array(this.w * this.h); for (let f = 0; f < k; f++) { const d = this.bytes(.05); for (let i = 0, j = 0; i < o.length; i++, j += 4) o[i] += (lut ? lut[d[j]] + lut[d[j + 1]] + lut[d[j + 2]] : d[j] + d[j + 1] + d[j + 2]) / (3 * k); } return o; }
