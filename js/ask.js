@@ -40,12 +40,21 @@ Places are absolute pixel coordinates in this picture, from its top left corner.
 - points: 1 to 4 points [x, y] that lie well inside the thing itself, on different parts of it when it has parts, never on something in front of it.
 - tip: one point [x, y] where the flame, steam, flowers or light come out: a candle's wick, the middle of a lampshade, the middle of a vase's or cup's rim, the top of a tower. An empty list for everything else.
 
+room: where the large bare surfaces behind everything meet. The app measures them itself and lays its light on each of them, but it needs to be told where to look.
+- facing: what most of the light falls on: wall, ceiling or floor. The ground outdoors and a table top that things stand on count as floor.
+- seams: the lines where two such surfaces meet, where light falls on both. Follow each line as exactly as you can:
+  ceiling: where the walls meet the ceiling. One line from left to right, a point at each end and one at every bend, where one wall ends and the next begins. With a crown molding, along its top.
+  floor: the same where the walls meet the floor. With a baseboard, along its bottom.
+  corner: the upright line where two walls meet. Two points, its top and its bottom.
+- Such a line goes on behind furniture, curtains, trees and lamps. Draw it where it has to run there.
+- Leave out picture rails, moldings, panels, beams, shelves, mantelpieces, windows, doors, the edges of furniture, and patterns. One flat wall by itself has no seams: an empty list.
+
 title: two to five words, what this show is called tonight. Plain and evocative, no colon.
 sees: one plain sentence for the person who scanned the room, saying what the place is and what is in it. No more than 25 words.
 music and palette: the ones that suit this place.`;
 
-const list = O => Object.entries(O).map(([k, v]) => `${k}: ${v}`).join('\n'), obj = p => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false }), whole = { type: 'array', items: { type: 'integer' } };
-const SCHEMA = obj({ title: { type: 'string' }, sees: { type: 'string' }, music: { type: 'string', enum: Object.keys(MUSIC) }, palette: { type: 'string', enum: Object.keys(PALETTES) }, things: { type: 'array', items: obj({ name: { type: 'string' }, kind: { type: 'string', enum: KINDS }, box: whole, points: { type: 'array', items: whole }, tip: whole }) } });
+const FACING = ['wall', 'ceiling', 'floor'], SEAMS = ['ceiling', 'floor', 'corner'], list = O => Object.entries(O).map(([k, v]) => `${k}: ${v}`).join('\n'), obj = p => ({ type: 'object', properties: p, required: Object.keys(p), additionalProperties: false }), whole = { type: 'array', items: { type: 'integer' } };
+const SCHEMA = obj({ title: { type: 'string' }, sees: { type: 'string' }, music: { type: 'string', enum: Object.keys(MUSIC) }, palette: { type: 'string', enum: Object.keys(PALETTES) }, things: { type: 'array', items: obj({ name: { type: 'string' }, kind: { type: 'string', enum: KINDS }, box: whole, points: { type: 'array', items: whole }, tip: whole }) }, room: obj({ facing: { type: 'string', enum: FACING }, seams: { type: 'array', items: obj({ kind: { type: 'string', enum: SEAMS }, points: { type: 'array', items: whole } }) } }) });
 
 // the request itself. jpeg: base64, w by h
 export const request = (jpeg, w, h) => ({ model: MODEL, max_tokens: 9000, system: SYSTEM, output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } }, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg } }, { type: 'text', text: `This picture is ${w} pixels wide and ${h} pixels high.\n\nThe music there is:\n${list(MUSIC)}\n\nThe palettes there are:\n${list(PALETTES)}\n\nLook at the room and plan the show.` }] }] });
@@ -57,5 +66,6 @@ export function read(answer, w, h) {
   const num = (v, m) => Number.isFinite(+v) ? Math.min(m, Math.max(0, +v)) : NaN, point = p => { if (!Array.isArray(p) || p.length < 2) return null; const q = [num(p[0], w), num(p[1], h)]; return q.some(Number.isNaN) ? null : q; }, things = [];
   for (const t of Array.isArray(P.things) ? P.things.slice(0, 18) : []) { const b = Array.isArray(t?.box) && t.box.length > 3 ? [num(t.box[0], w), num(t.box[1], h), num(t.box[2], w), num(t.box[3], h)] : null; if (!b || b.some(Number.isNaN)) continue; const box = [Math.min(b[0], b[2]), Math.min(b[1], b[3]), Math.max(b[0], b[2]), Math.max(b[1], b[3])], W = box[2] - box[0], H = box[3] - box[1]; if (W < 5 || H < 5 || W * H > .92 * w * h) continue;
     const near = p => p && p[0] >= box[0] - W * .05 && p[0] <= box[2] + W * .05 && p[1] >= box[1] - H * .05 && p[1] <= box[3] + H * .05, pts = (Array.isArray(t.points) ? t.points : []).map(point).filter(near).slice(0, 4), tip = point(t.tip); things.push({ name: words(t.name, 40) || 'Thing', kind: KINDS.includes(t.kind) ? t.kind : 'thing', box, pts: pts.length ? pts : [[(box[0] + box[2]) / 2, (box[1] + box[3]) / 2]], ...(near(tip) ? { tip } : {}) }); }
-  return { title: words(P.title, 60) || 'Your room', sees: words(P.sees, 240), music: P.music in MUSIC ? P.music : 'ascent', palette: P.palette in PALETTES ? P.palette : 'Night chapel', things };
+  const seams = (Array.isArray(P.room?.seams) ? P.room.seams.slice(0, 12) : []).filter(s => SEAMS.includes(s?.kind) && Array.isArray(s.points)).map(s => ({ kind: s.kind, pts: s.points.slice(0, 14).map(point).filter(Boolean) })).filter(s => s.pts.length > 1);
+  return { room: { facing: FACING.includes(P.room?.facing) ? P.room.facing : 'wall', seams }, title: words(P.title, 60) || 'Your room', sees: words(P.sees, 240), music: P.music in MUSIC ? P.music : 'ascent', palette: P.palette in PALETTES ? P.palette : 'Night chapel', things };
 }

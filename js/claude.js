@@ -29,8 +29,8 @@ export const lent = () => ask(HELPER, { method: 'GET' }, 8000).then(q => stand =
 
 // a photo as it is sent: no wider than Claude looks at without shrinking it, and with nothing in the file but the picture
 async function jpeg({ data, w, h }) { const k = Math.min(1, WIDE / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k), a = Object.assign(document.createElement('canvas'), { width: w, height: h }), b = Object.assign(document.createElement('canvas'), { width: W, height: H }); a.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.buffer, data.byteOffset, w * h * 4), w, h), 0, 0); const x = b.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(a, 0, 0, W, H); const u = b.toDataURL('image/jpeg', .86); return { b64: u.slice(u.indexOf(',') + 1), W, H }; }
-// The look itself. Gives { title, sees, music, palette, things: [{ name, kind, box, pts, tip }] }, with every place as 0..1 of the photo
+// The look itself. Gives { title, sees, music, palette, things: [{ name, kind, box, pts, tip }], room: { facing, seams: [{ kind, pts }] } }, with every place as 0..1 of the photo
 export async function look(photo, signal) {
   const { b64, W, H } = await jpeg(photo), own = key.value, A = own ? await ask(HOME + 'messages', { method: 'POST', signal, headers: { ...heads(own), 'content-type': 'application/json' }, body: JSON.stringify(request(b64, W, H)) }) : stand ? await ask(HELPER, { method: 'POST', signal, headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ jpeg: b64, w: W, h: H }) }) : (() => { throw new Error('closed'); })();
-  if (!own) lent(); const P = read(A, W, H), at = ([x, y]) => [x / W, y / H]; P.things = P.things.map(t => ({ ...t, box: [t.box[0] / W, t.box[1] / H, t.box[2] / W, t.box[3] / H], pts: t.pts.map(at), ...(t.tip ? { tip: at(t.tip) } : {}) })); return P;
+  if (!own) lent(); const P = read(A, W, H), at = ([x, y]) => [x / W, y / H]; P.things = P.things.map(t => ({ ...t, box: [t.box[0] / W, t.box[1] / H, t.box[2] / W, t.box[3] / H], pts: t.pts.map(at), ...(t.tip ? { tip: at(t.tip) } : {}) })); P.room.seams = P.room.seams.map(s => ({ ...s, pts: s.pts.map(at) })); return P;
 }

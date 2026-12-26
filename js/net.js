@@ -4,7 +4,7 @@
 // f: what somebody said about an area, kept at a place inside it: { x, y, kind, off, wide }
 import { percentile, closeUp } from './decode.js';
 import { heights } from './deep.js';
-import { dot, len, gauss, slope, measure, lay, tiles, angle, rawOf, cellsOf, findRoom, reliefOf, unfold, wallAt, cameraOf } from './planes.js';
+import { dot, len, gauss, slope, measure, lay, tiles, angle, rawOf, cellsOf, findRoom, reliefOf, unfold, wallAt, cameraOf, standing } from './planes.js';
 const { min, max, abs, hypot, sqrt, atan2, exp, log } = Math, clamp = (x, a = 0, b = 1) => max(a, min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const RIM = .08, NEAR = .010;
 export const copy = net => ({ p: net.p.map(q => q.slice()), l: net.l.map(q => ({ ...q })), f: (net.f || []).map(q => ({ ...q })) });
@@ -207,7 +207,7 @@ export function surfaceOf(dec, build, photo = null, tint = null) {
 // One flat wall: the part the light falls on is the whole picture
 export function plainly({ dec, photo, tint = null }, build) { const q = closeUp(dec, photo, tint), s = Object.assign(build(null, q), { part: q.part, box: q.box }); return remember(s, { dec, photo, tint, deep: !!s.deep }); }
 // the walls of a room, each measured against itself, and laid flat side by side
-export function rebuild({ dec, photo, tint = null }, R, build) { const rel = reliefOf(dec, R, heights(dec)); R.tall = rel.tall; const s = build(rel, { dec, photo, tint }); s.room = R; return remember(unfold(s), { dec, photo, tint, deep: !!s.deep }); }
+export function rebuild({ dec, photo, tint = null }, R, build) { R.raw ||= rawOf(dec, R); R = standing(dec, R); const rel = reliefOf(dec, R, heights(dec)); R.tall = rel.tall; const s = build(rel, { dec, photo, tint }); s.room = R; return remember(unfold(s), { dec, photo, tint, deep: !!s.deep }); }
 // what was lit and what was dark, from one layout of the same scan to another
 export function carryMask(A, B) { const a = cameraOf(A), b = cameraOf(B), W = 640, H = 360, G = new Uint8Array(W * H); for (let j = 0; j < a.length / 2; j++) { const x = a[j * 2] * W | 0, y = a[j * 2 + 1] * H | 0; if (x >= 0 && y >= 0 && x < W && y < H && A.surf[j * 4 + 2]) G[y * W + x] = A.mask[j] > 127 ? 2 : max(1, G[y * W + x]); } for (let j = 0; j < B.mask.length; j++) { if (!B.mask[j]) continue; const x = b[j * 2] * W | 0, y = b[j * 2 + 1] * H | 0; let v = 0; for (let r = 0; r < 3 && !v; r++) for (let q = -r; q <= r; q++) for (let p = -r; p <= r; p++) { const X = x + p, Y = y + q; if (X >= 0 && Y >= 0 && X < W && Y < H) v = max(v, G[Y * W + X]); } if (v === 1) B.mask[j] = 0; } }
 

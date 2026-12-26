@@ -4,6 +4,7 @@ import { Cutter } from './cut.js';
 import { settled } from './named.js';
 import { cameraOf } from './planes.js';
 import { planOf } from './plans.js';
+import { fit, push } from './pin.js';
 // for a picture that is the scan's own, every pixel is where it is
 const itself = S => { const c = new Float32Array(S.mw * S.mh * 2); for (let y = 0, j = 0; y < S.mh; y++) for (let x = 0; x < S.mw; x++, j += 2) { c[j] = (x + .5) / S.mw; c[j + 1] = (y + .5) / S.mh; } return c; };
 const rest = () => new Promise(r => setTimeout(r, 0));
@@ -20,6 +21,11 @@ export class Seer {
   }
   // The demo rooms were looked at beforehand. wide: where a point of this camera's picture is in the one they were seen in
   known(room, wide) { this.cancel(); this.wide = wide; this.plan = planOf(room); this.plan.catch(e => { console.warn(e); this.say('sorry', 'The prepared plan did not load. Check the connection.'); }); this.say('looking', 'Claude knows this room'); }
+  // Where the walls, the ceiling and the floor meet, as Claude drew it: { facing, seams }, in shares of this camera's picture. Nobody waits for it longer than ms
+  async lines(ms = 9e4) {
+    const id = this.run, P = this.plan && await Promise.race([this.plan.catch(() => null), new Promise(r => setTimeout(r, ms, null))]); if (!P?.room || id !== this.run || this.photo?.own) return null; const g = !this.photo && this.wide; if (!g) return P.room;
+    const M = fit([[0, 0], [1, 0], [1, 1], [0, 1]].map(q => ({ p: g(...q), q }))); return M && { ...P.room, seams: P.room.seams.map(s => ({ ...s, pts: s.pts.map(p => push(M, ...p)) })) };
+  }
   // The scan is done. Fills in S.things and S.plan as they come, and says whether there was anything
   async finish(S) {
     const id = this.run, on = () => id === this.run; if (!this.plan) return false; let P; try { P = await this.plan; } catch { return false; } if (!on() || !P) return false; const f = this.photo, cam = f?.own ? itself(S) : cameraOf(S), g = !f && this.wide, L = P.things, out = []; if (g) for (let j = 0; j < cam.length; j += 2) { const q = g(cam[j], cam[j + 1]); cam[j] = q[0]; cam[j + 1] = q[1]; } if (f && !(await this.ready)) { if (on()) this.say('sorry', 'Claude has seen the room, but the part that cuts things out did not load. Check the connection and scan again.'); return false; }
