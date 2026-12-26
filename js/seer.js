@@ -3,8 +3,7 @@ import { look, why } from './claude.js';
 import { Cutter } from './cut.js';
 import { settled } from './named.js';
 import { cameraOf } from './planes.js';
-import { planOf } from './plans.js';
-import { fit, push } from './pin.js';
+import { planOf, linesOf } from './plans.js';
 // for a picture that is the scan's own, every pixel is where it is
 const itself = S => { const c = new Float32Array(S.mw * S.mh * 2); for (let y = 0, j = 0; y < S.mh; y++) for (let x = 0; x < S.mw; x++, j += 2) { c[j] = (x + .5) / S.mw; c[j + 1] = (y + .5) / S.mh; } return c; };
 const rest = () => new Promise(r => setTimeout(r, 0));
@@ -20,11 +19,10 @@ export class Seer {
     this.plan = look(photo, s.signal).then(P => { if (id === this.run) this.say('looking', `Claude found ${P.things.length} things`); return P; }); this.plan.catch(e => { if (id !== this.run || e.message === 'stopped') return; console.warn('claude', e.message, e.said || ''); this.say('sorry', why(e)); });
   }
   // The demo rooms were looked at beforehand. wide: where a point of this camera's picture is in the one they were seen in
-  known(room, wide) { this.cancel(); this.wide = wide; this.plan = planOf(room); this.plan.catch(e => { console.warn(e); this.say('sorry', 'The prepared plan did not load. Check the connection.'); }); this.say('looking', 'Claude knows this room'); }
+  known(room, wide) { this.cancel(); this.wide = wide; this.room = room; this.plan = planOf(room); this.plan.catch(e => { console.warn(e); this.say('sorry', 'The prepared plan did not load. Check the connection.'); }); this.say('looking', 'Claude knows this room'); }
   // Where the walls, the ceiling and the floor meet, as Claude drew it: { facing, seams }, in shares of this camera's picture. Nobody waits for it longer than ms
   async lines(ms = 9e4) {
-    const id = this.run, P = this.plan && await Promise.race([this.plan.catch(() => null), new Promise(r => setTimeout(r, ms, null))]); if (!P?.room || id !== this.run || this.photo?.own) return null; const g = !this.photo && this.wide; if (!g) return P.room;
-    const M = fit([[0, 0], [1, 0], [1, 1], [0, 1]].map(q => ({ p: g(...q), q }))); return M && { ...P.room, seams: P.room.seams.map(s => ({ ...s, pts: s.pts.map(p => push(M, ...p)) })) };
+    const id = this.run, P = this.plan && await Promise.race([this.plan.catch(() => null), new Promise(r => setTimeout(r, ms, null))]); if (!P?.room || id !== this.run || this.photo?.own) return null; return !this.photo && this.wide ? linesOf(this.room, this.wide) : P.room;
   }
   // The scan is done. Fills in S.things and S.plan as they come, and says whether there was anything
   async finish(S) {

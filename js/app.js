@@ -25,7 +25,7 @@ import { Afar } from './afar.js';
 import { Board, slide, tick } from './board.js';
 import { Walk, Lessons } from './walk.js';
 import { KINDS, DOES, carry } from './named.js';
-import { PLANS } from './plans.js';
+import { PLANS, linesOf } from './plans.js';
 import { Seer } from './seer.js';
 import { Exhibits } from './exhibits.js';
 import { Above } from './above.js';
@@ -120,7 +120,7 @@ const angle = (full, s) => { sky.full = full || 66; sky.camFov = 2 * Math.atan((
 
 // a demo room, with the exact answer a perfect scan would give
 function demo(id, to) {
-  closeLight(); body.classList.remove('paint'); S.check = false; S.back = S.unback = S.put = null; S.kind = 'demo'; S.pretend = true; S.set = id; E = makeRoom(id); wire(E); const k = room.known(); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
+  closeLight(); body.classList.remove('paint'); S.check = false; S.back = S.unback = S.put = null; S.kind = 'demo'; S.pretend = true; S.set = id; E = makeRoom(id); wire(E); const k = room.known(linesOf(id, room.wide())); k.halo ||= findHero(k); S.surface = k; E.setSurface(k); Object.assign(E.s, look); E.snap(); E.start(touch ? 40 : 60);
   const sp = SPACES.find(x => x.id === id), asp = room.w / room.h; angle(2 * Math.atan(asp / Math.min(sp.fov, asp * sp.tall)) * 180 / Math.PI, k); if (S.mode === 'stars') sky.up = !!sp.up; seer.cancel(); go(to || MODES[S.mode].step);
 }
 function wire(e) { e.ear = ear; e.onscene = L => { look.layers = { ...L }; store.set('look3', look); if (S.step === 'flow') render(); }; e.onfar = () => { if (!S.part || S.part === 'far') anew(); }; if (videoEl) e.setVideo(videoEl); }

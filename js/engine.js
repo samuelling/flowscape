@@ -337,15 +337,17 @@ export class Engine {
   setMask(mask) {
     const s = this.surface; s.mask = mask; this.maskTex(s); this.centre(); this.bubbles.reset(); this.figs?.remap();
   }
+  // Whatever has its place in the picture, a moon, a number, a row of beams, is put on the walls, where there are any to speak of: a ceiling and a floor have a light of their own, and would hide it
+  onWalls() { const { wall, room, mask } = this.surface; if (!wall || !room?.kind?.some(k => k !== 'wall')) return null; const is = room.kind.map(k => k === 'wall'); let n = 0, all = 0; for (let j = 0; j < mask.length; j += 3) if (mask[j] > 127) { all++; if (is[wall[j]]) n++; } return n > all * .35 ? j => is[wall[j]] : null; }
   centre() {
-    const { mask, mw, mh } = this.surface; let x = 0, y = 0, n = 0;
-    for (let j = 0; j < mask.length; j += 3) if (mask[j] > 127) { x += j % mw; y += (j / mw) | 0; n++; }
+    const { mask, mw, mh } = this.surface, on = this.on_ = this.onWalls(); let x = 0, y = 0, n = 0;
+    for (let j = 0; j < mask.length; j += 3) if (mask[j] > 127 && (!on || on(j))) { x += j % mw; y += (j / mw) | 0; n++; }
     this.cen = n ? [(x / n / mw - .5) * this.asp, y / n / mh - .5] : [0, 0]; this.routes();
   }
   // where wisps can run: the upright pieces that stand out most, and the bounds of the lit area
   routes() {
-    const { mask, mw, mh, surf } = this.surface, col = new Float32Array(mw), top = new Float32Array(mw).fill(mh), bot = new Float32Array(mw); let x0 = mw, x1 = 0, y0 = mh, y1 = 0;
-    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const j = y * mw + x; if (mask[j] < 128) continue; col[x] += .3 + Math.max(0, surf[j * 4]) + surf[j * 4 + 1] * .6; top[x] = Math.min(top[x], y); bot[x] = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const on = this.on_, { mask, mw, mh, surf } = this.surface, col = new Float32Array(mw), top = new Float32Array(mw).fill(mh), bot = new Float32Array(mw); let x0 = mw, x1 = 0, y0 = mh, y1 = 0;
+    for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const j = y * mw + x; if (mask[j] < 128 || on && !on(j)) continue; col[x] += .3 + Math.max(0, surf[j * 4]) + surf[j * 4 + 1] * .6; top[x] = Math.min(top[x], y); bot[x] = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const c = blur(col, mw, 1, Math.round(mw / 60)), pick = [], P = (x, y) => [(x / mw - .5) * this.asp, y / mh - .5];
     for (let k = 0; k < 4; k++) { let b = -1; for (let x = x0; x <= x1; x++) if (pick.every(q => Math.abs(q - x) > (x1 - x0) * .16) && (b < 0 || c[x] > c[b])) b = x; if (b >= 0 && c[b] > 0) pick.push(b); }
     this.way = { cols: pick.map(x => ({ a: P(x, top[x]), b: P(x, bot[x]) })), lo: P(x0, y0), hi: P(x1, y1) };

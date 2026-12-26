@@ -2,7 +2,8 @@
 import { GL } from './gl.js';
 import { buildSurface } from './decode.js';
 import { SPACES, ROOM } from './spaces.js';
-import { surfaceOf, plainly } from './net.js';
+import { surfaceOf, plainly, rebuild } from './net.js';
+import { pointed } from './pointed.js';
 export { SPACES };
 
 const LOOK = `
@@ -46,11 +47,11 @@ export class Room {
   }
   // for tests: where each camera pixel really lands on the projector
   truth() { const g = this.gl.g, d = new Float32Array(this.w * this.h * 4); g.bindFramebuffer(g.FRAMEBUFFER, this.g0.f); g.readBuffer(g.COLOR_ATTACHMENT0); g.readPixels(0, 0, this.w, this.h, g.RGBA, g.FLOAT, d); return d; }
-  // the exact answer, in the shape a scan would give it
-  known() {
+  // the exact answer, in the shape a scan would give it. lines: where walls, ceiling and floor meet, if somebody has drawn them (js/plans.js)
+  known(lines = null) {
     const T = this.truth(), n = this.w * this.h, { width: W, height: H } = this.e.size(), d = { w: this.w, h: this.h, projW: W, projH: H, px: new Float32Array(n), py: new Float32Array(n), valid: new Uint8Array(n), light: new Float32Array(n), effCell: [2, 2], coverage: .5, peak: 200, exact: .05 };
     this.e.pattern({ kind: 'soft' }); const p = this.photo();
     for (let i = 0; i < n; i++) { d.px[i] = (T[i * 4] + .5) * W; d.py[i] = (T[i * 4 + 1] + .5) * H; d.valid[i] = T[i * 4 + 2] > .06 ? 1 : 0; d.light[i] = (p[i * 4] + p[i * 4 + 1] + p[i * 4 + 2]) / 3; }
-    const build = (rel, q) => buildSurface(q.dec, q.photo, 480, rel ? { rel } : {}); return this.space.corner ? surfaceOf(d, build, p) : plainly({ dec: d, photo: p }, build);
+    const build = (rel, q) => buildSurface(q.dec, q.photo, 480, rel ? { rel } : {}); if (lines) try { const O = pointed(d, lines), raw = { dec: d, photo: p }; if (O) return O.lies ? Object.assign(plainly(raw, build), { lies: O.lies }) : Object.assign(rebuild(raw, O.R, build), { net: O.net }); } catch (e) { console.warn('lines', e); } return this.space.corner ? surfaceOf(d, build, p) : plainly({ dec: d, photo: p }, build);
   }
 }

@@ -10,6 +10,7 @@ const KINDS = { roof: 'ceiling', ground: 'floor' };
 // mid: the middle of the ceiling there is to see, how far it reaches, how high it is. K: how large everything on it is drawn, so that a small piece of ceiling gets as much to see as a large one; c, mid and ft are counted in it. uPh: time, how far a wheel has turned, how much is going on, the flash of a drop. uStep: how many beats so far, and how long ago the last was. uHit: rings, where, how old, how strong
 export const HEAD = NOISE + ROOM + `uniform vec3 uUp,uRt,uAh; uniform vec4 uMid,uPh,uStep,uFall[6],uHit[8],uBang[8],uReal[12]; uniform sampler2D uWhat,uWho,uOpen,uGrain; uniform float uSide,uShut,uCover; out vec4 o; const float TAU=6.2831853;
 vec3 v,X; vec2 u,q,c; vec4 mid; float px,ft,rim,K;
+vec3 real3(vec2 p,int k){ vec3 Y=at3(p,k); return uReal[k].w>0.?Y*(uReal[k].w/max(dot(uReal[k].xyz,Y),.02*length(Y))):Y; }
 vec4 gr(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return textureLod(uGrain,(i+f+.5)/256.,0.); }
 float fb(vec2 p){ return gr(p).x*.5+gr(p*2.03+7.3).y*.25+gr(p*4.1+3.1).z*.125+gr(p*8.3+1.7).w*.0625; }
 vec3 P(int i){ return lift(uPal[i]); }
@@ -20,7 +21,7 @@ vec3 stars(vec3 w,float many){ vec3 s=vec3(0); for(int i=0;i<3;i++){ float S=i==
 `;
 const TAIL = `
 void main(){ u=gl_FragCoord.xy*uTx; vec4 w=texture(uWhat,u); float on=smoothstep(.34,.66,uSide>0.?w.r:w.g); if(on<=.003){ o=vec4(0); return; } vec4 who=texelFetch(uWho,ivec2(clamp(u,vec2(0),vec2(.9999))*uWs),0); int k=int((uSide>0.?who.r:who.g)*255.+.5);
-  X=at3(P2(u),k); vec3 d=X-uEye; float L=length(d); d/=L; if(uReal[k].w>0.) X=d*uReal[k].w/max(dot(uReal[k].xyz,d),.02); v=vec3(dot(d,uRt),dot(d,uAh),max(dot(d,uUp)*uSide,.02)); q=v.xy/v.z; K=clamp(sqrt(uMid.z/.166),.6,2.2); mid=uMid/K; c=vec2(dot(X-uEye,uRt),dot(X-uEye,uAh))/K; ft=uTx.y/K; px=uTx.y*max(length(uA[k]-d*dot(d,uA[k])),length(uC[k]-d*dot(d,uC[k])))/L; rim=1.-smoothstep(.50,.86,uSide>0.?w.b:w.a);
+  X=at3(P2(u),k); vec3 d=X-uEye; float L=length(d); d/=L; X=real3(P2(u),k); v=vec3(dot(d,uRt),dot(d,uAh),max(dot(d,uUp)*uSide,.02)); q=v.xy/v.z; K=clamp(sqrt(uMid.z/.166),.6,2.2); mid=uMid/K; c=vec2(dot(X-uEye,uRt),dot(X-uEye,uAh))/K; ft=uTx.y/K; px=uTx.y*max(length(uA[k]-d*dot(d,uA[k])),length(uC[k]-d*dot(d,uC[k])))/L; rim=1.-smoothstep(.50,.86,uSide>0.?w.b:w.a);
   vec4 r=look(); float m=smoothstep(.30,.70,texture(uOpen,u).r)*uShut; r.rgb*=(1.-.45*rim)*(1.-m*.94); o=vec4(max(r.rgb,0.)*mix(.62,1.,uCover),r.a*(1.-m)*uCover)*on*uK; }`;
 // laid over what is there: a is how much of it is hidden. A little of the light spills past the edge
 const LAY = `uniform sampler2D uSrc,uWide; uniform vec2 uTx; uniform float uSpill; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uTx; vec4 c=texture(uSrc,u); vec3 w=texture(uWide,u).rgb; if(any(isnan(c))||any(isinf(c))) c=vec4(0); o=vec4(c.rgb+w*uSpill*(1.-clamp(c.a,0.,1.)),clamp(c.a,0.,1.)); }`;
