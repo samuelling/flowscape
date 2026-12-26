@@ -104,6 +104,28 @@ Without a name, the last wall that was scanned is kept as well, and offered unde
 
 `js/setups.js` is the shelf and its box, `js/keep.js` packs and checks, IndexedDB (`flowscape`, store `s`) holds `setups` (the list), `setup:<id>` (the walls), `last` and `lastseen`.
 
+## People in the light
+
+Whoever walks through the light can become a part of the exhibit. Under **Your show**, open **People in the light** and press **Let them in** (in a practice room: **Send somebody in**, and a pretend visitor walks through). The camera that did the scan goes on watching. First it looks at the empty wall for about ten seconds, and at the show on the empty wall for three more; then whoever comes is followed.
+
+**How they are told from the moving light** (`js/company.js`). A camera that looks at a projection sees the projection move, too. But FlowScape knows exactly what it is showing, and it has learned how every camera pixel answers to the light that falls there. So for every picture of the camera it works out what an empty wall would look like at that moment, allowing for how late the camera is and for how it sets its own exposure. What is left over is somebody, or their shadow. Where the show is dark nothing could be seen, so a very faint light lies over the whole wall while people are followed.
+
+**What the show does with them.** They count as one more real thing on the wall. They stand out in the relief every scene reads, their outline is an edge that glows, water and light part round them and are pushed along, marbles and sparks bounce off them, and birds circle whoever stands still and scatter from whoever runs.
+
+**What they leave behind** (`js/show/trails.js`) can be laid over any exhibit, and each is a scene of its own on the shelf **People**:
+
+| | |
+| --- | --- |
+| Echoes | Their outline stays behind on every beat, looks like them at first, and opens outward like a ring on water |
+| Long exposure | Lamps hang all round their outline and draw threads, as if a shutter stayed open. The threads curl away along the real edges |
+| In your steps | Flowers of light open where they have passed, a breath later, and close again one by one |
+
+With nobody there, these scenes let the last visitor walk by once more. For that the page keeps some twenty seconds of outlines, in memory only. No picture is recorded and none leaves the computer.
+
+**An infrared camera** sees people better in dark scenes, because it brings a light of its own that nobody sees. It has to be one that also sees ordinary light (a "day and night" camera, or one without an infrared filter), since it learns the wall from the projector's light. A camera with a filter that lets only infrared through can't do that.
+
+This has been tried in the practice rooms, with a pretend camera that is late, noisy and sets its own exposure. It has not been tried on a real wall yet.
+
 ## Changing what it found
 
 After a scan, and again at any time with **Edit objects** at the top of the screen, this screen and the wall show the same thing: what is lit in plain light, with a green line round it. Point at something, in the picture, on the wall with the mouse, or on the wall with a paired phone, and it lights up on both: rose if a tap would put it out, green if a tap would light it. **Done** goes back to where you were, and what was changed is kept with the scan.

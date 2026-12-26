@@ -1,4 +1,5 @@
 // The light source: draws scan stripes, then the flowing visuals, bent to fit the surface.
+import { WITH } from './company.js';
 import { DAWN, Dawn, breath } from './dawn.js';
 import { TOUCH, Hand } from './hand.js';
 import { GL } from './gl.js';
@@ -49,6 +50,7 @@ export const SHELVES = [
   ['Openings', 'The wall gives way, along its own lines.', [26, 35, 32, 28, 36]],
   ['Falling', 'Whatever comes down lands on your real ledges.', [38, 39, 31, 137, 138, 131, 118, 29, 34, 22, 75, 104, 112]],
   ['Alive', 'They land, climb and hide on what is really there.', [46, 37, 33, 132, 102, 106, 110, 111, 12, 8, 11, 9, 10, 20, 4, 76, 96, 69]],
+  ['People', 'Made of whoever walks through the light. With nobody there, somebody walks by.', [144, 145, 146]],
   ['Weather', 'What the sky does, on your own ledges.', [68, 72, 78, 124, 73, 70, 77, 79, 80, 115, 117, 74]],
   ['Light', 'Light that knows the shape of things.', [27, 62, 63, 64, 65, 66, 67, 71, 101, 103, 121, 122, 129, 130, 125, 126, 127, 91, 99, 116, 107, 108, 113, 30, 7, 13, 15, 14, 134, 135, 136, 143]],
   ['Stage', 'Light with a job to do, hung on your real edges and ledges.', [50, 53, 51, 52, 54, 55, 56, 120, 98, 94, 95, 82, 83, 85]],
@@ -249,6 +251,7 @@ vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.6
   if(cr>.001&&uSwell>=0.){ float b=(1.-u.y-mix(-.2,1.2,uSwell))/.12; c+=cr*A*exp(-b*b)*sin(3.14159*uSwell)*(ed*ed*1.6+.05*max(0.,-n.y))*uReveal*1.5; }
   return c; }
 // some looks have fewer colors than a room, so all of it is printed again in their inks. uInkHow: 1 in shades of one, 2 the warm in one and the cool in the other, 3 black and white and what is red
+uniform float uWash;
 vec3 inked(vec3 c){ float pk=max(c.r,max(c.g,c.b)); if(pk<=0.) return c; float l=mix(dot(c,vec3(.30,.56,.14)),pk,.45),w=smoothstep(.45,1.25,l); vec3 a; if(uInkHow<1.5) a=mix(mix(uInk[0],uInk[1],smoothstep(.02,.40,l)),uInk[2],w); else if(uInkHow<2.5) a=mix(mix(uInk[0],uInk[1],smoothstep(-.34,.52,(c.r+.25*c.g-c.b*1.1)/pk)),uInk[2],w*.85); else a=mix(uInk[2],uInk[1],smoothstep(.18,.50,(c.r-max(c.g,c.b))/pk)); return a*l*1.06; }
 void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd; float h=s.h; vec3 n=s.n;
   vec3 c=vec3(0); if(uSumOn>.5) c=texelFetch(uSum,ivec2(gl_FragCoord.xy),0).rgb;   // every layer is light, so layers simply add
@@ -257,7 +260,7 @@ void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd
   if(uHandOn>.01){ vec4 l=hand(at,p0,n,D,hd); c=c*l.a+l.rgb; }
   if(uInkK>.002) c=mix(c,inked(c),uInkK); vec4 skin=texture(uTint,at); float m=skin.a; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,s.on);
   vec3 alb=pow(skin.rgb,vec3(2.2)); alb/=max(max(alb.r,max(alb.g,alb.b)),.15); c/=mix(vec3(1),max(alb,vec3(.25)),uComp);
-  c*=m*uBright; float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
+  c*=m*uBright; if(uWash>0.) c=max(c,uWash*m*mix(vec3(.8,.9,1.),lift(uPal[1]),.55)); float pk=max(c.r,max(c.g,c.b)); if(pk>.6) c*=(.6+.4*(1.-exp((.6-pk)/.55)))/pk; o=vec4(pow(max(c,0.),vec3(uGamma/2.2)),1); }`;
 
 const TRAIL = NOISE + `
 uniform sampler2D uPrev,uStir; uniform float uStirK; uniform vec2 uTx; uniform vec4 uSeg[4]; uniform vec4 uAmt; uniform float uT,uDt,uAsp; out vec4 o;
@@ -305,7 +308,7 @@ export class Engine {
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['low', 'surf', 'photo', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
+    this.alone(); this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['low', 'surf', 'photo', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
     const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo });
     this.maskTex(s); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
@@ -319,6 +322,9 @@ export class Engine {
     this.rdSeed = 2; this.dyeWarm = 0; this.bubbles = new Bubbles(this.bubW, Math.round(this.bubW / s.aspect), s); this.bub = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.centre();
   }
+  // Whoever stands in the light (js/company.js) is one more real thing on this wall, for every scene that reads it
+  joined() { const C = this.company, G = this.gl; if (!C?.tex || C.S !== this.surface || C.k < .01 || !C.busy) return this.alone(); const o = this.empty ||= this.surf; if (this.full?.w !== o.w || this.full.h !== o.h) { G.free(this.full); this.full = G.target({ w: o.w, h: o.h, ifmt: 'RGBA16F' }); } G.draw(this.P.with ||= G.prog(WITH), this.full, o.w, o.h, { uSurf: o, uMen: C.tex, uTx: [1 / o.w, 1 / o.h], uK: C.k }); this.surf = this.full; }
+  alone() { if (this.empty) this.surf = this.empty; this.empty = null; this.gl.free(this.full); this.full = null; }
   // the same surface, with its map to the projector pulled along (js/pin.js)
   rewarp() { const S = this.surface, G = this.gl; G.free(this.warp); this.warp = G.tex({ w: S.gw, h: S.gh, ifmt: 'RGBA32F', data: S.warp, filter: 'NEAREST' }); }
   // the lie of the wall (js/lay.js), worked out when a scene first asks for it
@@ -433,14 +439,14 @@ export class Engine {
   // the others, while there is time
   prepare() { if (this.prepared) return; this.prepared = true; this.gl.warm([...ORDER.filter(i => i !== 6).flatMap(NEEDS), ...Stage.early, ...Hand.early]); }
   // over: lights that lie on top of everything, wherever the projector reaches: the phones' laser dots. Never while the wall is being read
-  tick(dt) { this.scene(dt = Math.min(dt, .05)); if (this.over && this.mode !== 'pattern') this.over.draw(this, dt); }
+  tick(dt) { this.scene(dt = Math.min(dt, .05)); if (this.over && this.mode !== 'pattern') this.over.draw(this, dt); if (this.mode === 'play' && this.company?.on) this.company.shown(); }
   scene(dt) {
     if (this.mode === 'pattern') { if (this.pat.kind === 'aim') this.t += dt; this.drawPattern(); return; }
     if (this.mode === 'sky' && this.sky) { if (this.ear?.score?.arc) { this.music = this.ear.step(dt); this.sky.follow(this.s.follow ? this.music.arc : null, dt); } else this.sky.follow(null, dt); return this.sky.tick(dt); }
-    const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed * (this.pace ?? 1); this.t += st;
+    const G = this.gl, s = this.s, S = this.surface, st = dt * s.speed * (this.pace ?? 1), C_ = this.company; this.t += st; if (C_) { C_.step(dt); if (C_.k > .01 && C_.busy) this.hand ||= new Hand(this); } this.joined();
     this.fade(dt);
     if (s.drift && !this.led && !this.guest && (this.hold += dt) > s.driftEvery) { this.hold = 0; this.wander(); }
-    const pal = this.paint(dt), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal }, H = this.hand?.step(dt, sm) ? this.hand : null; const lay = Object.keys(RAW).some(i => this.uses(+i)) ? this.lie() : null; if (lay) Object.assign(sm, lay); sm.uBeat = this.beats; sm.uAud = this.aud; sm.uWaveT = this.waveT; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
+    const pal = this.paint(dt), rel = s.relief * (s.flip ? -1 : 1), tx = [1 / this.sw, 1 / this.sh], sm = { uTx: tx, uT: this.t, uAsp: this.asp, uRelief: rel, uEdges: s.edges, uSurf: this.surf, uPal: pal, uWash: C_?.wash || 0 }, H = this.hand?.step(dt, sm) ? this.hand : null; const lay = Object.keys(RAW).some(i => this.uses(+i)) ? this.lie() : null; if (lay) Object.assign(sm, lay); sm.uBeat = this.beats; sm.uAud = this.aud; sm.uWaveT = this.waveT; sm.uStir = H ? H.v0 : this.none; sm.uStirK = H ? (H.wells.length ? .15 : .7) * s.stir : 0; const { uStir, uStirK } = sm;
     if (this.uses(0)) {
       const n = this.dyeWarm < 1 ? 60 : 1; this.dyeWarm = 1;
       for (let i = 0; i < n; i++) { if (n > 1) sm.uT = this.t - (n - i) * .12; G.draw(this.P.flow, this.d1, this.sw, this.sh, { ...sm, uPrev: this.d0, uDt: n > 1 ? .12 : st }); [this.d0, this.d1] = [this.d1, this.d0]; }
@@ -473,9 +479,9 @@ export class Engine {
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
-    let cloudy = false; if (this.dawn) cloudy = this.daybreak(sm, cloudy); this.far = this.guest ? null : this.beyond(); if (this.guest || SHOWS.some(i => this.uses(i)) || this.far) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
+    let cloudy = false; if (this.dawn) cloudy = this.daybreak(sm, cloudy); this.far = this.guest ? null : this.beyond(); this.after_(dt); if (this.guest || SHOWS.some(i => this.uses(i)) || this.far || this.wakeK > .01) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
     const { width: w, height: h } = this.canvas, U = {
-      uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uSoft: this.softness(), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
+      uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0, uMenK: 0 }), uWash: C_?.wash || 0, uSoft: this.softness(), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.guest ? this.stage.c : cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
       uBright: s.brightness * (M.arc && s.follow ? breath(M.arc) : 1), uGamma: s.gamma, uInk: this.ink?.C || NOINK, uInkHow: this.ink?.how || 1, uInkK: this.inkK || 0, uComp: s.comp, uZoom: s.zoom, uFeather: s.feather, uOut: s.outside, uVidAsp: this.vidAsp, uIdent: this.ident ? 1 : 0, uAcc: this.acc, uTrail: this.t0, uWisp: new Float32Array(this.wisps.flatMap(w => [w.x, w.y, w.a, 0])), uPh: this.phase || [0, 0, 0, 0], uHush: s.hush, uStars: s.stars, uGlow: s.glow, uHub: this.hub, uAud: this.aud, uBeat: this.beats, uWaveT: this.waveT, uPack: this.packT || this.none, uPackT: this.pack ? this.pack.t - this.pack.born : 0, ...(lay || {}),
       uGeo: this.geo, uGs: [this.geo.w, this.geo.h], uGrow: new Float32Array(grow.length ? grow : 8), uKick: M.kick, uFig: this.fig, uSmoke: this.s0, uAura: this.a0, uCams: this.cams, uCamOn: this.camK, uReveal: s.reveal, uSwell: swell, uWave: new Float32Array(Array.from({ length: 6 }, (_, i) => W6[i] ? [(W6[i].x / S.mw - .5) * this.asp, W6[i].y / S.mh - .5, W6[i].a, W6[i].hue] : [0, 0, 0, 0]).flat()), uWamp: Array.from({ length: 6 }, (_, i) => W6[i] ? W6[i].amp : 0),
@@ -493,7 +499,9 @@ export class Engine {
     g.colorMask(true, true, true, true); return true;
   }
   // the big scenes, laid over whatever is already there
-  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!over) this.wipe(); if (!sm.uLayA) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); if (this.far) { const S = this.stage; (S.B ||= new Beyond(S)).frame(dt, st, M, S.U, this.far, this.cl); } return true; }
+  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!over) this.wipe(); if (!sm.uLayA) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [...SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), ...(this.wakeK > .01 ? [[SHOW[this.wakeI - 26].kind, .95, this.wakeK]] : [])], this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); if (this.far) { const S = this.stage; (S.B ||= new Beyond(S)).frame(dt, st, M, S.U, this.far, this.cl); } return true; }
+  // what people leave behind, on top of whatever is on: s.leave names one of the trails (js/show/trails.js)
+  after_(dt) { const C = this.company, i = this.s.leave ? SCENES.findIndex(q => q.id === this.s.leave) : -1, want = C?.on && C.busy && i >= 26 && !this.uses(i) && (this.wakeI === i || !(this.wakeK > .01)) && this.has(i); if (want) this.wakeI = i; this.wakeK = Math.max(0, Math.min(1, (this.wakeK || 0) + (want ? dt : -dt * .6))); }
   // how far what is showing lets itself be carried off by a hand: a class in js/show that is held fast somewhere says so with `static soft`
   softness() { let a = 0, b = 0; this.lay.forEach((v, i) => { const w = v * this.inn[i]; if (w > .001) { b += w; a += w * (SHOW[i - 26]?.kind.soft ?? 1); } }); return b ? a / b : 1; }
   // hand the whole wall to somebody else: a class like those in js/show, which is told of every frame and draws it. Nothing takes it back

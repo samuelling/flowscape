@@ -28,6 +28,8 @@ export class Pit {
         if (H.grip > .05) { const d = Math.sqrt(d2) + 1e-4, k = H.grip * Math.exp(-d2 / (.16 * U * U)), q = d - .05 * U; X += (-dx / d * q * 46 - dy * 9 - X * 3.2) * k * h; Y += (-dy / d * q * 46 + dx * 9 - Y * 3.2 - gy) * k * h; heat[i] += (1 - heat[i]) * k * h * 2; } }
       X *= dr; Y *= dr; const v = Math.sqrt(X * X + Y * Y); if (v > 2.7) { X *= 2.7 / v; Y *= 2.7 / v; } ux[i] = X; uy[i] = Y; px[i] = x[i]; py[i] = y[i]; x[i] += X * h; y[i] += Y * h; heat[i] *= cool; age[i] += h; if (y[i] > low || Math.abs(x[i]) > asp / 2 + .14 || y[i] < -1) this.gone(i);
     }
+    // somebody in the light: they bounce off, and are shoved along
+    const Z = this.men; if (Z) for (let i = 0; i < n; i++) { if (!on[i]) continue; const k = Z.touch(x[i], y[i]); if (k < .45) continue; const [nx, ny, bx, by] = Z.out(), deep = Math.min(.9, k - .4) * .5 * h; x[i] += nx * deep * 1.2; y[i] += ny * deep * 1.2; px[i] += nx * deep * 1.2; py[i] += ny * deep * 1.2; const q = (ux[i] - bx) * nx + (uy[i] - by) * ny; if (q < 0) { const J = -1.35 * q; ux[i] += nx * J; uy[i] += ny * J; x[i] += nx * J * h; y[i] += ny * J * h; heat[i] = Math.min(1.3, heat[i] + J * .25); still[i] = 0; } }
     // who is near whom
     start.fill(0); for (let i = 0; i < n; i++) { if (!on[i]) continue; const c = Math.max(0, Math.min(ch - 1, (y[i] + this.oy) / B | 0)) * cw + Math.max(0, Math.min(cw - 1, (x[i] + this.ox) / B | 0)); at[i] = c; start[c + 1]++; } for (let c = 0; c < cw * ch; c++) start[c + 1] += start[c]; for (let i = n - 1; i >= 0; i--) if (on[i]) item[--start[at[i] + 1]] = i;
     // (counted from behind, each cell now begins one place on)

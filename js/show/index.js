@@ -46,6 +46,7 @@ import { Fireworks, Rockets, Paper } from './fireworks.js';
 import { Shadows, Lamp, Plates, Three, Cars } from './shadows.js';
 import { Voyage, Stream, Veil, Planet, Spiral } from './voyage.js';
 import { Rig, Beams, Lasers, Strings, Screen, Scanner, Jets } from './rig.js';
+import { Echoes, Exposure, Steps } from './trails.js';
 import { Alive } from '../alive/index.js';
 export const SHOW = [
   { id: 'breach', kind: Breach, name: 'Breach', note: 'The wall cracks along its own lines, bursts open on a furnace of light, and flies back together' },
@@ -166,4 +167,7 @@ export const SHOW = [
   { id: 'klang', kind: SoundFigures, name: 'Sound figures', note: 'Fine sand on a wall that rings. It gathers where the wall stands still, in lines that bend round your real things, and every chord has another figure. Put a finger on it, and the nearest line comes over to you' },
   { id: 'strung', kind: PianoStrings, name: 'Piano strings', note: 'Strings hang between your real things like in a piano, long ones for low notes and short ones for high. Each note swings its own, and the light runs down into your shelf. Draw your hand across them' },
   { id: 'tape', kind: TapeLoop, name: 'Tape loop', note: 'A loop of tape runs over rollers and round your real things. Every note is written on it as light and comes round again, a little weaker: an echo that one can see. Take hold of it, pull, and let it spring back' },
+  { id: 'echoes', kind: Echoes, name: 'Echoes', note: 'Whoever walks through the light leaves their outline behind, again and again, and every one opens outward like a ring on water. With nobody there, the last one walks by once more' },
+  { id: 'exposure', kind: Exposure, name: 'Long exposure', note: 'As if a shutter stayed open: whoever moves through the light draws threads of it behind them, which curl away along your real edges, and sparks that land on your ledges' },
+  { id: 'steps', kind: Steps, name: 'In your steps', note: 'Flowers of light open wherever somebody has passed, a breath later, and close again one by one' },
 ];
