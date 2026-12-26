@@ -14,6 +14,7 @@ import { FastWater, Rapids, RacingEdges, UnderWater, Waterfall } from './fast.js
 import { MirrorFloor, LitFloor, StarLens, Mirrors } from './floor.js';
 import { LastSet, Curls, Spotlight, Tables, Brushes } from './last.js';
 import { PlayerOne, BigPixels, RasterBars, FallingBlocks, OnePixel } from './pixels.js';
+import { BlackIce, CrackedIce, Beneath, FrozenBreath } from './ice.js';
 import { Raking, RakedSand, TwoRulers, Pearls } from './phase.js';
 import { Silk } from './silk.js';
 import { Dominoes } from './domino.js';
@@ -170,4 +171,8 @@ export const SHOW = [
   { id: 'echoes', kind: Echoes, name: 'Echoes', note: 'Whoever walks through the light leaves their outline behind, again and again, and every one opens outward like a ring on water. With nobody there, the last one walks by once more' },
   { id: 'exposure', kind: Exposure, name: 'Long exposure', note: 'As if a shutter stayed open: whoever moves through the light draws threads of it behind them, which curl away along your real edges, and sparks that land on your ledges' },
   { id: 'steps', kind: Steps, name: 'In your steps', note: 'Flowers of light open wherever somebody has passed, a breath later, and close again one by one' },
+  { id: 'blackice', kind: BlackIce, name: 'Black ice', note: 'Your wall is a lake that froze so clear it looks like nothing. Something very large moves under it and the ice bends with the bass, cracks race from one real thing to the next with the hats, and the tune leaves bubbles in it. Made with Black Ice' },
+  { id: 'fractures', kind: CrackedIce, name: 'Fractures', note: 'Cracks set out from your real edges, fork, and stop where they come to the next one. Each is a wall of white glass that goes down into the dark. Then they heal' },
+  { id: 'beneath', kind: Beneath, name: 'Something beneath', note: 'A slow light, very large, under a sheet of dark ice. It comes up with the bass, the whole sheet swells, and your real things catch its light from below' },
+  { id: 'breath', kind: FrozenBreath, name: 'Frozen breath', note: 'Every note is a bubble that froze on its way up: flat round panes, one above another, in the free places between your real things' },
 ];
