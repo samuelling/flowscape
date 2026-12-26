@@ -13,6 +13,8 @@ export class Ear {
     const ac = kind === 'off' ? null : await this.ctx(); let stream = null;
     if (kind === 'mic') stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     if (kind === 'tab') { stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { suppressLocalAudioPlayback: false } }); if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); throw new Error('noaudio'); } }
+    // two pieces are hardly ever in the same key, so the old one makes room quickly
+    if (this.score && this.src?.gain) this.src.gain.setTargetAtTime(0, this.ac.currentTime, .16);
     this.stop(); this.kind = kind; this.max = [.02, .02, .02, .02]; if (kind === 'off') return;
     if (stream) { this.stream = stream; this.src = ac.createMediaStreamSource(stream); this.src.connect(this.an); stream.getAudioTracks()[0].onended = () => { this.stop(); this.onend?.(); }; }
     if (kind === 'song') { const a = this.audio = new Audio(URL.createObjectURL(file)); a.loop = true; this.src = ac.createMediaElementSource(a); this.src.connect(this.an); this.src.connect(this.out); await a.play(); }

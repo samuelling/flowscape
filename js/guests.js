@@ -6,7 +6,7 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="5.
 
 export class Guests {
   // a: what the app lends: S, E(), room(), look, set, render, toast, h, back, esc, eyes(), cam, open(), seeing(), byPhone(), afar, stop(), overlay(on, say, frac)
-  constructor(a) { this.a = a; this.busy = false; this.off_ = false; this.stopped = ''; }
+  constructor(a) { setInterval(() => this.peek(), 160); this.a = a; this.busy = false; this.off_ = false; this.stopped = ''; }
   get C() { const C = this.a.E()?.company; return C?.ready ? C : null; }
   get on() { return !!this.C && !this.off_; }
   picture() { return ICON; }
@@ -35,12 +35,15 @@ export class Guests {
   follow(step) { const C = this.C; if (!C || this.busy) return; if (['light', 'eye', 'scan', 'hello', 'place', 'play'].includes(step) || this.a.S.mode !== 'exhibit') { this.stop(); C.k = 0; return; } C.on = !this.off_ && ['flow', 'music'].includes(step); }
   leave(id) { this.a.set({ leave: id }); this.a.render(); }
 
+  sees() { return { still: 'The camera has stopped sending pictures. Press Learn the empty wall again.', somebody: 'It sees somebody. Green is what it takes for a person or their shadow.', dark: 'This scene is so dark that it can hardly see anybody. A brighter scene helps, or a lamp in the room.', empty: 'It sees the empty wall. Whoever steps in front of it turns green here.' }[this.C.state]; }
+  peek() { const cv = document.getElementById('whosee'); if (!cv || !this.on || document.hidden) return; this.C.show(cv); const e = document.getElementById('whosay'), s = this.ready ? this.sees() : ''; if (e && e.textContent !== s) e.textContent = s; }
   card() {
     const { a } = this, on = this.on, id = a.leave(), p = a.S.pretend; return a.back('Your show') + a.h('People in the light', a.dimmed(), on ? `<p class="state ok">${!this.ready ? 'Watching the show on the empty wall for three more seconds.' : p ? 'A pretend visitor walks through every now and then.' : 'Walk through the light.'}</p>` : `<p>${p ? 'A pretend visitor walks through the light of this practice room, and the exhibit builds on them.' : 'Whoever walks through the light, or puts a hand in it, becomes a part of the exhibit. It parts round them and builds on the way they move.'}</p>`,
+      on && !p ? '<canvas id="whosee" width="160" height="90" role="img" aria-label="What the camera sees"></canvas><p class="small" id="whosay" role="status"></p>' : '',
       `<h3>What they leave behind</h3><div class="tiles two">${LEAVE.map(([v, n]) => `<button class="tile ${id === v ? 'lit' : ''}" data-leave="${v}" aria-pressed="${id === v}">${v ? `<img src="img/scene/${v}.jpg" alt="" loading="lazy">` : `<span class="noleave">${ICON}</span>`}<b>${n}</b></button>`).join('')}</div><p class="small" role="status">${LEAVE.find(l => l[0] === id)[2]}</p>`,
       on ? '' : p ? '' : `<h3>Which camera</h3>${a.eyes()}<p class="small">It has to see nearly all of the light. First it looks at the empty wall for about ten seconds, so step aside.</p>`,
       `<div class="row">${on ? '<button class="alt" data-a="noguests">Stop</button><button class="alt" data-a="guests">Learn the empty wall again</button>' : `<button class="go" data-a="guests">${p ? 'Send somebody in' : 'Let them in'}</button>`}</div>`,
       p ? '' : '<p class="small">The camera’s picture stays on this computer. Nothing is recorded: it keeps some twenty seconds of outlines, to let the last visitor walk by once more, and forgets them with the page.</p>');
   }
-  board() { const id = this.a.leave(), on = this.on; return [{ kind: 'head', name: 'People in the light' }, { kind: 'say', now: this.busy ? 'Looking at the empty wall. Please step aside.' : on ? 'Walk through the light.' : 'The camera watches, and the exhibit builds on whoever moves. Step aside while it learns the empty wall.' }, { kind: 'go', items: [on ? { id: 'noguests', name: 'Stop', do: () => { this.stop(); this.a.render(); } } : { id: 'guests', name: 'Let them in', do: () => this.start() }] }, { kind: 'grid', id: 'leave', cols: 2, items: LEAVE.map(([, n], i) => [i, n]), now: [LEAVE.findIndex(l => l[0] === id)], do: i => LEAVE[i] && this.leave(LEAVE[i][0]) }]; }
+  board() { const id = this.a.leave(), on = this.on; return [{ kind: 'head', name: 'People in the light' }, { kind: 'say', now: this.busy ? 'Looking at the empty wall. Please step aside.' : on ? this.a.S.pretend || !this.ready ? 'Walk through the light.' : this.sees() : 'The camera watches, and the exhibit builds on whoever moves. Step aside while it learns the empty wall.' }, { kind: 'go', items: [on ? { id: 'noguests', name: 'Stop', do: () => { this.stop(); this.a.render(); } } : { id: 'guests', name: 'Let them in', do: () => this.start() }] }, { kind: 'grid', id: 'leave', cols: 2, items: LEAVE.map(([, n], i) => [i, n]), now: [LEAVE.findIndex(l => l[0] === id)], do: i => LEAVE[i] && this.leave(LEAVE[i][0]) }]; }
 }
