@@ -36,7 +36,7 @@ const SPARK_F = `in vec2 q; in vec4 c; out vec4 o; void main(){ float x=max(0.,a
 export class Stage {
   constructor(e) { this.e = e; this.G = e.gl; this.g = e.gl.g; this.P = {}; this.on = new Map(); this.q = 1; this.ms = 12; this.since = 26; this.wind = 0; this.ago = 99; this.vao = this.g.getParameter(this.g.VERTEX_ARRAY_BINDING); this.prog('copy', COPY); }
   static early = [[COPY], [DOWN], [UP], [SPARK_F, SPARK_V]];
-  close() { for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); this.G.free(this.lines?.B?.tex); this.G.free(this.lines?.F?.tex); this.G.free(this.lines?.O?.tex); return null; }
+  close() { this.B?.free(); this.B = null; for (const s of this.on.values()) s.free?.(); for (const k of ['wall', 'c', 'b1', 'b2', 'b3', 'b4', 'dots']) this.G.free(this[k]); this.G.free(this.lines?.B?.tex); this.G.free(this.lines?.F?.tex); this.G.free(this.lines?.O?.tex); return null; }
   prog(name, fs, vs) { return (this.G.made ||= {})[name] ||= this.G.prog(fs, vs); }   // kept with the canvas, so coming back costs nothing
   // the wall, as this needs it
   meet() {
@@ -97,12 +97,15 @@ export class Stage {
     const keep = new Set(on.map(o => o[0])); for (const [C, x] of this.on) if (!keep.has(C)) { x.free?.(); this.on.delete(C); }
     g.bindFramebuffer(g.FRAMEBUFFER, this.c.f); g.viewport(0, 0, w, h); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
     for (const [C, k, inn] of on) { let x = this.on.get(C); if (!x) { if (C.early && e.patient && !this.G.ready(C.early)) continue; this.on.set(C, x = new C(this)); } x.step?.(st, dt, M); U.uK = k * inn * inn * (3 - 2 * inn); x.draw(U, this.c); }
-    this.plain(); this.glow(); if (!into) return; if (beneath !== undefined) G.draw(this.prog('copy', COPY), into, into.w, into.h, beneath ? { uSrc: e.vid, uTx: [1 / into.w, 1 / into.h], uGain: beneath, uPow: 2.2, uFit: e.vidAsp > e.asp ? [e.asp / e.vidAsp, 1] : [1, e.vidAsp / e.asp] } : { uSrc: e.none, uTx: [1 / into.w, 1 / into.h], uGain: 0, uPow: 1, uFit: [1, 1] });
-    this.add(); G.draw(this.prog('copy', COPY), into, into.w, into.h, { uSrc: this.c, uTx: [1 / into.w, 1 / into.h], uGain: 1, uPow: 1, uFit: [1, 1] }); this.plain();
+    this.plain(); this.glow(); if (!into) return; this.sheer(true);
+    if (beneath !== undefined && beneath) G.draw(this.prog('copy', COPY), into, into.w, into.h, { uSrc: e.vid, uTx: [1 / into.w, 1 / into.h], uGain: beneath, uPow: 2.2, uFit: e.vidAsp > e.asp ? [e.asp / e.vidAsp, 1] : [1, e.vidAsp / e.asp] });
+    if (on.length) { this.add(); G.draw(this.prog('copy', COPY), into, into.w, into.h, { uSrc: this.c, uTx: [1 / into.w, 1 / into.h], uGain: 1, uPow: 1, uFit: [1, 1] }); this.plain(); } this.sheer(false);
   }
+  // the fourth channel of the picture says how much of what lies under it is hidden, and the scenes hide nothing
+  sheer(on) { this.g.colorMask(true, true, true, !on); }
   add() { const g = this.g; g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } plain() { const g = this.g; g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.bindVertexArray(this.vao); }
   // light spills a little from whatever is bright
-  glow() { const { G } = this, L = [this.c, this.b1, this.b2, this.b3, this.b4]; for (let i = 1; i < 5; i++) G.draw(this.prog('down', DOWN), L[i], L[i].w, L[i].h, { uSrc: L[i - 1], uTx: [1 / L[i].w, 1 / L[i].h], uPx: [.5 / L[i - 1].w, .5 / L[i - 1].h].map(v => v * 1.6), uCut: i === 1 ? .8 : 0 }); this.add(); for (let i = 4; i > 0; i--) G.draw(this.prog('up', UP), L[i - 1], L[i - 1].w, L[i - 1].h, { uSrc: L[i], uTx: [1 / L[i - 1].w, 1 / L[i - 1].h], uPx: [1 / L[i].w, 1 / L[i].h], uGain: i === 1 ? .30 * Math.min(1.8, this.e.s.glow) : .72 }); this.plain(); }
+  glow(cut = .8) { const { G } = this, L = [this.c, this.b1, this.b2, this.b3, this.b4]; for (let i = 1; i < 5; i++) G.draw(this.prog('down', DOWN), L[i], L[i].w, L[i].h, { uSrc: L[i - 1], uTx: [1 / L[i].w, 1 / L[i].h], uPx: [.5 / L[i - 1].w, .5 / L[i - 1].h].map(v => v * 1.6), uCut: i === 1 ? cut : 0 }); this.add(); for (let i = 4; i > 0; i--) G.draw(this.prog('up', UP), L[i - 1], L[i - 1].w, L[i - 1].h, { uSrc: L[i], uTx: [1 / L[i - 1].w, 1 / L[i - 1].h], uPx: [1 / L[i].w, 1 / L[i].h], uGain: i === 1 ? .30 * Math.min(1.8, this.e.s.glow) : .72 }); this.plain(); }
   // D: x, y, streak x, streak y, r, g, b, size/.1 (below 1) for each spark
   sparks(D, n, tgt, U) { if (!n) return; const { G, g } = this, row = 512, h = Math.ceil(n / row); if (!this.dots || this.dots.h < h) { G.free(this.dots); this.dots = G.tex({ w: row * 2, h: Math.max(h, 4), ifmt: 'RGBA32F', filter: 'NEAREST' }); } g.bindTexture(g.TEXTURE_2D, this.dots.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, row * 2, h, g.RGBA, g.FLOAT, D.subarray(0, row * 8 * h)); this.add(); G.bind(this.prog('sparks', SPARK_F, SPARK_V), tgt, tgt.w, tgt.h, { ...U, uDots: this.dots, uRow: row }); g.drawArrays(g.TRIANGLES, 0, n * 6); }
 }

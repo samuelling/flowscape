@@ -10,6 +10,8 @@ import { Figures, KIND } from './figures.js';
 import './builds.js';
 import { Stage } from './show/stage.js';
 import { SHOW } from './show/index.js';
+import { Beyond, sides } from './show/beyond.js';
+import { GOES } from './show/beyonds.js';
 import { PALETTES, INK } from './palettes.js';
 
 export const SCENES = [
@@ -60,7 +62,7 @@ const NOINK = new Float32Array(9), hex = h => [1, 3, 5].map(i => (parseInt(h.sli
 
 export const DEFAULTS = {
   layers: { 26: 1 }, palette: 'Night chapel', speed: 1, scale: 1, relief: 1, flip: false, edges: .5,
-  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, ring: true,
+  brightness: 1, gamma: 1, comp: 0, hush: .6, reveal: .6, trail: 1, build: 1, stars: 1, glow: 1, react: 1, nudgeX: 0, nudgeY: 0, zoom: 1, feather: .35, outside: 0, drift: false, driftEvery: 75, every: 42, follow: true, stir: 1, ring: true, roof: 'auto', ground: 'auto',
 };
 
 const NOISE = `
@@ -250,7 +252,7 @@ vec3 figs(vec2 u,vec2 p,vec3 n,float h){ vec3 A=mix(lift(uPal[2]),vec3(1.,.84,.6
 vec3 inked(vec3 c){ float pk=max(c.r,max(c.g,c.b)); if(pk<=0.) return c; float l=mix(dot(c,vec3(.30,.56,.14)),pk,.45),w=smoothstep(.45,1.25,l); vec3 a; if(uInkHow<1.5) a=mix(mix(uInk[0],uInk[1],smoothstep(.02,.40,l)),uInk[2],w); else if(uInkHow<2.5) a=mix(mix(uInk[0],uInk[1],smoothstep(-.34,.52,(c.r+.25*c.g-c.b*1.1)/pk)),uInk[2],w*.85); else a=mix(uInk[2],uInk[1],smoothstep(.18,.50,(c.r-max(c.g,c.b))/pk)); return a*l*1.06; }
 void main(){ Spot s=spot(); vec2 u=s.u,p=s.p,at=s.at,p0=s.p0,D=s.D; vec4 hd=s.hd; float h=s.h; vec3 n=s.n;
   vec3 c=vec3(0); if(uSumOn>.5) c=texelFetch(uSum,ivec2(gl_FragCoord.xy),0).rgb;   // every layer is light, so layers simply add
-  if(uPic>.5) c+=texture(uVid,u).rgb;   // clouds, made ready beforehand
+  if(uPic>.5){ vec4 v=texture(uVid,u); c=c*(1.-clamp(v.a,0.,1.))+v.rgb; }   // made ready beforehand: the big scenes, and a ceiling or a floor that hides what is under it
   if(uFigOn>.001){ vec2 g=uHandOn>.01?p0+D*uBend:p; c+=figs(g/vec2(uAsp,1.)+.5,g,n,h)*uFigOn; }   // what is alive keeps more of its shape than what is only drawn
   if(uHandOn>.01){ vec4 l=hand(at,p0,n,D,hd); c=c*l.a+l.rgb; }
   if(uInkK>.002) c=mix(c,inked(c),uInkK); vec4 skin=texture(uTint,at); float m=skin.a; float lo=.5-uFeather*.5; m=smoothstep(lo,lo+uFeather+.02,m); m=mix(uOut,1.,m)*smoothstep(.2,.8,s.on);
@@ -303,7 +305,7 @@ export class Engine {
   }
   size() { return { width: this.canvas.width, height: this.canvas.height }; }
   setSurface(s) {
-    this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['surf', 'photo', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
+    this.hand?.free(); this.hand = null; this.flat(); if (this.stage) this.stage = this.stage.close(); const G = this.gl; for (const k of ['low', 'surf', 'photo', 'mask', 'skin', 'warp', 'd0', 'd1', 'r0', 'r1', 't0', 't1', 's0', 's1', 'a0', 'a1', 'fig', 'bub', 'm0', 'm1', 'cl']) { G.free(this[k]); this[k] = null; }
     this.surface = s; this.ident = !!s.ident; this.asp = s.aspect;
     const f = s.fine || s; this.surf = G.tex({ w: f.mw, h: f.mh, ifmt: 'RGBA16F', data: f.surf }); this.photo = G.tex({ w: f.mw, h: f.mh, data: f.photo });
     this.maskTex(s); this.warp = G.tex({ w: s.gw, h: s.gh, ifmt: 'RGBA32F', data: s.warp, filter: 'NEAREST' });
@@ -469,7 +471,7 @@ export class Engine {
       const C = M.code; let live = 0; if (this.uses(14) && C) { C.camsOn([960, Math.round(960 / this.asp)]); if (C.cams) { live = C.cams.frame(dt); if (live) G.image(this.cams, C.canvas); } } else if (C?.cams) C.camsOff(); this.camK += ((live ? 1 : 0) - this.camK) * Math.min(1, dt * .5);
     } else if (M.code?.cams) M.code.camsOff();
     const v = this.video; if (this.uses(6) && v && v.readyState >= 2) { G.image(this.vid, v); this.vidAsp = v.videoWidth / v.videoHeight; }
-    let cloudy = false; if (this.dawn) cloudy = this.daybreak(sm, cloudy); if (this.guest || SHOWS.some(i => this.uses(i))) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
+    let cloudy = false; if (this.dawn) cloudy = this.daybreak(sm, cloudy); this.far = this.guest ? null : this.beyond(); if (this.guest || SHOWS.some(i => this.uses(i)) || this.far) cloudy = this.show(dt, st, sm, M, cloudy); else if (this.stage) this.stage = this.stage.close();
     const { width: w, height: h } = this.canvas, U = {
       uRes: [w, h], uGrid: [S.gw, S.gh], uCen: this.cen, uNudge: [-s.nudgeX, -s.nudgeY], uTx: [1 / S.mw, 1 / S.mh], uWarp: this.warp, uSharp: S.sharp || 0, uSurf: this.surf, uTint: this.skin, ...(H ? H.uniforms() : { uHand: this.none, uHandOn: 0 }), uSoft: this.softness(), uBend: fsum ? [...BUILDS].reduce((a, i) => a + (on[i] || 0), 0) / fsum * .62 + .38 : .38,
       uDye: this.d0, uRd: this.r0, uBub: this.bub, uVid: this.guest ? this.stage.c : cloudy ? this.cl : this.vid, uPic: cloudy ? 1 : 0, uLay: this.lay, uIn: this.inn, uCr: this.crMix || 0, uFigOn: this.figOn, uT: this.t, uAsp: this.asp, uScale: s.scale, uRelief: rel, uPal: pal,
@@ -478,24 +480,35 @@ export class Engine {
     };
     // the washes and the fractals first, each on top of the others
     const L = Object.keys(RAW).map(Number).filter(i => this.lay[i] * this.inn[i] >= .001 && !(i === 6 && cloudy) && this.has(i)); U.uSumOn = L.length ? 1 : 0; U.uSum = this.none;
-    if (L.length) { if (this.sum?.w !== w || this.sum.h !== h) { G.free(this.sum); this.sum = G.target({ w, h, ifmt: 'RGBA16F', filter: 'NEAREST' }); } const g = G.g; U.uSum = this.none; L.forEach((i, k) => { if (k === 1) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } G.draw(this.P['light' + i] ||= G.prog(LIGHT[i]), this.sum, w, h, U); }); g.disable(g.BLEND); U.uSum = this.sum; } else if (this.sum) { G.free(this.sum); this.sum = null; }
+    if (L.length) { if (this.sum?.w !== w || this.sum.h !== h) { G.free(this.sum); this.sum = G.target({ w, h, ifmt: 'RGBA16F', filter: 'NEAREST' }); } const g = G.g; U.uSum = this.none; L.forEach((i, k) => { if (k === 1) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } G.draw(this.P['light' + i] ||= G.prog(LIGHT[i]), this.sum, w, h, U); }); if (this.stage?.B?.mirrors) { const a = 480, b = Math.round(480 / this.asp), V = { ...U, uRes: [a, b], uIdent: 1, uZoom: 1, uNudge: [0, 0], uHandOn: 0 }; if (this.low?.h !== b) { G.free(this.low); this.low = G.target({ w: a, h: b, ifmt: 'RGBA16F' }); } g.disable(g.BLEND); L.forEach((i, k) => { if (k === 1) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } G.draw(this.P['light' + i], this.low, a, b, V); }); } g.disable(g.BLEND); U.uSum = this.sum; } else { if (this.sum) { G.free(this.sum); this.sum = null; } if (this.low) { G.free(this.low); this.low = null; } }
     G.draw(this.P.fin, null, w, h, U);
   }
   // The light of Ascent, laid over the clouds if there are any
   daybreak(sm, over) {
     const G = this.gl, g = G.g, s = this.s, S = this.surface, D = this.dawn; this.pane(); if (this.inkT?.w !== D.w || this.inkT?.h !== D.h) { G.free(this.inkT); this.inkT = G.tex({ w: D.w, h: D.h, data: D.bytes }); } else { g.bindTexture(g.TEXTURE_2D, this.inkT.t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, D.w, D.h, g.RGBA, g.UNSIGNED_BYTE, D.bytes); }
-    if (over) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); }
+    this.wipe(); g.colorMask(true, true, true, false);
     G.draw(this.P.dawn ||= G.prog(DAY), this.cl, this.cl.w, this.cl.h, { ...D.uniforms(), uSurf: this.surf, uField: this.inkT, uVid: this.vid, uTx: [1 / this.cl.w, 1 / this.cl.h], uSt: [1 / S.mw, 1 / S.mh], uHub: this.hub, uT: this.t, uAsp: this.asp, uRelief: sm.uRelief, uPal: sm.uPal, uHush: s.hush, uReveal: s.reveal, uK: this.lay[ASCENT], uIn: this.inn[ASCENT], uKv: !over && this.uses(6) ? this.lay[6] * this.inn[6] : 0, uVidAsp: this.vidAsp });
-    if (over) g.disable(g.BLEND); return true;
+    g.colorMask(true, true, true, true); return true;
   }
   // the big scenes, laid over whatever is already there
-  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!sm.uLayA) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); return true; }
+  show(dt, st, sm, M, over) { if (this.guest) { (this.stage ||= new Stage(this)).frame(dt, st, sm, M, [[this.guest, 1, 1]], null); return true; } this.pane(); if (!over) this.wipe(); if (!sm.uLayA) this.hear(dt); (this.stage ||= new Stage(this)).frame(dt, st, sm, M, SHOWS.filter(i => this.uses(i)).map(i => [SHOW[i - 26].kind, this.lay[i], this.inn[i]]), this.cl, over ? undefined : this.uses(6) ? this.lay[6] * this.inn[6] : 0); if (this.far) { const S = this.stage; (S.B ||= new Beyond(S)).frame(dt, st, M, S.U, this.far, this.cl); } return true; }
   // how far what is showing lets itself be carried off by a hand: a class in js/show that is held fast somewhere says so with `static soft`
   softness() { let a = 0, b = 0; this.lay.forEach((v, i) => { const w = v * this.inn[i]; if (w > .001) { b += w; a += w * (SHOW[i - 26]?.kind.soft ?? 1); } }); return b ? a / b : 1; }
   // hand the whole wall to somebody else: a class like those in js/show, which is told of every frame and draws it. Nothing takes it back
   host(guest) { if (this.stage) this.stage = this.stage.close(); this.guest = guest; if (guest) this.mode = 'play'; }
   // let everything loose, wherever it has got to
   go(x, y, size) { this.stage?.go(x, y, size); }
+  wipe() { const g = this.gl.g; g.bindFramebuffer(g.FRAMEBUFFER, this.cl.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); }
+  // What goes with the scene that leads (GOES). Where it could be one thing or another it is drawn by lot, and drawn again when something has broken open, though not all the time
+  goes(side) {
+    let top = -1, m = 0; for (const i of this.order) { const v = this.s.layers[i] || 0; if (v > 0 && v >= m && this.has(i)) { m = v; top = i; } } const G = GOES[SCENES[top]?.id], L = this.lot ||= { top: -1, at: 0 }; if (!G) return ''; const ago = this.stage?.ago ?? 99;
+    if (L.top !== top || (ago < L.ago - 1 && this.t - L.at > 70)) { L.top = top; L.at = this.t; const pick = (q, was) => { const o = q.length > 1 && was !== undefined ? q.filter(v => v !== was) : q; return Math.random() < .62 ? q[0] : o[Math.random() * o.length | 0]; }; const was = L.roof + L.ground; L.roof = pick(G.roof, L.roof); L.ground = pick(G.ground, L.ground); if (L.roof + L.ground !== was) setTimeout(() => this.onfar?.()); } L.ago = ago; return L[side];
+  }
+  // What the ceiling opens to and what the floor turns into, where the scan has them: what somebody chose, or what goes with whatever is on. Nothing at all where neither is there
+  beyond() {
+    const S = this.surface, has = this.sided?.S === S ? this.sided : (this.sided = { S, ...sides(S) }), one = side => { if (!has[side].length) return ''; const v = this.s[side] || 'auto'; return v === 'same' ? '' : v !== 'auto' ? v : this.goes(side); }; if (!has.roof.length && !has.ground.length) return null;
+    const roof = one('roof'), ground = one('ground'), B = this.stage?.B; return roof || ground || B?.on.roof.length || B?.on.ground.length ? { roof, ground } : null;
+  }
   pane() { if (this.cl) return; const G = this.gl, S = this.surface, w = Math.min(1280, Math.max(960, S.fine?.mw || S.mw)), h = Math.round(w / this.asp); this.cl = G.target({ w, h, ifmt: 'RGBA16F' }); }
   start(maxFps = 60) {
     const w = this.canvas.ownerDocument.defaultView; let last = performance.now(); this.running = true;

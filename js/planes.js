@@ -25,7 +25,7 @@ export function cellsOf(dec, rel = heights(dec)) {
 export { dot, cross, unit, len, gauss, slope };
 export const trace = [];   // what was considered last, for the tests
 export function findRoom(dec, rel = heights(dec)) { trace.length = 0;
-  const C = cellsOf(dec, rel); if (!C) return null; const { w, h, S, gw, gh, n, cu, cv, cd, ck, ok, mean, live } = C, { px, py, projW, projH } = dec, valid = dec.valid; let H = C.H.map(r => r.slice()), E = C.E.slice(), seed = 11; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  const C = cellsOf(dec, rel); if (!C) return null; const { w, h, S, gw, gh, n, cu, cv, cd, ck, ok, mean, live } = C, { px, py, projW, projH } = dec, valid = dec.valid, H0 = C.H, E0 = C.E; let seed = 11; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   const span = percentile(live.map(j => Math.abs(cd[j] * ck[j])), .97, 1); if (!(span > 5)) return null;                                        // nothing stands far enough off the largest wall to be another one
   const tol = Math.max(1.2, Math.min(14, span * .055)), off = (P, j) => Math.abs(cd[j] - P[0] * cu[j] - P[1] * cv[j] - P[2]) * ck[j], lab = new Int8Array(n).fill(-1), walls = [];
   for (let k = 0; k < 8; k++) {
@@ -53,7 +53,10 @@ export function findRoom(dec, rel = heights(dec)) { trace.length = 0;
   if (!folds.length) return null;
   // Everything joined to the largest pair is the room. Seen from inside, the nearest slope always wins; seen from outside, the farthest: either way each wall is where it beats all the others
   folds.sort((p, q) => q.both - p.both); const way = f => f.s, inn = way(folds[0]), room = [folds[0].a, folds[0].b], join = [folds[0]]; for (let go = true; go;) { go = false; for (const f of folds) if (!join.includes(f) && way(f) === inn && (room.includes(f.a) || room.includes(f.b))) { join.push(f); for (const k of [f.a, f.b]) if (!room.includes(k)) room.push(k); go = true; } }
-  room.sort((a, b) => walls[b].n - walls[a].n); if (room.length > 4) room.length = 4; const P = room.map(k => walls[k].P), which = (u, v) => { let b = 0, m = -1e9; for (let k = 0; k < P.length; k++) { const x = inn * (P[k][0] * u + P[k][1] * v + P[k][2]); if (x > m) { m = x; b = k; } } return b; };
+  room.sort((a, b) => walls[b].n - walls[a].n);
+  // All of them, if they make a room together. A bay window has corners that point the wrong way for that, and then it is the largest few
+  for (let c = Math.min(8, room.length); c > 1; c--) { const r = settle(room.slice(0, c)); if (r) return r; } return null;
+  function settle(room) { let H = H0.map(r => r.slice()), E = E0.slice(); const P = room.map(k => walls[k].P), which = (u, v) => { let b = 0, m = -1e9; for (let k = 0; k < P.length; k++) { const x = inn * (P[k][0] * u + P[k][1] * v + P[k][2]); if (x > m) { m = x; b = k; } } return b; };
   // Now all of it again at full care: one rule for the first wall, one direction, and a slope for each of the others, moved together until every point lands
   const pick = [], order = live.filter(j => mean[j]); for (let t = order.length - 1; t > 0; t--) { const q = rnd() * (t + 1) | 0; [order[t], order[q]] = [order[q], order[t]]; } for (const j of order) { if (pick.length > 6500) break; const k = room.indexOf(lab[j]), q = mean[j]; if (k >= 0 && which(q[0], q[1]) === k) pick.push([...q, k]); } if (pick.length < 200) return null;   // a patch at a time, which is steadier than a point at a time
   { const p0 = P[0].slice(); for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) H[r][c] += E[r] * p0[c]; const z = H[2][2]; H = H.map(r => r.map(x => x / z)); for (let k = 0; k < P.length; k++) P[k] = P[k].map((x, c) => (x - p0[c]) / z); }
@@ -70,7 +73,7 @@ export function findRoom(dec, rel = heights(dec)) { trace.length = 0;
   const lens = measure(out, w / h, projH / projW); if (!lens) return null; Object.assign(out, lens);
   // The angle has to look like a room's. Two shelves at different depths, or a curtain, are left alone
   const flatish = k => Math.abs(unit(out.N[k])[1]) > .62; out.folds = out.folds.filter(f => (f.deg = angle(out.N[f.a], out.N[f.b])) > 28 && f.deg < 152); const upright = out.folds.some(f => !flatish(f.a) && !flatish(f.b)); out.folds = out.folds.filter(f => !flatish(f.a) && !flatish(f.b) ? Math.min(out.share[f.a], out.share[f.b]) > .06 : Math.min(out.share[f.a], out.share[f.b]) > .09 && f.touch > (upright ? .3 : .52)); if (!out.folds.length) return null; const kept = new Set([out.folds[0].a]); for (let go = true; go;) { go = false; for (const f of out.folds) if (kept.has(f.a) !== kept.has(f.b)) { kept.add(f.a); kept.add(f.b); go = true; } } if (kept.size < 2) return null; if (kept.size < m) { const K = [...kept].sort((a, b) => a - b); out.P = K.map(k => out.P[k]); out.N = K.map(k => out.N[k]); out.share = K.map(k => out.share[k]); out.folds = out.folds.filter(f => kept.has(f.a) && kept.has(f.b)).map(f => ({ ...f, a: K.indexOf(f.a), b: K.indexOf(f.b) })); out.m = K.length; }
-  Object.assign(out, { w, h }); const L = lay(out, i => valid[i]); if (L) L.raw = rawOf(dec, L); return L;
+  Object.assign(out, { w, h }); const L = lay(out, i => valid[i]); if (L) L.raw = rawOf(dec, L); return L; }
 }
 // what the first wall's rule leaves over at every point of the camera's picture
 export function rawOf(dec, { H, E }) { const { w, h, px, py, valid, projW, projH } = dec, S = projW / 2, o = new Float32Array(w * h); for (let i = 0; i < w * h; i++) if (valid[i]) { const u = (i % w + .5) / w * 2 - 1, v = ((i / w | 0) + .5) / h * 2 - 1, [x, y, W] = at(H, u, v), a = px[i] / S - 1 - x, b = (py[i] - projH / 2) / S - y, p = E[0] - x * E[2], q = E[1] - y * E[2], g = (a * p + b * q) / (p * p + q * q); o[i] = g * W / (1 - g * E[2]); } return o; }

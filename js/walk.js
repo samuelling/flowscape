@@ -80,6 +80,7 @@ export class Lessons {
   constructor(a) { this.a = a; const S = a.store; this.L = [
     ['phone', 'Do it from the sofa', 'Your phone can be the remote, and point at the wall.', a.pair, () => a.remote.count > 0 || !!S.get('phones', 0) || a.phone],
     ['keep', 'Keep this wall', 'For a projector that stays put. Save the setup, and next time there is no scan.', a.keep, () => !!a.S.saved?.id, () => a.S.kind === 'real' && !a.S.pretend],
+    ['far', 'Open the ceiling, change the floor', 'Stars, snow or a golden dome overhead. Water or a dance floor underfoot.', a.far, () => ['roof', 'ground'].some(k => (a.look[k] || 'auto') !== 'auto'), () => a.S.mode === 'exhibit' && a.above().sides.length > 1],
     ['names', 'Bring your things to life', 'Tap a clock, a lamp or a vase, say what it is, and it wakes up with the music.', a.names, () => !!a.S.surface?.things?.length],
     ['shows', 'Put an exhibit together', 'Some music, a few effects, and when each of them is there.', () => a.exhibits(), () => !!S.get('exhibits', [])?.length],
     ['layers', 'Put a second scene on top', 'Scenes add up as light.', a.layers, () => a.lit().length > 1],

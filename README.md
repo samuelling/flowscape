@@ -18,7 +18,7 @@ After that the menu is **the show at a glance**: a scene, a sound and a look, ea
 
 `js/walk.js` is the path and the things to try. `store` keys: `walked`, `hub` (how often the menu was seen), `known`.
 
-Ten pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
+Eleven pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
 ## Exhibits, and your own
 
@@ -47,6 +47,40 @@ If not, the corners are pulled into place, a kind of keystoning in three dimensi
 It is there again at any time: Edit objects, then "Change the walls". What had a name, was put out or painted comes along to the new layout.
 
 `js/net.js` holds the drawing (points, seams, corners that hang from them) and everything worked out from it: `split` cuts the picture into areas, `solve` finds the plane of each and keeps neighbors joined along their seam, `settle` moves the points to where the planes really meet, `polish` refines all of it together, and `roomOf` finds lenses and angles and lays the walls flat. `sketch` makes the first drawing without help: down every plumb line it looks for the place where the ceiling stops and the wall begins, and joins those places into straight stretches with a bend between them. So a bay window with five walls and a ceiling comes out of a scan by itself, up to twelve surfaces in all. `js/seams.js` is the tool. The practice room **Bay window** is there to try it on.
+
+## Overhead and underfoot
+
+Where a scan has a ceiling or a floor, the walls keep the exhibit and those two open up. **Ceiling and floor** in Your show chooses, and so do the phone and the exhibit maker. On its first setting each goes with whatever is on: every scene names a ceiling and a floor that suit it (`GOES` in `js/show/beyonds.js`), some name two, and then chance decides, and after a drop it may be the other.
+
+| Ceiling | What it is |
+| --- | --- |
+| Open sky | Stars that turn slowly, and now and then one falls |
+| Northern lights | Curtains that hang in folds, brighter where they are seen edge on |
+| Falling snow | You look up into it. The flakes grow as they come down |
+| Rows of lamps | Light tubes that run with the beat and breathe when it is quiet |
+| Rain on a skylight | Drops leave rings on the panes, and water runs down over them |
+| Under the leaves | Five layers of leaves, and one bright place behind them |
+| Under water | The surface from below, with its net of light |
+| Rising sparks | They go up from the room into the dark |
+| Golden dome | A coffered dome that isn't there, with a disc of sun going round in it |
+| A slow fan | The shadows of its blades in lamplight and smoke |
+| Fireworks overhead | They go off high up and rain down |
+| Slipping lines | Two gratings, one above the other |
+| Rising lanterns | They drift up and away, smaller and smaller |
+| Big pixels | A board that runs towards you |
+
+| Floor | What it is |
+| --- | --- |
+| Still water | It mirrors the walls that really stand round it. Beats drop rings into it |
+| Dance floor | Lit tiles that follow the beat |
+| Embers | A dark crust with fire in the cracks |
+| Low mist | It takes the light of the walls, and a beat pushes it aside |
+| Fresh snow | Drifts that glitter |
+| Light through leaves | Round spots of sun that move with the wind |
+| A record | The whole floor turns, and the light lies in its grooves |
+| Polished stone | A mirror with gold lines let into it |
+
+`js/show/beyond.js` draws them as seen from where the camera stood: a sky by the way one looks, a dome by going through the ceiling until its far side, a mirror by sending the look on from the floor to the wall it meets. They are laid over the picture of the scenes just before it goes to the projector, and hide what is under them there. Things that hang from the ceiling or stand on the floor stay in front and keep the light of the scene. A ceiling that is all there is to a scan gets its sky behind the scene instead of over it. Each is one `look()` in `js/show/beyonds.js`; the list at the top of `beyond.js` says what it can use.
 
 ## Setups that are kept
 

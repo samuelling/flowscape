@@ -1,11 +1,12 @@
 // Whole exhibits: music and light that belong together.
 // The pieces written for FlowScape start with one tap, each with the light that was made for it. And anybody can put one together: some music, a few effects, how strong each of them is and when it is there, and the colors.
-// One is kept as { id, name, music, lay: [{ s, v, w }], tint, palette, own, bright, pace }. s: a scene, v: how strong, w: the parts of the music it is there in (none means all of them). js/pairing.js hangs it.
+// One is kept as { id, name, music, lay: [{ s, v, w }], tint, palette, own, bright, pace, roof, ground }. s: a scene, v: how strong, w: the parts of the music it is there in (none means all of them). js/pairing.js hangs it.
 import { SCENES } from './engine.js';
 import { SCORES } from './scores/index.js';
 import { PALETTES } from './palettes.js';
 import { lightOf } from './pairing.js';
 import { slide } from './board.js';
+import { rightly } from './above.js';
 
 export const PHASES = [['quiet', 'Quiet'], ['climb', 'Climb'], ['drop', 'Drop']];
 const AT = Object.fromEntries(SCENES.map((q, i) => [q.id, i])), NOT = ['video', 'codered', 'none'], MOST = 8, IDS = PHASES.map(q => q[0]), num = (v, a, b, d) => Number.isFinite(+v) && v !== null ? Math.max(a, Math.min(b, +v)) : d;
@@ -17,7 +18,7 @@ export function clean(o) {
   if (!o || typeof o !== 'object') return null; const seen = new Set(), hex = c => /^#[0-9a-f]{6}$/i.test(c);
   const lay = (Array.isArray(o.lay) ? o.lay : []).filter(l => l && typeof l.s === 'string' && l.s in AT && !NOT.includes(l.s) && !seen.has(l.s) && seen.add(l.s)).slice(0, MOST).map(l => { const w = IDS.filter(p => Array.isArray(l.w) && l.w.includes(p)); return { s: l.s, v: num(l.v, .05, 1, 1), w: w.length === 3 ? [] : w }; });
   const own = Array.isArray(o.own) && o.own.length === 5 && o.own.every(hex) ? [...o.own] : null, pal = typeof o.palette === 'string' && Object.hasOwn(PALETTES, o.palette) ? o.palette : 'Night chapel';
-  return { id: String(o.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 16), name: String(o.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || namely(), music: ['off', 'mic'].includes(o.music) || SCORES.some(q => q.id === o.music) ? o.music : 'off', lay, tint: o.tint === 'style' ? 'style' : o.tint !== false, palette: pal, ...(own ? { own } : {}), bright: num(o.bright, .1, 2, 1), pace: num(o.pace, .1, 3, 1) };
+  return { id: String(o.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 16), name: String(o.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || namely(), music: ['off', 'mic'].includes(o.music) || SCORES.some(q => q.id === o.music) ? o.music : 'off', lay, tint: o.tint === 'style' ? 'style' : o.tint !== false, palette: pal, ...(own ? { own } : {}), bright: num(o.bright, .1, 2, 1), pace: num(o.pace, .1, 3, 1), ...(rightly('roof', o.roof) !== 'auto' ? { roof: o.roof } : {}), ...(rightly('ground', o.ground) !== 'auto' ? { ground: o.ground } : {}) };
 }
 const pack = x => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(x)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), unpack = t => { try { return clean(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(t).slice(0, 6000).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))))); } catch { return null; } };
 
@@ -33,13 +34,13 @@ export class Exhibits {
 
   // ---- what it does
   hang() { const x = this.now; this.a.duet.mine = x ? x.lay.map(l => ({ id: l.s, v: l.v, w: l.w })) : null; this.a.duet.done = ''; }
-  begin(id) { const a = this.a; this.leave(); a.wear({ lead: true, tint: a.look.tint || true }); if (a.ear.kind === id) a.lead(true); else a.hear(id); }
-  play(x) { const a = this.a; this.draft = null; a.duet.peek = ''; this.at = x.id; this.gift = this.gift === x.id ? '' : this.gift; if (x.own) a.mix(x.own); a.wear({ lead: true, tint: x.tint, palette: x.palette, brightness: x.bright, speed: x.pace }); this.hang(); a.hear(x.music, true); }
+  begin(id) { const a = this.a; this.leave(); a.wear({ lead: true, tint: a.look.tint || true, roof: 'auto', ground: 'auto' }); if (a.ear.kind === id) a.lead(true); else a.hear(id); }
+  play(x) { const a = this.a; this.draft = null; a.duet.peek = ''; this.at = x.id; this.gift = this.gift === x.id ? '' : this.gift; if (x.own) a.mix(x.own); a.wear({ lead: true, tint: x.tint, palette: x.palette, brightness: x.bright, speed: x.pace, roof: x.roof || 'auto', ground: x.ground || 'auto' }); this.hang(); a.hear(x.music, true); }
   // somebody chose a scene by hand, or gave the light back to the music
   leave() { const d = this.a.duet; this.at = ''; if (this.draft?.lay.length) this.rest = this.draft; this.draft = null; d.peek = ''; if (d.mine) { d.mine = null; d.done = ''; if (d.kind === 'silence') d.stop(); } }
   make(x) {
-    const a = this.a, L = a.look, by = !a.duet.on || L.lead === false; this.was = this.at; this.rest = null; this.draft = x ? clean(x) : clean({ name: namely(), music: a.ear.kind, lay: by ? a.lit().map(i => ({ s: SCENES[i].id, v: L.layers[i], w: [] })) : [] }); this.adding = !this.draft.lay.length; this.at = this.draft.id;
-    a.wear({ lead: true }); this.hang(); if (!a.duet.on) a.hear(this.draft.music, true); a.part('make');
+    const a = this.a, L = a.look, by = !a.duet.on || L.lead === false; this.was = this.at; this.rest = null; this.draft = x ? clean(x) : clean({ name: namely(), music: a.ear.kind, lay: by ? a.lit().map(i => ({ s: SCENES[i].id, v: L.layers[i], w: [] })) : [] }); this.adding = !this.draft.lay.length; this.at = this.draft.id; if (!x) for (const k of ['roof', 'ground']) if (rightly(k, L[k]) !== 'auto') this.draft[k] = L[k];
+    a.wear({ lead: true, roof: this.draft.roof || 'auto', ground: this.draft.ground || 'auto' }); this.hang(); if (!a.duet.on) a.hear(this.draft.music, true); a.part('make');
   }
   save() {
     const a = this.a, L = a.look, x = clean({ ...this.draft, tint: L.tint, palette: L.palette, own: PALETTES[L.palette] && L.palette === 'Your own' ? PALETTES[L.palette] : null, bright: L.brightness, pace: L.speed }); if (!x.lay.length) { a.toast('Add an effect first.'); return; } x.id ||= 'x' + Date.now().toString(36);
@@ -71,7 +72,7 @@ export class Exhibits {
     ({ new: () => this.make(), edit: () => x && this.make(x), save: () => this.save(), cancel: () => this.cancel(), drop: () => x && this.drop(x.id), bring: () => this.bring(), rest: () => this.rest && this.make(this.rest), share: () => x && this.share(x), adding: () => { this.adding = !this.adding; this.a.render(); } })[d.ex]?.();
   }
   // a field in them changed. True if it was one of these
-  field(t) { if (t.id === 'exname') { if (this.draft) this.draft.name = t.value.slice(0, 40); return true; } if (t.id === 'exmusic') return true; if (t.dataset?.exlay) { this.level(+t.dataset.exlay, +t.value); return true; } return false; }
+  field(t) { if (t.id === 'exname') { if (this.draft) this.draft.name = t.value.slice(0, 40); return true; } if (t.id === 'exmusic') return true; if (t.dataset?.exfar) { this.a.above.pick(t.dataset.exfar, t.value); return true; } if (t.dataset?.exlay) { this.level(+t.dataset.exlay, +t.value); return true; } return false; }
 
   // ---- the cards on the computer
   tile(x) { const i = AT[x.lay[0]?.s], on = this.at === x.id && !this.draft; return `<button class="tile" data-mine="${x.id}" aria-pressed="${on}">${i === undefined ? '<span class="own_">Dark</span>' : this.a.shot(i)}<b>${this.a.esc(x.name)}</b></button>`; }
@@ -87,6 +88,7 @@ export class Exhibits {
     return `<button class="link back" data-ex="cancel">‹ Leave it</button>` + a.h(x.id ? 'Change your exhibit' : 'Your own exhibit', a.dimmed(), '<h3>The music</h3>', `<select id="exmusic" aria-label="The music"><option value="off" ${x.music === 'off' ? 'selected' : ''}>Silence</option><optgroup label="Written for the wall">${OWN.map(opt).join('')}</optgroup><optgroup label="Other instruments">${REST.map(opt).join('')}</optgroup><optgroup label="Yours"><option value="mic" ${x.music === 'mic' ? 'selected' : ''}>The room’s microphone</option></optgroup></select>`,
       '<h3>The light</h3>', x.lay.length ? `<div class="cues">${x.lay.map(row).join('')}</div>` : '<p class="small">Add an effect or two. Then say when each of them is there: all the time, while the music is quiet, on its way up, or when it drops.</p>', hint ? `<p class="small">${hint}</p>` : '',
       this.adding && !x.lay.length ? '' : `<div class="row tight"><button class="${x.lay.length ? 'alt' : 'go'}" data-ex="adding" aria-expanded="${this.adding}">${this.adding ? 'That’s all' : 'Add an effect'}</button></div>`, this.adding ? this.shelves() : '',
+      x.lay.length && a.above.any ? `<h3>${a.above.sides.length > 1 ? 'The ceiling and the floor' : a.above.sides[0] === 'roof' ? 'The ceiling' : 'The floor'}</h3>${a.above.rows()}` : '',
       x.lay.length ? `<h3>See it in</h3><div class="sets" role="group" aria-label="Which part to look at">${[['', 'As it comes'], ...PHASES].map(([k, t]) => `<button data-peek="${k}" aria-pressed="${peek === k}">${t}</button>`).join('')}</div><p class="small">${peek ? 'Only the light stays there. The music goes on.' : p ? `The music is in ${{ quiet: 'a quiet part', climb: 'a climb', drop: 'a drop' }[p]} now.` : ''}</p>` : '',
       `<details class="exd" data-d="exlook" ${a.S.det?.exlook ? 'open' : ''}><summary>The colors: ${a.colors()}</summary>${a.dyeRow()}${a.palettes()}${a.dials()}</details>`,
       `<h3>Its name</h3><div class="pair name"><input id="exname" maxlength="40" autocomplete="off" aria-label="The name of your exhibit" value="${a.esc(x.name)}"><button class="go" data-ex="save" ${x.lay.length ? '' : 'disabled'}>Save it</button></div>`);
@@ -101,7 +103,7 @@ export class Exhibits {
     if (x) return { id: 'shows', name: 'Exhibits', list: [{ kind: 'say', now: `${x.name}. ${this.hint() || (x.lay.length ? 'Say when each effect is there.' : 'Add an effect or two.')}` }, { kind: 'head', name: 'The music' }, { kind: 'chips', id: 'exmusic', items: all.map((k, i) => [i, k === 'mic' ? 'The room' : sound(k)]), now: [all.indexOf(x.music)], do: i => all[i] && this.music(all[i]) },
       ...x.lay.flatMap((l, i) => { const n = SCENES[AT[l.s]].name; return [slide('exlay-' + i + l.s, n, .05, 1, .05, l.v, v => { this.level(i, v); const e = document.getElementById('exlay-' + i); if (e) e.value = v; }, v => Math.round(v * 100) + '%'), { kind: 'grid', id: 'exwhen-' + i + l.s, cols: 5, items: [[0, 'Always'], [1, 'Quiet'], [2, 'Climb'], [3, 'Drop'], [9, '×']], now: l.w.length ? l.w.map(p => IDS.indexOf(p) + 1) : [0], do: k => k === 9 ? this.out(i) : this.when(i, k ? IDS[k - 1] : '') }]; }),
       ...(x.lay.length ? [{ kind: 'head', name: 'See it in' }, { kind: 'grid', id: 'expeek', cols: 4, items: [[0, 'As it comes'], ...PHASES.map((q, i) => [i + 1, q[1]])], now: [IDS.indexOf(a.duet.peek) + 1], do: k => { a.duet.peek = k ? IDS[k - 1] : ''; a.render(); } }] : []),
-      { kind: 'head', name: 'Add an effect' }, { kind: 'shelf', id: 'exadd', plain: true, items: a.sets.map(([n, L]) => [n, L.filter(i => !NOT.includes(SCENES[i].id)).map(i => [i, SCENES[i].name])]), now: x.lay.map(l => AT[l.s]), do: i => SCENES[i] && this.add(SCENES[i].id) }, { kind: 'note', name: 'Its colors are under Look. The name can be changed on the computer.' }], foot: [{ id: 'exleave', name: 'Leave it', do: () => this.cancel() }, { id: 'exsave', name: 'Save it', hot: true, do: () => this.save() }] };
+      ...(x.lay.length ? a.above.board() : []), { kind: 'head', name: 'Add an effect' }, { kind: 'shelf', id: 'exadd', plain: true, items: a.sets.map(([n, L]) => [n, L.filter(i => !NOT.includes(SCENES[i].id)).map(i => [i, SCENES[i].name])]), now: x.lay.map(l => AT[l.s]), do: i => SCENES[i] && this.add(SCENES[i].id) }, { kind: 'note', name: 'Its colors are under Look. The name can be changed on the computer.' }], foot: [{ id: 'exleave', name: 'Leave it', do: () => this.cancel() }, { id: 'exsave', name: 'Save it', hot: true, do: () => this.save() }] };
     const y = this.now, now = y ? 100 + this.L.indexOf(y) : a.leads() ? OWN.findIndex(q => q.id === a.ear.kind) : -1;
     return { id: 'shows', name: 'Exhibits', list: [{ kind: 'say', now: a.S.tuning ? 'Tuning up.' : this.title() ? `${this.title()} is on.` : 'One tap starts the music and the light that belongs to it.' }, { kind: 'grid', id: 'exhibit', cols: 2, items: OWN.map((q, i) => [i, q.name]), now: [now], do: i => OWN[i] && this.begin(OWN[i].id) }, ...(this.L.length ? [{ kind: 'head', name: 'Yours' }, { kind: 'grid', id: 'exmine', cols: 2, items: this.L.map((q, i) => [100 + i, q.name]), now: [now], do: i => this.L[i - 100] && this.play(this.L[i - 100]) }] : []), { kind: 'go', items: [{ id: 'exnew', name: 'Make your own', do: () => this.make() }, y ? { id: 'exedit', name: 'Change it', do: () => this.make(y) } : null] }], foot: [a.dark()] };
   }
