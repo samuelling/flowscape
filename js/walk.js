@@ -4,14 +4,14 @@
 // a: what the app lends it. S (the app's state), store, look, ear, remote, editor, go, demo, render, and pieces of its cards.
 const PICKS = [26, 37, 27, 38, 10, 2];   // six scenes that have little in common
 const SOUNDS = { exhibit: ['ascent', 'slow', 'ground', 'day', 'stoop'], stars: ['orbit', 'frisky', 'ascent', 'slow'] };
-const NEED = { gear: 'place', stand: 'light', light: 'light', camera: 'eye', eye: 'eye', scan: 'scan', glow: 'shape', scene: 'flow', sound: 'music', look: 'flow', touch: 'flow', here: 'stars', up: 'stars', night: 'stars', done: 'flow' };
+const NEED = { gear: 'place', stand: 'light', light: 'light', camera: 'eye', eye: 'eye', scan: 'scan', walls: 'room', glow: 'shape', scene: 'flow', sound: 'music', look: 'flow', touch: 'flow', here: 'stars', up: 'stars', night: 'stars', done: 'flow' };
 const SEE = { gear: 'gear', stand: 'projector', light: 'cable', camera: 'camera' };   // which picture of the set-up guide stands beside the words
 
 export class Walk {
   constructor(a) { this.a = a; this.at = ''; this.did = new Set(); this.short = false; }
   get on() { return !!this.at; }
   // the steps, in order, for what there is to work with
-  get setup() { const { S } = this.a; return this.short ? [] : S.kind === 'demo' ? ['gear', 'scan', 'glow'] : S.noscan ? ['gear', 'stand', 'light'] : ['gear', 'stand', 'light', 'camera', 'eye', 'scan', 'glow']; }
+  get setup() { const { S } = this.a; return this.short ? [] : S.kind === 'demo' ? ['gear', 'scan', 'walls', 'glow'] : S.noscan ? ['gear', 'stand', 'light'] : ['gear', 'stand', 'light', 'camera', 'eye', 'scan', 'walls', 'glow']; }
   get show() { const { S, phone } = this.a, P = phone ? [] : ['phone']; return S.mode === 'play' ? P : S.mode === 'stars' ? ['here', 'up', 'night', 'sound', ...P, 'done'] : ['scene', 'sound', 'look', 'touch', ...P, 'done']; }
   get route() { return [...this.setup, ...this.show]; }
   step(id) { const { S } = this.a; return id === 'done' || id === 'phone' ? S.mode === 'stars' ? 'stars' : S.mode === 'play' ? 'shape' : 'flow' : NEED[id]; }
@@ -52,6 +52,7 @@ export class Walk {
       case 'camera': words = h('Stand the camera', p('Put it about where people will stand, at eye height. The light is drawn to look right from there.')); more = points('Set it a little to one side of the projector: about 1 foot for every 8 to the wall. That step to the side is how it sees depth.', 'Your phone is the easiest, and needs no cable: in the next step, choose “My phone”. A USB webcam works, too. A laptop’s own camera does as a last resort.', 'Whatever it stands on must not wobble.'); next = 'Next: turn it on'; break;
       case 'eye': words = h('Check what it sees', p(a.seeing() ? 'All four sides of the glowing frame should be in the picture, and fill most of it.' : a.byPhone() ? 'Your phone watches the wall and works out its shape.' : 'Chrome asks whether it may use the camera. Allow it.')); more = a.eyes() + (a.seeing() || a.byPhone() ? '' : '<div class="row"><button class="go" data-a="cam">Turn the camera on</button></div>'); next = 'I see all four sides'; off = !a.seeing(); break;
       case 'scan': words = h('Let it learn the wall', p(S.pretend ? 'This is how a real scan goes. Stripes sweep the wall, and a camera works out where each pixel landed.' : 'Stripes sweep the wall for about 40 seconds while the camera works out where every pixel lands. This screen goes black. A chime says it’s done.')); more = (S.pretend ? '' : points('Make the room dark.', 'Nobody moves until the chime.')) + p('It flashes. Look away if that bothers you.', 'small') + `<div class="row"><button class="go" data-a="doscan" ${a.E() ? '' : 'disabled'}>Scan now</button>${!S.pretend && S.last ? '<button class="alt" data-a="last">Use the last scan</button>' : ''}</div>`; next = S.surface && this.did.has('scanned') ? 'Next' : ''; break;
+      case 'walls': words = a.walls.busy ? h('Laying it out', p('One moment.')) : h('Does the grid fit?', p(`${a.walls.many ? `The scan found ${a.found()}.` : 'The scan found one flat wall.'} ${S.pretend ? 'The squares should lie on ' + (a.walls.many ? 'them' : 'it') + ' like tiles' : 'On your wall, the squares should look square'}${a.walls.many ? ', and the bright lines should run along the real corners' : ''}.`)); more = p(a.walls.many ? `Is a line off? Drag it onto the real corner, here or on the wall, and it catches.${a.walls.changed ? ' <button class="link" data-a="undo">Undo that</button>' : ''}` : 'Is there a corner after all? You can show it later, under Edit objects.', 'small'); next = a.walls.busy ? '' : 'It fits'; break;
       case 'glow': words = h('Choose what glows', p('These are the things it found. Everything is lit to begin with.')); more = this.list(L) + p('Want only one or two? <button class="link" data-a="nothing">Put everything out</button> and click those. <button class="link" data-a="everything">Light it all again</button>', 'small'); break;
       case 'scene': { words = h('Pick a scene', p('Tap one, and watch the wall.')); more = `<div class="tiles">${PICKS.map(q => a.tile(q, 1)).join('')}</div>` + p(a.lit().length ? a.note(a.lit().at(-1)) : 'There are dozens. The rest come later.', 'small'); quiet = !this.did.has('scene'); break; }
       case 'sound': words = h('Give it sound', p(S.mode === 'stars' ? 'The first two are played by the sky itself: satellites on the drums, bright stars on a music box.' : 'The light moves to whatever it hears. These make themselves up as they play.')); more = `<div class="tones">${SOUNDS[S.mode === 'stars' ? 'stars' : 'exhibit'].map(q => a.tone(q)).join('')}${a.tone('off')}</div>` + a.volume() + p('Your own music comes later, in the menu.', 'small'); quiet = ear.kind === 'off'; break;
@@ -74,10 +75,11 @@ export class Walk {
 }
 const S_ = a => a.S, remote_ = a => { const r = a.remote; if (r.state === 'off') r.open(); return `<canvas class="qr" aria-label="Square code that opens the remote on a phone"></canvas><div><p class="small">${r.state === 'open' ? `Or open <b>linglab.org/flowscape/join</b> on the phone and type <b class="six">${r.code.toUpperCase()}</b>` : r.state === 'shut' ? 'Phones can’t join just now. The relay that introduces them is closed. Skip this, and try later.' : 'Getting the code ready.'}</p></div>`; };
 
-// ---- afterwards. One thing worth trying at a time: [id, what, why, how it is started, whether it has been done]
+// ---- afterwards. One thing worth trying at a time: [id, what, why, how it is started, whether it has been done, whether it makes sense here]
 export class Lessons {
   constructor(a) { this.a = a; const S = a.store; this.L = [
     ['phone', 'Do it from the sofa', 'Your phone can be the remote, and point at the wall.', a.pair, () => a.remote.count > 0 || !!S.get('phones', 0) || a.phone],
+    ['keep', 'Keep this wall', 'For a projector that stays put. Save the setup, and next time there is no scan.', a.keep, () => !!a.S.saved?.id, () => a.S.kind === 'real' && !a.S.pretend],
     ['names', 'Bring your things to life', 'Tap a clock, a lamp or a vase, say what it is, and it wakes up with the music.', a.names, () => !!a.S.surface?.things?.length],
     ['shows', 'Put an exhibit together', 'Some music, a few effects, and when each of them is there.', () => a.exhibits(), () => !!S.get('exhibits', [])?.length],
     ['layers', 'Put a second scene on top', 'Scenes add up as light.', a.layers, () => a.lit().length > 1],
@@ -92,7 +94,7 @@ export class Lessons {
   ]; }
   get known() { return this.a.store.get('known', {}); }
   learn(id) { const K = this.known; if (!K[id]) this.a.store.set('known', { ...K, [id]: 1 }); }
-  get next() { const K = this.known; for (const q of this.L) { if (K[q[0]]) continue; if (q[4]?.()) { this.learn(q[0]); continue; } return q; } return null; }
+  get next() { const K = this.known; for (const q of this.L) { if (K[q[0]] || q[5] && !q[5]()) continue; if (q[4]?.()) { this.learn(q[0]); continue; } return q; } return null; }
   card() { const q = this.next; return q ? `<div class="try"><small>Try next</small><b>${q[1]}</b><span>${q[2]}</span><div class="row"><button class="alt" data-learn="${q[0]}">Show me</button><button class="link" data-skip="${q[0]}">Not now</button></div></div>` : ''; }
   press(id) { const q = this.L.find(l => l[0] === id); this.learn(id); q?.[3](); }
 }

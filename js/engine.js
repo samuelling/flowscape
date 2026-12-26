@@ -317,6 +317,8 @@ export class Engine {
     this.rdSeed = 2; this.dyeWarm = 0; this.bubbles = new Bubbles(this.bubW, Math.round(this.bubW / s.aspect), s); this.bub = G.tex({ w: 1, h: 1, data: new Uint8Array(4) });
     this.centre();
   }
+  // the same surface, with its map to the projector pulled along (js/pin.js)
+  rewarp() { const S = this.surface, G = this.gl; G.free(this.warp); this.warp = G.tex({ w: S.gw, h: S.gh, ifmt: 'RGBA32F', data: S.warp, filter: 'NEAREST' }); }
   // the lie of the wall (js/lay.js), worked out when a scene first asks for it
   lie() {
     const s = this.surface, L = this.lying; if (L?.s === s && L.m === s.mask) return L.U; const G = this.gl, T = (A, d) => G.tex({ w: A.w, h: A.h, ifmt: 'RGBA32F', data: d, filter: 'NEAREST' }); this.flat(); const A = new Lay(s);

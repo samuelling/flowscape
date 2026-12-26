@@ -16,7 +16,7 @@
 <canvas id="paint"></canvas>
 <header><button id="home" class="mark" aria-label="FlowScape, back to start">FlowScape</button>
 <nav id="modes" aria-label="Modes" hidden><button data-mode="exhibit">Exhibit</button><button data-mode="play">Play</button><button data-mode="stars">Stars</button></nav><button id="editb" class="quiet" data-a="edit" title="Choose which objects and lines the light uses" hidden>Edit objects</button><button id="pairb" class="quiet" aria-haspopup="dialog" hidden>Pair a phone</button><button id="shop" class="quiet" hidden>Workshop</button></header>
-<section id="menu" aria-label="What to project"><h1 class="vh">FlowScape: projections that know the shape of your wall</h1><button data-mode="exhibit">Exhibit</button><button data-mode="play">Play</button><button data-mode="stars">Stars</button><p id="menuline" aria-live="polite">Living light that grows along whatever you point it at.</p><div class="tour"><button id="tour" class="go">First time? Start here</button><button class="link" data-a="keys">Have a Claude API key? Set it up</button></div><p class="small">Made for a projector, a camera and a dark room. The pretend rooms need none of them.</p></section>
+<section id="menu" aria-label="What to project"><h1 class="vh">FlowScape: projections that know the shape of your wall</h1><button data-mode="exhibit">Exhibit</button><button data-mode="play">Play</button><button data-mode="stars">Stars</button><p id="menuline" aria-live="polite">Living light that grows along whatever you point it at.</p><div id="walls" class="walls" hidden></div><div class="tour"><button id="tour" class="go">First time? Start here</button><button class="link" data-a="keys">Have a Claude API key? Set it up</button></div><p class="small">Made for a projector, a camera and a dark room. The pretend rooms need none of them.</p></section>
 <a id="mega" href="https://megazine.org/" target="_blank" rel="noopener" aria-label="A MEGAzine production">a <b>MEGA<i>zine</i></b> production</a>
 <main id="card" hidden></main>
 <button id="menub" class="quiet" data-a="menu">Menu</button>
@@ -24,6 +24,8 @@
 <aside id="work" hidden><div class="wh"><h2>Workshop</h2><button id="workx" class="quiet">Close</button></div><div id="knobs"></div></aside>
 <dialog id="pair" aria-labelledby="pairt"><button id="pairx" class="quiet">Close</button><div id="pairin"></div></dialog>
 <dialog id="keys" aria-labelledby="keyt"><button class="quiet x">Close</button><div class="in"></div></dialog>
+<dialog id="kept" class="sheet" aria-labelledby="keept"><button class="quiet x">Close</button><div class="in"></div></dialog>
+<input type="file" id="wallfile" accept=".flowscape" hidden>
 <input type="file" id="file" accept="video/*" hidden>
 <input type="file" id="song" accept="audio/*,video/*" hidden>
 <p id="toast" role="status"></p>

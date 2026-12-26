@@ -13,7 +13,7 @@ float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vn(p); p=p*2.03+v
 `;
 // uO + x*uA + y*uC is where a point of the flattened picture stands in the room (x, y from its middle, in heights of the picture), uN looks into the room, uEye is where it is all seen from
 export const ROOM = `
-uniform sampler2D uSurf,uSkin,uWall; uniform vec3 uO[4],uA[4],uC[4],uN[4],uEye; uniform vec2 uTx,uSt,uWs,uHub; uniform float uT,uDt,uAsp,uTall,uK,uGo,uWind,uKick; uniform vec4 uAud; uniform vec3 uPal[5];
+uniform sampler2D uSurf,uSkin,uWall; uniform vec3 uO[12],uA[12],uC[12],uN[12],uEye; uniform vec2 uTx,uSt,uWs,uHub; uniform float uT,uDt,uAsp,uTall,uK,uGo,uWind,uKick; uniform vec4 uAud; uniform vec3 uPal[5];
 vec3 pal(float t){ t=fract(t)*5.; int i=int(t); float f=smoothstep(0.,1.,fract(t)); return mix(uPal[i],uPal[(i+1)%5],f); }
 vec3 lift(vec3 c){ return c/max(max(c.r,max(c.g,c.b)),.05); }
 vec2 P2(vec2 u){ return (u-.5)*vec2(uAsp,1.); } vec2 U2(vec2 p){ return p/vec2(uAsp,1.)+.5; }
@@ -42,7 +42,7 @@ export class Stage {
   meet() {
     const e = this.e, S = e.surface; if (this.S === S) return; for (const s of this.on.values()) s.free?.(); this.on.clear(); this.S = S; const G = this.G, n = S.mw * S.mh, w = new Uint8Array(n * 4), R = this.R = S.wall ? S.room : null;
     if (R) { const W = S.wall.slice(), Q = []; for (let j = 0; j < n; j++) if (W[j] !== 255) Q.push(j); for (let h = 0; h < Q.length; h++) { const j = Q[h], x = j % S.mw; for (const k of [x ? j - 1 : -1, x < S.mw - 1 ? j + 1 : -1, j - S.mw, j + S.mw]) if (k >= 0 && k < n && W[k] === 255) { W[k] = W[j]; Q.push(k); } } for (let j = 0; j < n; j++) w[j * 4] = W[j] === 255 ? 0 : W[j]; }
-    G.free(this.wall); this.wall = G.tex({ w: S.mw, h: S.mh, data: w, filter: 'NEAREST' }); const L = R?.place || [{ O: [0, 0, 1.7], A: [1, 0, 0], C: [0, 1, 0], n: [0, 0, -1], d: 1.7 }], f = k => new Float32Array([0, 1, 2, 3].flatMap(i => (L[i] || L[0])[k])); this.walls = L; this.m = L.length; this.where = w;
+    G.free(this.wall); this.wall = G.tex({ w: S.mw, h: S.mh, data: w, filter: 'NEAREST' }); const L = R?.place || [{ O: [0, 0, 1.7], A: [1, 0, 0], C: [0, 1, 0], n: [0, 0, -1], d: 1.7 }], f = k => new Float32Array(Array.from({ length: 12 }, (_, i) => (L[i] || L[0])[k]).flat()); this.walls = L; this.m = L.length; this.where = w;
     this.U = { uWall: this.wall, uWs: [S.mw, S.mh], uSt: [1 / S.mw, 1 / S.mh], uO: f('O'), uA: f('A'), uC: f('C'), uN: f('n'), uEye: [0, 0, 0] }; this.tall = R ? Math.max(.02, Math.min(.35, R.tall || .1)) : .085; G.free(this.lines?.B?.tex); G.free(this.lines?.F?.tex); G.free(this.lines?.O?.tex); this.lines = null;
     const { lo, hi } = e.way; this.box = [lo[0], lo[1], hi[0], hi[1]]; this.cn = null;
   }

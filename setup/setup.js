@@ -49,8 +49,10 @@ const front = d => d / THROW, LOOK = {
   light: { p: 'aim', lamp: .16, hemi: .30, rim: .25, beam: 4.4, at: () => [0, 1.24, .3], az: 13, el: 3, fov: 56, w: d => front(d) * 1.10, h: d => front(d) * .72, gone: true },
   camera: { p: 'aim', lamp: .45, hemi: .55, rim: .5, beam: 3, cone: .05, see: .5, at: d => [.10, .80, d * .66], az: 15, el: 37, w: 2.5, h: d => d * .92 + 1.0, eye: true },
   scan: { p: 'scan', lamp: .02, hemi: .12, rim: .10, beam: 4.6, at: () => [0, 1.24, .3], az: 8, el: 2, fov: 56, w: d => front(d) * 1.10, h: d => front(d) * .72 },
+  walls: { p: 'grid', lamp: .02, hemi: .18, rim: .14, beam: 4.2, at: () => [0, 1.24, .3], az: 7, el: 2, fov: 56, w: d => front(d) * 1.08, h: d => front(d) * .70 },
   pick: { p: 'pick', lamp: .02, hemi: .20, rim: .16, beam: 3.4, at: () => [0, 1.25, .3], az: 6, el: 2, fov: 56, w: d => front(d) * 1.04, h: d => front(d) * .66 },
   flow: { p: 'flow', lamp: .01, hemi: .10, rim: .12, beam: 7, at: () => [0, 1.25, .3], az: 5, el: 2, fov: 56, w: d => front(d) * 1.06, h: d => front(d) * .68, gone: true },
+  keep: { p: 'fit', lamp: .03, hemi: .20, rim: .16, beam: 4.4, at: () => [0, 1.24, .3], az: -6, el: 3, fov: 56, w: d => front(d) * 1.10, h: d => front(d) * .72, gone: true },
   key: { p: 'flow', lamp: .03, hemi: .20, rim: .2, beam: 6, at: () => [0, 1.25, .3], az: -9, el: 4, fov: 56, w: d => front(d) * 1.12, h: d => front(d) * .74, gone: true },
   more: { p: 'night', lamp: .05, hemi: .42, rim: .4, beam: 5.5, cone: .05, at: () => [0, 1.95, .5], az: 7, el: -14, fov: 66, dist: 4.3, w: 1, h: 1, gone: true },
 };
@@ -65,7 +67,7 @@ function screen(id) { // what the computer shows, just enough to recognize
   const c = room.shotC, x = c.getContext('2d'), W = c.width, H = c.height; x.fillStyle = '#0c0922'; x.fillRect(0, 0, W, H); const g = x.createRadialGradient(W * .66, H * .45, 10, W * .66, H * .45, W * .5); g.addColorStop(0, '#3b2aa8'); g.addColorStop(1, '#0c0922'); x.fillStyle = g; x.fillRect(0, 0, W, H); const r = (a, b, w, h, q, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(a, b, w, h, q); x.fill(); };
   if (id === 'cable' && os === 'win') { r(W - 262, 0, 262, H, 0, '#23232c'); x.font = '600 20px Figtree,system-ui'; ['PC screen only', 'Duplicate', 'Extend', 'Second screen only'].forEach((t, i) => { const y = 74 + i * 76; if (i === 2) r(W - 250, y - 34, 238, 62, 10, '#2c6fd6'); r(W - 236, y - 16, 34, 24, 4, i === 2 ? '#fff' : '#8f95b8'); x.fillStyle = '#fff'; x.fillText(t, W - 188, y + 4); }); }
   else if (id === 'cable') { x.fillStyle = '#eceaf4'; x.fillRect(0, 0, W, H); r(190, 90, 120, 76, 8, '#8f95b8'); r(330, 78, 150, 94, 8, '#2c6fd6'); r(150, 220, 380, 44, 12, '#fff'); x.fillStyle = '#1c1722'; x.font = '600 21px Figtree,system-ui'; x.fillText('Use as', 170, 249); x.textAlign = 'right'; x.fillText('Extended display', 512, 249); x.textAlign = 'left'; }
-  else { r(22, 150, 270, 228, 34, '#0c0922'); x.fillStyle = '#dbeaff'; x.font = "34px 'Bagel Fat One',system-ui"; x.fillText(({ gear: 'FlowScape', projector: 'FlowScape', light: 'Open the light', camera: 'Aim camera', scan: 'Read shape', pick: 'Objects', flow: 'Opus', more: 'The sky' })[id], 42, 208); for (let i = 0; i < 3; i++) r(42, 228 + i * 16, 210 - i * 34, 7, 4, '#57528f'); r(42, 308, 150, 46, 23, '#6ff0b0'); }
+  else { r(22, 150, 270, 228, 34, '#0c0922'); x.fillStyle = '#dbeaff'; x.font = "34px 'Bagel Fat One',system-ui"; x.fillText(({ gear: 'FlowScape', projector: 'FlowScape', light: 'Open the light', camera: 'Aim camera', scan: 'Read shape', walls: 'Fits?', pick: 'Objects', flow: 'Opus', keep: 'Den', more: 'The sky' })[id], 42, 208); for (let i = 0; i < 3; i++) r(42, 228 + i * 16, 210 - i * 34, 7, 4, '#57528f'); r(42, 308, 150, 46, 23, '#6ff0b0'); }
   room.shotT.needsUpdate = true; }
 const tween = (k, to, f) => { now[k] = now[k] === undefined || still ? to : now[k] + (to - now[k]) * f; return now[k]; };
 function frame(t) {

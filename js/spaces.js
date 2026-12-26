@@ -110,6 +110,31 @@ vec3 tint(float m,vec3 P,vec3 N){ vec3 a=onA(P),b=onB(P);
   if(m==4.) return vec3(.86,.85,.83); if(m==5.) return vec3(.42,.28,.13); if(m==6.){ vec2 q=a.xy-vec2(1.36,.34); float h=q.y+.05*sin(q.x*9.)+.03*sin(q.x*21.); vec3 s=mix(vec3(.75,.55,.38),vec3(.32,.42,.52),smoothstep(-.05,.28,q.y)); return h<-.06?mix(vec3(.13,.19,.17),vec3(.26,.31,.20),fb(q*16.)):s; }
   if(m==7.) return vec3(.55,.60,.63); if(m==8.) return vec3(.46,.33,.22)*(.85+.25*fb(vec2(P.x*4.,P.y*40.))); if(m==9.) return vec3(.55,.45,.25); if(m==10.) return vec3(.82,.76,.62); if(m==11.) return .25+.5*fract(vec3(.9,.35,.6)*floor(a.x*17.)*.37); if(m==12.) return vec3(.80,.80,.78); if(m==13.) return vec3(.65,.52,.28); if(m==14.) return vec3(.66,.34,.22); if(m==15.) return vec3(.32,.42,.46); return vec3(.25,.36,.18); }` },
 
+{ id: 'bay', name: 'Bay window', note: 'Five walls that turn four times, under one ceiling', corner: true, cam: [.34, -.04, .42], at: [-.04, .70, -2.8], atTall: [-.04, .70, -2.8], fov: 2.0, tall: 1.75, lamp: [-.42, -.22, .55], aim: [-.02, .72, -2.8], zoom: 2.05, glsl: `
+// the room from above: the wall with the doorway, a narrow return, then the three sides of the bay, and round behind the camera
+const vec2 V[8]=vec2[8](vec2(-2.519,-1.110),vec2(-.800,-3.060),vec2(-.622,-2.903),vec2(.402,-2.967),vec2(1.444,-2.048),vec2(1.583,.148),vec2(1.583,1.60),vec2(-2.519,1.60));
+const float UP=1.35,DN=-1.69;
+// how far into the room, how far along the nearest wall, and which wall that is
+vec3 plan(vec2 p){ float d=1e9,s=1.; vec2 at=vec2(0); for(int i=0;i<8;i++){ vec2 a=V[i],e=V[(i+1)%8]-a,w=p-a; float l=length(e),t=dot(w,e)/l; vec2 b=w-e/l*clamp(t,0.,l); float q=dot(b,b); if(q<d){ d=q; at=vec2(t,float(i)); } bvec3 c=bvec3(p.y>=a.y,p.y<V[(i+1)%8].y,e.x*w.y>e.y*w.x); if(all(c)||all(not(c))) s=-s; } return vec3(-s*sqrt(d),at); }
+vec3 on(vec3 p,int i){ vec2 a=V[i],e=normalize(V[i+1]-a),w=p.xz-a; return vec3(dot(w,e),p.y,dot(w,vec2(-e.y,e.x))); }
+// a sash window: the casing with its corner blocks, the two sashes and the glass. h: half its opening
+vec2 sash(vec3 q,vec2 h){ vec2 r=vec2(max(box(q,vec3(h+.095,.030),.004),-box(q,vec3(h,.09),.002)),4.); vec3 k=vec3(abs(q.x)-h.x-.047,q.y-h.y-.047,q.z); r=U(r,vec2(box(k,vec3(.055,.055,.040),.004),4.)); r=U(r,vec2(ring(k-vec3(0,0,.040),.030,.008),4.));
+  r=U(r,vec2(box(q-vec3(0,-h.y-.02,.03),vec3(h.x+.13,.018,.055),.004),4.)); float f=max(box(q,vec3(h,.016),.002),-box(vec3(q.x,abs(q.y)-h.y*.5,q.z),vec3(h.x-.035,h.y*.5-.030,.09),.002)); f=min(f,box(q-vec3(0,h.y*.62,.006),vec3(h.x,.009,.008),.001)); f=min(f,box(vec3(abs(q.x)-h.x*.68,q.y-h.y*.5,q.z-.006),vec3(.009,h.y*.5,.008),.001)); r=U(r,vec2(f,4.)); return U(r,vec2(box(q,vec3(h,.004),.001),5.)); }
+float star(vec2 p,float r){ const vec2 k1=vec2(.809016994,-.587785252),k2=vec2(-k1.x,k1.y); p.x=abs(p.x); p-=2.*max(dot(k1,p),0.)*k1; p-=2.*max(dot(k2,p),0.)*k2; p.x=abs(p.x); p.y-=r; vec2 ba=.45*vec2(-k1.y,k1.x)-vec2(0,1); float h=clamp(dot(p,ba)/dot(ba,ba),0.,r); return length(p-ba*h)*sign(p.y*ba.x-p.x*ba.y); }
+vec2 map(vec3 p){ vec3 w=plan(p.xz); vec2 r=vec2(w.x,20.+w.z); r=U(r,vec2(UP-p.y,2.)); r=U(r,vec2(p.y-DN,3.));
+  vec3 q=on(p,2)-vec3(.505,-.10,0); if(abs(q.z)<.4) r=U(r,sash(q,vec2(.265,.78))); q=on(p,3)-vec3(.715,-.05,0); if(abs(q.z)<.4) r=U(r,sash(q,vec2(.475,.74))); q=on(p,4)-vec3(.62,-.10,0); if(abs(q.z)<.4) r=U(r,sash(q,vec2(.265,.78)));
+  // the doorway, dark behind, and a clock cut from a tree trunk beside it
+  q=on(p,0)-vec3(1.52,-.70,0); r=U(r,vec2(max(box(q,vec3(.655,1.255,.030),.004),-box(q-vec3(0,-.02,0),vec3(.560,1.180,.09),.002)),4.)); r=U(r,vec2(box(q,vec3(.560,1.17,.004),.001),6.));
+  q=on(p,0)-vec3(2.395,-.03,.05); r=U(r,vec2(cyl(q*vec3(1,1,1.1),.062+.008*sin(q.y*26.+1.),.17,.012),7.)); r=U(r,vec2(disc(q-vec3(.004,.095,.056),.042,.006,.002),8.));
+  // the lamp under the ceiling
+  q=p-vec3(-.86,UP,-1.62); r=U(r,vec2(cyl(q+vec3(0,.030,0),.150,.030,.018),9.)); for(int i=0;i<3;i++){ float a=2.0944*float(i)+.5; vec3 c=q-vec3(cos(a)*.165,-.21-.035*float(i),sin(a)*.165); c.xz=rot(c.xz,a); float g=max(length(c*vec3(1,.92,1))-.100,box(c-vec3(0,.02,0),vec3(.082,.100,.082),.020)); r=U(r,vec2(g,10.)); r=U(r,vec2(cap(q,vec3(cos(a)*.10,-.05,sin(a)*.10),vec3(cos(a)*.165,-.13,sin(a)*.165),.010),9.)); }
+  // the tree, its star and a few balls
+  q=p-vec3(.50,.74,-2.36); float y=-q.y; if(length(q.xz)<.95&&y>-.4){ float a=atan(q.z,q.x),l=length(q.xz),R=.02+.300*y,b=fract(y*4.6); float t=l-R*(.78+.30*b)-.050*(vn(vec2(a*7.,y*17.))-.4)*smoothstep(0.,.5,y); r=U(r,vec2(max(t*.55,max(-y,y-2.2)),11.)); r=U(r,vec2(max(star((q-vec3(0,.085,.02)).xy,.105),abs(q.z-.02)-.014)*.8,12.));
+    for(int i=0;i<11;i++){ float f=float(i),h=.30+.135*f,n=2.4*f+.3; if(sin(n)<-.2) n=-n; vec3 c=q-vec3(cos(n)*(.03+.300*h),-h,sin(n)*(.03+.300*h)); r=U(r,vec2(length(c)-.040,13.+mod(f,3.))); } }
+  return r; }
+vec3 tint(float m,vec3 P,vec3 N){
+  if(m>=20.) return vec3(.80,.71,.57)*(.95+.07*fb(vec2(P.x+P.z,P.y)*6.)); if(m==2.) return vec3(.84,.83,.81)*(.93+.10*fb(P.xz*13.)); if(m==3.) return vec3(.36,.24,.15); if(m==4.) return vec3(.87,.86,.84); if(m==5.) return vec3(.012,.014,.020); if(m==6.) return vec3(.014,.012,.010);
+  if(m==7.) return vec3(.78,.76,.71)*(.8+.3*fb(vec2(P.x*30.,P.y*6.))); if(m==8.) return vec3(.86,.85,.82); if(m==9.) return vec3(.55,.40,.16); if(m==10.) return vec3(.86,.85,.82)*(.86+.2*fb(vec2(P.x*9.,P.y*22.))); if(m==11.) return vec3(.10,.23,.12)*(.6+.9*fb(P.xy*22.)); if(m==12.) return vec3(.80,.58,.34); if(m==13.) return vec3(.62,.14,.18); if(m==14.) return vec3(.72,.52,.20); return vec3(.20,.42,.52); }` },
 { id: 'stairs', name: 'Staircase', note: 'A climb, with balusters and frames', cam: [.15, -.06, 3.45], at: [.02, .06, -.3], atTall: [.05, .04, -.3], fov: 2.75, tall: 2.3, lamp: [-.85, .15, 3.4], aim: [0, .05, -.3], zoom: 2.5, glsl: `
 vec2 map(vec3 p){ vec2 r=vec2(min(p.z+.75,p.y+1.08),0.); r.y=p.z+.75<p.y+1.08?0.:1.;
   float run=.29,rise=.175; float k=clamp(floor((p.x+1.18)/run),0.,7.); float st=1e3; 

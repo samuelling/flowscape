@@ -1,7 +1,7 @@
 // Runs the scan: show a pattern, wait for it to reach the camera, look, repeat. A real camera is late, refocuses and gets jogged, so every picture is checked before it counts.
 import { StripeDecoder, levelsFor, buildSurface, percentile } from './decode.js';
 import { WaveDecoder, wideWave, deepSurface, tintOf } from './deep.js';
-import { surfaceOf } from './planes.js';
+import { surfaceOf } from './net.js';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // a camera's numbers turned back into light

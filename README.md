@@ -18,7 +18,7 @@ After that the menu is **the show at a glance**: a scene, a sound and a look, ea
 
 `js/walk.js` is the path and the things to try. `store` keys: `walked`, `hub` (how often the menu was seen), `known`.
 
-Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
+Ten pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A room can be picked in the link: `#play=mantel`, `#stars=vault`, `#exhibit=corner`.
 
 ## Exhibits, and your own
 
@@ -29,6 +29,36 @@ Nine pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A r
 - A piece written for FlowScape says which part it is in, so an effect for the drop comes with the drop. Anything else is told apart by how loud and how busy it is, between the softest and the loudest of the last minutes. Silence goes round by itself: quiet, a climb, a drop, a minute and a half in all.
 - **Share a link** puts the whole recipe into an address (`#have=...`). Nothing is stored anywhere else, and only names of effects, music and palettes that the app knows are read from it. Whoever opens it gets the exhibit fitted to their own wall.
 - `js/exhibits.js` holds the cards, the shelf of saved ones (`store` key `exhibits`) and the phone's tab; `js/pairing.js` hangs what is wanted now (`hang`, `phase`).
+
+## Where the walls are
+
+A scan ends with a question: **Does the grid fit?** A grid of squares lies on every flat surface it found, on this screen and on the wall itself, with bright seams where the surfaces meet. If the squares look square and the seams run along the real corners, that is all there is to do.
+
+If not, the corners are pulled into place, a kind of keystoning in three dimensions. The surfaces are sewn together, so pulling the point where two walls and the ceiling meet moves all three.
+
+| To do this | Do that |
+| --- | --- |
+| Put a corner right | Drag its point near the real one, in the picture, on the wall with the mouse, or with a paired phone. It catches, because the scan knows where the surfaces really meet. A small second pull means you know better, and then it stays where you put it |
+| A room that isn't square | Click a seam wherever it bends. A corner hangs down from the bend by itself, along the plumb line, even behind a curtain or a tree. No angle is ever typed |
+| A seam it missed | Click where it begins, then wherever it turns, and the last point once more. A bay window with five walls takes six clicks. A line that runs straight up becomes a corner |
+| Say what is what | Tap a surface: wall, ceiling or floor. Several can be ceiling. Any of them can be left dark |
+| Everything lies a little beside where it should | **Tug it back**, see below |
+
+It is there again at any time: Edit objects, then "Change the walls". What had a name, was put out or painted comes along to the new layout.
+
+`js/net.js` holds the drawing (points, seams, corners that hang from them) and everything worked out from it: `split` cuts the picture into areas, `solve` finds the plane of each and keeps neighbors joined along their seam, `settle` moves the points to where the planes really meet, `polish` refines all of it together, and `roomOf` finds lenses and angles and lays the walls flat. `sketch` makes the first drawing without help: down every plumb line it looks for the place where the ceiling stops and the wall begins, and joins those places into straight stretches with a bend between them. So a bay window with five walls and a ceiling comes out of a scan by itself, up to twelve surfaces in all. `js/seams.js` is the tool. The practice room **Bay window** is there to try it on.
+
+## Setups that are kept
+
+For a projector that stays where it is, one scan is enough. **Save this setup** (at the bottom of the show's card and of the Objects card) gives a wall a name. From then on its picture is on the start page. One tap opens the light window, and once that fills the projector the grid goes up with the outline of everything the scan found, to see whether it still fits. Then the show goes on: surfaces, names, what was left dark, the scene, the colors and the music, as they were when that wall was last used. What is changed on a wall that was opened this way is kept in it.
+
+**Tug it back** is for a projector that was knocked. Take hold of an outline on the wall and pull it onto the real thing. The first tug shifts everything, and every spot that is let go of is pinned, so the next one only turns or stretches the rest. A projector that was only turned moves its picture the way a photo moves when it is seen from another side, whatever stands in the room, and that is what four pins put right exactly (`js/pin.js`). The arrow keys move the last pin by one pixel.
+
+**Save a file** makes a copy, `Living room.flowscape`: to put somewhere safe, or to open on another computer that takes over the projector. Drop it anywhere on the page, or use "Open a saved file". It is between about 4 and 15 MB and holds the finished surface, what the camera saw (so the corners can still be changed), and a photo of the wall. Nothing is uploaded anywhere.
+
+Without a name, the last wall that was scanned is kept as well, and offered under "Where should it flow?".
+
+`js/setups.js` is the shelf and its box, `js/keep.js` packs and checks, IndexedDB (`flowscape`, store `s`) holds `setups` (the list), `setup:<id>` (the walls), `last` and `lastseen`.
 
 ## Changing what it found
 
@@ -579,7 +609,7 @@ Six engines from Sam's other apps play in all three modes (`js/scores`), and Amb
 
 14. **A hand.** In Exhibit the wall can be stirred with the mouse: on the wall itself, in the camera's view of it on the laptop, or with a finger in a demo room. `js/hand.js` runs a small sheet of water over the scan. The pointer pushes it, ledges turn it along themselves, and it carries a map that says how far the light at each spot has come, so every scene is drawn through that map without knowing about it. The stone keeps its own shading. Held down, the light winds in; let go, it wells up and opens as a flower, whose ripple rings every ledge it crosses, and any score that is playing adds a note in its own key. Sparks run off along the ledges the hand brushes, fish part round it and come to it when it is held still. When nothing has moved for a few seconds the map is level again and the whole thing switches off. "Mouse on the wall" in the Workshop sets how strong it is, down to nothing.
 
-15. **Corners.** `js/planes.js`. Take away the rule by which the largest wall shifts the projector's picture, and what is left is a plain slope over every other flat surface, whatever the lenses are and wherever things stand. So a room is a few slopes: they are found by random trials on patches, each narrowed to the one exact plane most of its patches share (a door stands a little proud of its wall), and then all refined together. Two walls meet exactly where their slopes agree, usually within a fraction of a camera pixel. Lenses are only needed to turn slopes into angles: both are ordinary, rooms are square and cameras stand nearly level, and a search keeps the answer that fits all of that best. The walls are then laid side by side like the net of a box (`unfold`), each square on, and the scan is resampled onto that picture. Everything that draws on a flat wall now draws on this one, and only the last step, back to the projector, knows the difference. Relief is measured from each wall separately, so frames and panels stand out on both. The fold itself becomes the strongest contour, a tower for Pillars, and the middle of everything that has a middle. Stars still uses the wall as the camera saw it, because the sky is a window. A wall and a ceiling, or a third wall, work the same way; a box cannot be flattened without a cut, so the cut goes along the shortest edge. A tick on the Shape card turns it off.
+15. **Corners.** `js/planes.js`. Take away the rule by which the largest wall shifts the projector's picture, and what is left is a plain slope over every other flat surface, whatever the lenses are and wherever things stand. So a room is a few slopes: they are found by random trials on patches, each narrowed to the one exact plane most of its patches share (a door stands a little proud of its wall), and then all refined together. Two walls meet exactly where their slopes agree, usually within a fraction of a camera pixel. Lenses are only needed to turn slopes into angles: both are ordinary, rooms are square and cameras stand nearly level, and a search keeps the answer that fits all of that best. The walls are then laid side by side like the net of a box (`unfold`), each square on, and the scan is resampled onto that picture. Everything that draws on a flat wall now draws on this one, and only the last step, back to the projector, knows the difference. Relief is measured from each wall separately, so frames and panels stand out on both. The fold itself becomes the strongest contour, a tower for Pillars, and the middle of everything that has a middle. Stars still uses the wall as the camera saw it, because the sky is a window. A wall and a ceiling, or a third wall, work the same way; a box cannot be flattened without a cut, so the cut goes along the shortest edge. `js/net.js` goes on from there and finds bends and further walls (see [Where the walls are](#where-the-walls-are)). A tick on the Objects card turns it off.
 16. **The stage.** `js/show/stage.js` runs the big scenes in the room itself: each wall knows where it stands, so lamps hang in the air, pieces fall toward you, and what is "behind" the wall is seen through it from where the camera stood, round a corner too. They draw into one wide-range picture with a glow of its own, which joins the other layers. If frames come slowly it lowers its own resolution.
 
 17. **Windows.** Chrome on a PC hands every shader to Microsoft's compiler, which writes out each branch and loop in full and can take a hundred times as long as a Mac over a big one. So nothing here is one big program. Every wash and fractal has its own (`LIGHT` in the engine), drawn into a shared wide-range picture, and every scene, game and sky lists what it needs in `static early`. Programs are asked for together and made side by side (`begin`, `early` and `ready` in `js/gl.js`), a layer comes in once its own are there while the rest plays on, and `prepare()` gets everything else ready in the background. A new scene should list its programs the same way, and stay clear of long loops with branches in them.
