@@ -1,4 +1,4 @@
-// Black ice. The wall is a lake that has frozen so clear that it looks like nothing at all. Your real things are frozen into it, with a breath of frost where the ice touches them.
+// Thin ice. The wall is a lake that has frozen so clear that it looks like nothing at all. Your real things are frozen into it, with a breath of frost where the ice touches them.
 // Something very large moves underneath. One never sees what it is, only its light, and that the ice bends when it comes up: every stroke of the bass is a swell that runs through the whole sheet, and when the bass slides, everything that lies under the ice slides with it.
 // On top the hats run as cracks. Each one sets out from the edge of a real thing, a step to a stroke, forks, and stops where it comes to the next one. A crack is not a line but a wall of white glass that goes down into the dark, and one sees that wall from the side. The tune leaves bubbles that froze on their way up, flat and round, one above another.
 import { NOISE, ROOM, Dust } from './stage.js';
@@ -34,7 +34,7 @@ const CRACK_F = NOISE + ROOM + `in vec3 q; flat in vec4 b; in vec2 g; out vec4 o
 const BUB_V = ROOM + `uniform sampler2D uSeg; out vec2 q; flat out vec4 a,b; void main(){ int i=gl_VertexID/6,v=gl_VertexID%6; a=texelFetch(uSeg,ivec2(i,0),0); b=texelFetch(uSeg,ivec2(i,1),0); q=vec2(v==1||v==2||v==4?1.:-1.,v==2||v==4||v==5?1.:-1.)*2.2; vec2 p=a.xy+q*a.z; gl_Position=a.w>.004?vec4(p.x*2./uAsp,p.y*2.,0,1):vec4(9,9,9,1); }`;
 const BUB_F = NOISE + ROOM + `in vec2 q; flat in vec4 a,b; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy*uTx; if(texture(uSurf,u).b<=0.) discard; float px=uTx.y/a.z,wb=1.+.07*sin(atan(q.y,q.x)*3.+a.x*40.)+.04*sin(atan(q.y,q.x)*5.+a.y*70.),r=length(q)/wb,in_=smoothstep(1.+px,1.-px,r); float e=exp(-pow((r-.90)/max(.055,px*1.2),2.)),hl=exp(-dot(q-vec2(-.38,-.46),q-vec2(-.38,-.46))*16.); vec3 c=b.rgb*(in_*(.10+.30*r*r)+e*.75*(.55+.45*dot(normalize(q+1e-4),normalize(vec2(-.5,-.8))))+exp(-max(0.,r-.9)*3.4)*.09*(1.-in_))+vec3(1)*(hl*.55*in_+e*.14); o=vec4(c*a.w*uK,1); }`;
 
-export class BlackIce {
+export class ThinIce {
   static parts = null;
   static get early() { const P = this.parts || ['deep', 'cracks', 'bubbles']; return [...(P.includes('deep') ? [[FS]] : []), ...(P.includes('cracks') ? [[CRACK_F, CRACK_V]] : []), ...(P.includes('bubbles') ? [[BUB_F, BUB_V]] : [])]; }
   constructor(s) {
@@ -92,10 +92,10 @@ export class BlackIce {
   inks(P) { const C = [0, 1, 2, 3, 4].map(i => { const c = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], m = max(...c, .04); return c.map(v => v / m); }), y = i => P[i * 3] * .3 + P[i * 3 + 1] * .6 + P[i * 3 + 2] * .1, O = [0, 1, 2, 3, 4].sort((a, b) => y(b) - y(a)), sat = i => 1 - min(...C[i]), K = O.slice(1).sort((a, b) => sat(b) - sat(a)), W = C[O[0]].map(v => mix(v, 1, .62)); return [C[K[0]], C[K[1]], C[K[2]], W]; }
   draw(U, c) {
     const { s, b: B, parts: P } = this, { G, g } = s, [Ca, Cb, Cc, W] = this.inks(U.uPal), inks = { uCa: Ca, uCb: Cb, uCc: Cc, uWh: W }, wv = new Float32Array(24); this.cw = W.map(v => v * .9); this.waves.forEach((w, i) => wv.set([w.x, w.y, w.a, w.v], i * 4)); const H = s.e.hand; if (H && H.k > .1 && R() < .02) this.wave(H.x, H.y, .25);
-    s.add(); if (P.includes('deep')) G.draw(s.prog('blackice', FS), c, c.w, c.h, { ...U, ...inks, uSdf: this.W.tex, uWv: wv, uUn: [B.x, B.y, clamp(this.near + .22 * B.l), (this.hush ? .0 : .16) + .72 * this.near + .85 * B.l + .3 * this.up], uUd: [cos(B.a), sin(B.a), mix(.26, .40, this.near), 0], uSh: this.sh, uHow: [.8, .55, .82, this.flash * .75] });
+    s.add(); if (P.includes('deep')) G.draw(s.prog('thinice', FS), c, c.w, c.h, { ...U, ...inks, uSdf: this.W.tex, uWv: wv, uUn: [B.x, B.y, clamp(this.near + .22 * B.l), (this.hush ? .0 : .16) + .72 * this.near + .85 * B.l + .3 * this.up], uUd: [cos(B.a), sin(B.a), mix(.26, .40, this.near), 0], uSh: this.sh, uHow: [.8, .55, .82, this.flash * .75] });
     // bubbles on their own: frost on every real edge, and the edges catch whatever passes, but it stays unseen
-    else if (P.includes('bubbles')) G.draw(s.prog('blackice', FS), c, c.w, c.h, { ...U, ...inks, uSdf: this.W.tex, uWv: wv.map((v, i) => i % 4 === 3 ? v * .3 : v), uUn: [B.x, B.y, clamp(this.near + .22 * B.l), .3 + .6 * this.near + .7 * B.l], uUd: [1, 0, .3, 0], uSh: this.sh, uHow: [2.4, .5, 0, this.flash * .35] });
-    else if (this.flash > .02 || this.waves.length) G.draw(s.prog('blackice', FS), c, c.w, c.h, { ...U, ...inks, uSdf: this.W.tex, uWv: wv.map((v, i) => i % 4 === 3 ? v * .1 : v), uUn: [9, 9, 0, 0], uUd: [1, 0, .3, 0], uSh: [0, 0], uHow: [0, 0, 0, this.flash * .35] });
+    else if (P.includes('bubbles')) G.draw(s.prog('thinice', FS), c, c.w, c.h, { ...U, ...inks, uSdf: this.W.tex, uWv: wv.map((v, i) => i % 4 === 3 ? v * .3 : v), uUn: [B.x, B.y, clamp(this.near + .22 * B.l), .3 + .6 * this.near + .7 * B.l], uUd: [1, 0, .3, 0], uSh: this.sh, uHow: [2.4, .5, 0, this.flash * .35] });
+    else if (this.flash > .02 || this.waves.length) G.draw(s.prog('thinice', FS), c, c.w, c.h, { ...U, ...inks, uSdf: this.W.tex, uWv: wv.map((v, i) => i % 4 === 3 ? v * .1 : v), uUn: [9, 9, 0, 0], uUd: [1, 0, .3, 0], uSh: [0, 0], uHow: [0, 0, 0, this.flash * .35] });
     // on their own, the cracks and the bubbles have nothing behind them, so they shine more
     const bo = this.solo ? 1.8 : 1, put = (name, D, n, F, V, per, k) => { if (!n) return; this[k] ||= G.tex({ w: SEGS, h: 2, ifmt: 'RGBA32F', filter: 'NEAREST' }); g.bindTexture(g.TEXTURE_2D, this[k].t); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, SEGS, 2, g.RGBA, g.FLOAT, D); s.add(); G.bind(s.prog(name, F, V), c, c.w, c.h, { ...U, ...inks, uSeg: this[k], uSh: this.sh }); g.drawArrays(g.TRIANGLES, 0, n * per); };
     if (P.includes('cracks')) { const D = this.buf, r = SEGS * 4; let n = 0; for (const q of this.segs) { if (q.a < 0) continue; const i = n++ * 4, f = exp(-q.a * 7); D[i] = q.x0; D[i + 1] = q.y0; D[i + 2] = q.x1; D[i + 3] = q.y1; D[r + i] = q.v * bo * (.34 + .95 * f); D[r + i + 1] = q.v * bo * (.55 + .9 * f) * min(1, q.a * 12); D[r + i + 2] = q.deep * ease(q.a * 3.2); D[r + i + 3] = q.hue; } put('icecracks', D, n, CRACK_F, CRACK_V, 12, 'st'); }
@@ -103,6 +103,6 @@ export class BlackIce {
     this.dust.draw(U, c, .9); s.plain();
   }
 }
-export class CrackedIce extends BlackIce { static parts = ['cracks']; }
-export class Beneath extends BlackIce { static parts = ['deep']; }
-export class FrozenBreath extends BlackIce { static parts = ['bubbles']; }
+export class CrackedIce extends ThinIce { static parts = ['cracks']; }
+export class Beneath extends ThinIce { static parts = ['deep']; }
+export class FrozenBreath extends ThinIce { static parts = ['bubbles']; }

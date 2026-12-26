@@ -1,4 +1,4 @@
-// Black Ice, the writing. A lake at night, frozen so clear that it looks like nothing at all, and something very large that moves underneath.
+// Thin Ice, the writing. A lake at night, frozen so clear that it looks like nothing at all, and something very large that moves underneath.
 // It is trap, and trap goes at two speeds at once: on top the hats race, in sixteenths, in triplets, in rolls so fast that they turn into a tone; below there is one snare to a bar, and a bass that is a drum and a voice at the same time and slides from note to note. In between there is hardly anything, and that is what makes it large.
 // The tune is four bars of felt piano, and glass answers it. It is written new every time round. Then the ground gives way, once with everything, once with only the voices and the bass, and once with everything twice.
 import { Page, mod, clamp, mix, ease, curve } from '../studio/page.js';
