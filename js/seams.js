@@ -3,6 +3,7 @@
 // A wall that was kept from another day has the same grid, to see whether the projector still stands as it did. If it was knocked, the whole picture is tugged back into place, held by a few pins (js/pin.js).
 import { cellsOf, describe } from './planes.js';
 import { copy, split, areaAt, inside, named, roomOf, swift, settled, plumb, grid, bend, drop, strike, draw, pointAt, seamAt, rebuild, plainly, carryMask, sketch } from './net.js';
+import { prune, shaped, shapeOf, simpler } from './shape.js';
 import { fit, push, pull, pinned } from './pin.js';
 import { carry } from './named.js';
 import { heights, deepSurface } from './deep.js';
@@ -16,21 +17,22 @@ const empty = () => ({ p: [], l: [], f: [] }), cap = t => t[0].toUpperCase() + t
 // The same scan, laid out by another drawing of the room. s: the wall as it was, raw: what the camera saw. Everything that was found or done on it comes along
 export function relaid(s, raw, R, net) {
   const build = raw.deep ? (rel, q) => deepSurface(q.dec, q.photo, q.tint, rel || undefined) : (rel, q) => buildSurface(q.dec, q.photo, 480, rel ? { rel } : {}), n = R && R.m > 1 ? rebuild(raw, R, build) : plainly(raw, build); if (net) n.net = copy(net);
-  for (const k of ['lag', 'peak', 'drift', 'cell', 'mended', 'care', 'when', 'scan', 'exact']) if (s[k] !== undefined) n[k] = s[k]; try { if (s.touched) { carryMask(s, n); n.touched = 1; } if (s.things || s.plan) carry(s, n); } catch (e) { console.warn('not carried over', e); } return n;
+  for (const k of ['formed', 'lag', 'peak', 'drift', 'cell', 'mended', 'care', 'when', 'scan', 'exact']) if (s[k] !== undefined) n[k] = s[k]; try { if (s.touched) { carryMask(s, n); n.touched = 1; } if (s.things || s.plan) carry(s, n); } catch (e) { console.warn('not carried over', e); } return n;
 }
 export class Seams {
   // canvas: the picture on this screen. o: told() when what is said about it changed
   constructor(canvas, o) { Object.assign(this, { c: canvas, x: canvas.getContext('2d'), o, on: false, stage: 'look', net: null, R: null, G: null, pins: [], past: [], next: [], sel: -1, face: -1, over: null, p: null, down: null, draft: null, band: null, busy: false, stale: true, asked: 0, pulses: [] }); this.wire(); }
 
   // ---- coming and going. s: the wall as it is now, raw: what the camera saw { dec, photo, tint, deep }. kept: it comes from another day
-  open(e, s, raw, { kept = false } = {}) {
-    const fresh = this.s !== s || this.raw !== raw; Object.assign(this, { e, on: true, kept, stage: kept ? 'fit' : 'look', sel: -1, face: -1, over: null, p: null, down: null, draft: null, band: null });
+  open(e, s, raw, { kept = false, pretend = false } = {}) {
+    const fresh = this.s !== s || this.raw !== raw; Object.assign(this, { e, on: true, kept, stage: kept ? 'fit' : pretend || s.formed ? 'look' : 'form', vague: '', sel: -1, face: -1, over: null, p: null, down: null, draft: null, band: null });
     if (fresh) {
       this.s = s; this.raw = raw; this.past = []; this.next = []; const F = s.flatOf || (s.unfolded ? s : null), B = this.B = F || s, own = s.room || s.unfolded?.room, R = own?.drawn || own, net = s.net || s.unfolded?.net; this.box = F ? [0, 0, 1, 1] : s.box || [0, 0, 1, 1]; this.C = cellsOf(raw.dec, R && F ? { H: R.H, toward: R.E } : heights(raw.dec)); if (this.C) this.C.exact = raw.dec.exact; this.net = net ? copy(net) : empty(); this.R = R && F && net ? R : null; this.pins = (B.pins || []).map(q => ({ ...q }));
-      if (R && F && !net) try { const N = sketch(raw.dec, R); if (N) this.net = N; } catch (x) { console.warn(x); }
+      if (R && F && !net) try { const N = sketch(raw.dec, R); if (N) this.net = prune(this.C, roomOf(raw.dec, this.C, N, { down: plumb(R) }).net, { down: plumb(R) }).net; } catch (x) { console.warn(x); }
       if (s.lies && !this.net.f.length) this.net.f.push({ x: .5, y: .5, kind: s.lies }); const f = B.fine?.photo ? B.fine : B, c = this.photo = sheet(f.mw, f.mh), x = c.getContext('2d'), im = x.createImageData(f.mw, f.mh); for (let j = 0; j < f.photo.length; j += 4) { const l = (f.photo[j] + f.photo[j + 1] + f.photo[j + 2]) / 3; for (let q = 0; q < 3; q++) im.data[j + q] = Math.min(255, (f.photo[j + q] * .72 + l * .28) * .8); im.data[j + 3] = 255; } x.putImageData(im, 0, 0);
       const m = this.lit = sheet(B.mw, B.mh), z = m.getContext('2d'), q = z.createImageData(B.mw, B.mh); for (let j = 0; j < B.mw * B.mh; j++) { q.data[j * 4] = q.data[j * 4 + 1] = q.data[j * 4 + 2] = 255; q.data[j * 4 + 3] = B.surf[j * 4 + 2] ? 255 : 0; } z.putImageData(q, 0, 0);
-      if (this.R) this.lie(); else if (this.C) this.work(); this.first = this.snap; this.held0 = this.shape; this.offs0 = this.offs; this.pins0 = JSON.stringify(this.pins);
+      // a room that was kept before walls were stood up straight is worked out once more
+      const bent = this.R && this.R.m > 1 && !this.R.meas && this.net.l.length && !this.R.kind.includes('slope'); if (this.R && !bent) this.lie(); else if (this.C) this.work(); this.restood = !!bent && !!this.R?.meas; this.first = this.snap; this.held0 = this.shape; this.offs0 = this.offs; this.pins0 = JSON.stringify(this.pins);
     }
     this.was = { layers: e.s.layers, outside: e.s.outside, comp: e.s.comp, drift: e.s.drift, reveal: e.s.reveal, brightness: e.s.brightness, hush: e.s.hush }; Object.assign(e.s, { outside: 1, comp: 0, drift: false, reveal: 0, layers: {}, brightness: 1 }); if (e.surface !== this.B) e.setSurface(this.B); e.begin(); e.inn?.fill(0); const me = this, make = function (stage) { return me.wall = new OnRoom(stage, me); }; make.early = OnRoom.early; e.host(make); this.show();
   }
@@ -39,7 +41,7 @@ export class Seams {
   // what decides how the walls are laid, and what is only left dark
   get shape() { const N = this.net; return JSON.stringify([N.p, N.l, this.many ? this.R.kind : []]); }
   get offs() { return JSON.stringify(this.said.map(q => !!q?.off)); }
-  get changed() { return this.on && !!this.net && (this.shape !== this.held0 || this.offs !== this.offs0 || JSON.stringify(this.pins) !== this.pins0); }
+  get changed() { return this.on && !!this.net && (this.shape !== this.held0 || this.restood || this.offs !== this.offs0 || JSON.stringify(this.pins) !== this.pins0); }
   get asp() { const d = this.raw.dec; return d.w / d.h; }
   get kinds() { return (this.live && this.down?.i ? this.live : this.R)?.kind || ['wall']; }
   get many() { return (this.R?.m || 1) > 1; }
@@ -80,6 +82,17 @@ export class Seams {
   cancelLine() { this.draft = this.band = null; this.show(); this.o.told?.(); }
   removePoint() { if (this.sel < 0) return; this.keep(); this.net = drop(this.net, this.sel); this.sel = -1; this.work(); this.o.told?.(); }
   removeLine() { if (this.sel < 0) return; const k = this.net.l.findIndex(l => !l.up && (l.a === this.sel || l.b === this.sel)); if (k < 0) return; this.keep(); this.net = strike(this.net, k); this.sel = -1; this.work(); this.o.told?.(); }
+
+  // ---- its shape, said instead of drawn
+  get form() { return shapeOf(this.many ? this.R : null); }
+  async think(f) { if (this.busy || !this.C) return; this.busy = 'seek'; this.vague = ''; this.show(); this.o.told?.(); await soon(); await soon(); try { f(); } catch (e) { console.warn(e); this.vague = 'That did not work out. Try another shape, or draw the lines yourself.'; } this.busy = false; this.sel = this.face = -1; if (this.on) { this.show(); this.o.told?.(); } }
+  take(net) { this.keep(); this.net = copy(net); this.work(); this.net.p.forEach((_, i) => this.pulse(i, true)); }
+  // o: walls, ceiling or floor, whatever is different now
+  sought(want) { const now = { net: this.net, R: this.R, C: this.C }, a = this.first; return shaped(this.raw.dec, this.C, a && a.net !== this.net && a.R !== this.R ? [now, a] : [now], want); }
+  as(o) { const want = { ...this.form, ...o }; return this.think(() => { const Q = this.sought(want); if (!Q || Q.off) { this.vague = 'The scan cannot make that out here. Take the nearest shape, and put the lines right yourself in the next step.'; return; } this.take(Q.net); if (!Q.sure) this.vague = 'The scan hardly sees that line, so this is a guess. You can pull it into place in the next step.'; }); }
+  // one corner fewer: the one that explains the least. And one more, where it explains the most
+  less() { return this.think(() => { const Q = simpler(this.C, this.net, { down: plumb(this.R) }); if (Q) this.take(Q.net); else { this.keep(); this.net = empty(); this.work(); } }); }
+  more() { return this.think(() => { const F = this.form, Q = this.sought({ ...F, walls: F.walls + 1 }); if (Q && !Q.off && Q.sure) this.take(Q.net); else this.vague = 'The scan sees no further corner. If there is one, choose “Fix a corner” and draw it.'; }); }
 
   // ---- names
   get said() { return this.G ? named(this.net, this.G.F) : []; }
@@ -124,7 +137,7 @@ export class Seams {
     if (this.stage === 'names') { this.over = null; if (what === 'down') this.down = { p: P, far: 0 }; else if (this.down) this.down.far = Math.max(this.down.far, hyp(P[0] - this.down.p[0], P[1] - this.down.p[1])); if (what === 'up' && this.down) { const far = this.down.far; this.down = null; if (far < .02 && this.shone(P)) this.pick(areaAt(this.G.F, P[0], P[1])); } return this.show(); }
     if (what === 'down') { this.down = { p: P, h: this.draft ? null : this.hit(P, r), far: 0, net: null }; return this.show(); }
     if (!this.down) { this.over = this.draft ? null : this.hit(P, r); return this.show(); }
-    const D = this.down, edge = q => clamp(q, -EDGE, 1 + EDGE); D.far = Math.max(D.far, hyp(P[0] - D.p[0], (P[1] - D.p[1]) / this.asp)); const looks = this.stage === 'look';
+    const D = this.down, edge = q => clamp(q, -EDGE, 1 + EDGE); D.far = Math.max(D.far, hyp(P[0] - D.p[0], (P[1] - D.p[1]) / this.asp)); const looks = this.stage === 'look' || this.stage === 'form';
     // pulling: a point that is there, or a new bend in the line that was taken hold of
     if (D.far > (touch || wall ? .014 : .006) && D.h && !D.i && what !== 'up') { this.keep(); D.net = copy(this.net); if (D.h.i !== undefined) D.i = { n: D.h.i, from: this.net.p[D.h.i].slice() }; else { const l = this.net.l[D.h.q.l]; if (l.up || l.post) { D.h = null; this.past.pop(); } else { const N = bend(this.net, D.h.q.l, D.h.q.x, D.h.q.y, this.hang(D.h.q)); this.net = N.net; D.i = { n: N.i, from: [D.h.q.x, D.h.q.y] }; } } this.sel = D.i ? D.i.n : -1; if (D.i && looks) { this.stage = 'seams'; this.o.told?.(); } }
     if (D.i && what !== 'up') { this.net.p[D.i.n] = [edge(P[0]), edge(P[1]), 1]; this.hurry(); return this.show(); }
@@ -140,21 +153,24 @@ export class Seams {
   }
   pick(k) { this.face = this.face === k ? -1 : k; this.show(); this.o.told?.(); }
   key(k, big) { const step = big ? 10 : 1; if (this.stage === 'pins' && k.startsWith('Arrow')) { this.nudge({ ArrowLeft: -step, ArrowRight: step }[k] || 0, { ArrowUp: -step, ArrowDown: step }[k] || 0); return true; } if (k === 'Enter' && this.draft) { this.finishLine(); return true; } if (k === 'Escape' && (this.draft || this.band)) { this.cancelLine(); return true; } if ((k === 'Delete' || k === 'Backspace') && this.sel >= 0) { if (this.stage === 'pins') { this.keep(); this.pins.splice(this.sel, 1); this.sel = -1; this.tie(); this.show(); this.o.told?.(); } else this.removePoint(); return true; } return false; }
-  go(stage) { this.stage = stage; this.sel = this.face = -1; this.draft = this.band = this.over = this.down = null; this.show(); this.o.told?.(); }
+  go(stage) { this.stage = stage; this.vague = ''; this.sel = this.face = -1; this.draft = this.band = this.over = this.down = null; this.show(); this.o.told?.(); }
 
   // ---- done: the same scan, laid out by these seams
   async finish() {
     const t0 = performance.now();
-    const { raw, s } = this, laid = this.shape !== this.held0 && (this.many || !!s.flatOf || !!s.unfolded), M = this.B.pin || null, pins = this.pins.map(q => ({ ...q })); let n = s;
+    const { raw, s } = this, laid = (this.shape !== this.held0 || this.restood) && (this.many || !!s.flatOf || !!s.unfolded), M = this.B.pin || null, pins = this.pins.map(q => ({ ...q })); let n = s;
     if (laid) { this.busy = true; this.show(); this.o.told?.(); await soon(); await soon(); try { if (this.loose) this.work(); n = relaid(s, raw, this.R); } catch (e) { console.warn('not laid out', e); n = s; } this.busy = false; }
-    n.net = copy(this.net); if (!this.many) { const k = this.said[0]?.kind; if (k && k !== 'wall') n.lies = k; else delete n.lies; } if (this.offs !== this.offs0 || laid) this.darken(n); if (M || s.pin) for (const q of [n, n.flatOf, n.unfolded]) if (q) { pinned(q, M); q.pins = pins; } this.forget(); this.took_ = performance.now() - t0; return n;
+    if (this.stage !== 'form') n.formed = 1; n.net = copy(this.net); if (!this.many) { const k = this.said[0]?.kind; if (k && k !== 'wall') n.lies = k; else delete n.lies; } if (this.offs !== this.offs0 || laid) this.darken(n); if (M || s.pin) for (const q of [n, n.flatOf, n.unfolded]) if (q) { pinned(q, M); q.pins = pins; } this.forget(); this.took_ = performance.now() - t0; return n;
   }
   // the surfaces that are to stay dark, and those that were
   darken(n) { const now = this.said.map(q => !!q?.off), W = n.wall; if (!W || !now.some(v => v) && !JSON.parse(this.offs0).some(v => v)) return; const m = n.mask = n.mask.slice(), old = JSON.parse(this.offs0); for (let j = 0; j < m.length; j++) { const k = W[j]; if (k === 255) continue; if (now[k]) m[j] = 0; else if (old[k] && old.length === now.length && n.surf[j * 4 + 2]) m[j] = 255; } }
 
+  // the shape, to be tapped
+  chips() { const F = this.form, chip = (v, t, on) => `<button data-form="${v}" aria-pressed="${on}">${t}</button>`; return `<p class="small">How many walls does the light fall on?</p><div class="kinds" role="group" aria-label="How many walls">${[1, 2, 3, 4, 5].map(n => chip(n, n === 1 ? 'One' : n === 2 ? 'Two, a corner' : ['Three', 'Four', 'Five'][n - 3], F.walls === n)).join('')}</div><p class="small">And does it reach these?</p><div class="kinds" role="group" aria-label="Ceiling and floor">${chip('ceiling', 'Ceiling', F.ceiling)}${chip('floor', 'Floor', F.floor)}</div>`; }
   // ---- what the card says. h: a heading and what goes under it
   card(h, { pretend = false, back = '', put = null, can = true, claude = '' } = {}) {
     const st = this.stage, R = this.R, many = this.many, one = this.said[0]?.kind || 'wall', btn = (a, t, on = true, c = 'alt') => `<button class="${c}" data-a="${a}" ${on ? '' : 'disabled'}>${t}</button>`, wall = pretend ? 'the wall' : 'your wall', undo = `<div class="row four">${btn('undo', 'Undo', this.past.length || this.draft)}${btn('redo', 'Redo', this.next.length)}${btn('seamsagain', 'Start over', st === 'pins' ? this.pins.length : this.shape !== this.held0)}</div>`;
+    if (this.busy === 'seek') return h('Finding the lines', '<p>Looking through the scan for the place where they fit best.</p>');
     if (this.busy) return h('Laying it out', '<p>Working out how the light has to bend for every surface. This takes a few seconds.</p>');
     if (st === 'fit' && put) return h('Back in place', `<p>${put} The careful scan was moved along by that, with everything on it. Do the white lines run along the real edges again?</p>`, `<div class="row">${btn('fits', 'It fits', true, 'go')}${btn('undoback', 'Undo it')}</div><p class="small after">Still a hair off somewhere? <button class="link" data-a="pins">Tug it</button> the rest of the way.</p>`);
     if (st === 'fit') return h('Does it still fit?', `<p>The grid lies where the scan put it, and the edges of everything it found are drawn in white. On ${wall}, they should run along the real corners and edges.</p>`, `<div class="row">${btn('fits', 'It fits', true, 'go')}${btn('scanback', 'Scan it back', can)}${btn('pins', 'Tug it')}</div><p class="small after">Was the projector bumped? A short scan finds how far it slipped and puts everything back. The camera can stand anywhere. Tugging does the same by hand. If the projector stands somewhere else altogether, <button class="link" data-a="rescan">scan again</button>.</p>`);
@@ -162,7 +178,10 @@ export class Seams {
     const tools = `<div class="tools"><button data-seam="seams" aria-pressed="${st === 'seams'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500 12 9l8-4.500M12 9v11"/><circle cx="12" cy="9" r="2.300" fill="currentColor"/></svg><b>Corners</b><span>Pull them into place</span></button><button data-seam="names" aria-pressed="${st === 'names'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500 12 5l8 4.500-8 4.500zM4 14.500l8 4.500 8-4.500"/></svg><b>Surfaces</b><span>Which is the ceiling?</span></button></div>`;
     if (st === 'seams') { const n = this.sel, d = this.draft; return h('Put the corners right', `<p id="seamsay" role="status">${d ? d.length > 1 ? 'Click wherever it turns. Click the last point again, and the line is done.' : 'Now click where it turns next, or where it ends.' : n >= 0 ? 'Drag this point onto the real corner. It catches by itself when it is close.' : many ? `Drag a point onto the real corner${pretend ? '' : ', here or on your wall'}, and it catches. Click a bright line to give it one more bend. Is a line missing? Click where it begins, then wherever it turns.` : 'Is there a corner after all? Click where the ceiling, or another wall, begins. Then click wherever that line turns, and the last point once more.'}</p>`, tools, d ? `<div class="row tight">${btn('lineend', 'The line is done', d.length > 1, 'go')}${btn('linestop', 'Never mind')}</div>` : n >= 0 ? `<div class="row tight">${btn('pointout', 'Take this point out')}${btn('lineout', 'Take the whole line out')}</div>` : '', undo, `<div class="row">${btn('fits', back || 'It fits now', !d, d ? 'alt' : 'go')}</div>`); }
     if (st === 'names') { const w = this.what; return h('What is what?', `<p id="seamsay" role="status">${w ? 'Light can open a ceiling to the sky and turn a floor to water. So it has to know which is which.' : `Tap a surface${pretend ? '' : ', here or on your wall'}, and say what it is.`}</p>`, tools, w ? `<div class="kinds" role="group" aria-label="What this surface is">${Object.entries(CALLED).map(([k, n]) => `<button data-lies="${k}" aria-pressed="${w.kind === k}">${n}</button>`).join('')}</div>${many ? `<label class="ck"><input type="checkbox" id="leavedark" ${w.off ? 'checked' : ''}>Leave this one dark</label>` : ''}` : '', undo, `<div class="row">${btn('fits', back || 'That’s right', true, 'go')}</div>`); }
-    return h('Does the grid fit?', `<p>${many ? cap(describe(R)) : claude && one !== 'wall' ? 'One flat surface' : `One flat ${one}`}${claude ? `. ${claude}` : ': that is what the scan found.'} ${pretend ? many ? 'The squares should lie on them like tiles, and the bright lines should run along the corners.' : 'The squares should lie on it like tiles.' : many ? 'On your wall, the squares should look square, and the bright lines should run along the real corners.' : 'On your wall, the squares should look square.'}</p>`, `<div class="row">${btn('fits', back || 'It fits', true, 'go')}${btn('fixseams', many ? 'Fix a corner' : 'There is a corner')}</div><p class="small after">${many ? 'Tap a surface if it is called by the wrong name.' : one === 'wall' ? 'Is it a ceiling? Tap it, and say so.' : 'If it is something else, tap it and say so.'}${pretend ? ' What if somebody bumps the projector later? <button class="link" data-a="bumpit">Bump it</button>' : ' Does all of it lie a little beside where it should? <button class="link" data-a="pins">Tug it back</button>'}</p>`);
+    const vague = this.vague ? `<p class="small" role="status">${this.vague}</p>` : '';
+    if (st === 'form') return h('What shape is it here?', `<p>${this.past.length ? `Now it is ${describe(R) || 'a wall'}. Do the bright lines run along the real corners?` : `The scan thinks: ${describe(R) || 'a wall'}. You know better. Put it right here, and it finds the lines for that shape.`}</p>`, this.chips(), vague, `<div class="row">${btn('formed', 'That’s the shape', true, 'go')}${btn('undo', 'Undo', this.past.length)}</div>`);
+    const trim = `<div class="row four">${btn('simpler', 'Simpler', many)}${btn('finer', 'More detail')}${btn('undo', 'Undo', this.past.length)}</div>${vague}`;
+    return h('Does the grid fit?', `<p>${many ? cap(describe(R)) : claude && one !== 'wall' ? 'One flat surface' : `One flat ${one}`}${claude ? `. ${claude}` : ': that is what the scan found.'} ${pretend ? many ? 'The squares should lie on them like tiles, and the bright lines should run along the corners.' : 'The squares should lie on it like tiles.' : many ? 'On your wall, the squares should look square, and the bright lines should run along the real corners.' : 'On your wall, the squares should look square.'}</p>`, `<div class="row">${btn('fits', back || 'It fits', true, 'go')}${btn('fixseams', many ? 'Fix a corner' : 'There is a corner')}</div>${trim}<p class="small after">${many ? 'Tap a surface if it is called by the wrong name.' : one === 'wall' ? 'Is it a ceiling? Tap it, and say so.' : 'If it is something else, tap it and say so.'}${pretend ? ' What if somebody bumps the projector later? <button class="link" data-a="bumpit">Bump it</button>' : ' Is it another shape altogether? <button class="link" data-a="reform">Say which</button>. Does all of it lie a little beside where it should? <button class="link" data-a="pins">Tug it back</button>'}</p>`);
   }
 
   // ---- drawing

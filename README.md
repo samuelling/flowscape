@@ -32,12 +32,13 @@ Eleven pretend rooms (`js/spaces.js`) run the same scan code with no hardware. A
 
 ## Where the walls are
 
-A scan ends with a question: **Does the grid fit?** A grid of squares lies on every flat surface it found, on this screen and on the wall itself, with bright seams where the surfaces meet. If the squares look square and the seams run along the real corners, that is all there is to do.
+A scan ends with two questions. The first is **What shape is it here?** You see at a glance how many walls there are and whether the light reaches the ceiling or the floor, so you tap that, and the scan only has to find where the lines run. The second is **Does the grid fit?** A grid of squares lies on every flat surface it found, on this screen and on the wall itself, with bright seams where the surfaces meet. If the squares look square and the seams run along the real corners, that is all there is to do.
 
 If not, the corners are pulled into place, a kind of keystoning in three dimensions. The surfaces are sewn together, so pulling the point where two walls and the ceiling meet moves all three.
 
 | To do this | Do that |
 | --- | --- |
+| Too many corners, or too few | **Simpler** takes away the corner that explains the least. **More detail** adds one where it explains the most, or says that the scan sees no further one |
 | Put a corner right | Drag its point near the real one, in the picture, on the wall with the mouse, or with a paired phone. It catches, because the scan knows where the surfaces really meet. A small second pull means you know better, and then it stays where you put it |
 | A room that isn't square | Click a seam wherever it bends. A corner hangs down from the bend by itself, along the plumb line, even behind a curtain or a tree. No angle is ever typed |
 | A seam it missed | Click where it begins, then wherever it turns, and the last point once more. A bay window with five walls takes six clicks. A line that runs straight up becomes a corner |
@@ -48,7 +49,7 @@ If not, the corners are pulled into place, a kind of keystoning in three dimensi
 
 It is there again at any time: Edit objects, then "Change the walls". What had a name, was put out or painted comes along to the new layout.
 
-`js/net.js` holds the drawing (points, seams, corners that hang from them) and everything worked out from it: `split` cuts the picture into areas, `solve` finds the plane of each and keeps neighbors joined along their seam, `settle` moves the points to where the planes really meet, `polish` refines all of it together, and `roomOf` finds lenses and angles and lays the walls flat. `sketch` makes the first drawing without help: down every plumb line it looks for the place where the ceiling stops and the wall begins, and joins those places into straight stretches with a bend between them. So a bay window with five walls and a ceiling comes out of a scan by itself, up to twelve surfaces in all. `js/seams.js` is the tool. The practice room **Bay window** is there to try it on.
+`js/net.js` holds the drawing (points, seams, corners that hang from them) and everything worked out from it: `split` cuts the picture into areas, `solve` finds the plane of each and keeps neighbors joined along their seam, `settle` moves the points to where the planes really meet, `polish` refines all of it together, and `roomOf` finds lenses and angles and lays the walls flat. `sketch` makes the first drawing without help: down every plumb line it looks for the place where the ceiling stops and the wall begins, and joins those places into straight stretches with a bend between them. So a bay window with five walls and a ceiling comes out of a scan by itself, up to twelve surfaces in all. `js/shape.js` keeps the drawing simple: every point has to explain a real share of what the scan saw (a true corner explains two to twenty percent, a stray one a tenth of a percent), and it finds the lines of a shape somebody has named. `js/square.js` makes the room stand up straight. Measured one by one, a wall with shelves on it, or any wall seen with the camera close to the projector, easily comes out leaning by ten degrees and more. So the whole room is fitted at once, with walls upright, ceilings level and most corners square, so that every line falls where it was drawn. `js/seams.js` is the tool. The practice room **Bay window** is there to try it on.
 
 ## Overhead and underfoot
 

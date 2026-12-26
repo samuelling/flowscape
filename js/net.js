@@ -2,6 +2,8 @@
 // area lies. Everything here is plain numbers, no page: places are 0 to 1 across and down the camera's picture.
 // p: points, [x, y, held]. held: put there by hand, and not to be moved again. l: seams from point a to point b. One with up is a corner between two walls: it hangs from a, and ends where it meets something.
 // f: what somebody said about an area, kept at a place inside it: { x, y, kind, off, wide }
+import { square } from './square.js';
+import { prune } from './shape.js';
 import { percentile, closeUp } from './decode.js';
 import { heights } from './deep.js';
 import { dot, len, gauss, slope, measure, lay, tiles, angle, rawOf, cellsOf, findRoom, reliefOf, unfold, wallAt, cameraOf, standing } from './planes.js';
@@ -79,6 +81,7 @@ export function settle(net, A, { far = .06 } = {}) {
   return { net: out, moved: most };
 }
 
+function upright(R, o) { const S = square(R, o); if (!S || S.off > .06) return R; R.meas = R.meas || { N: R.N, fc: R.fc }; R.N = S.N; R.fc = S.fc; R.up = S.up; return R; }
 // Everything at once, at full care: the rule of the main area, the direction things shift in, and how every other area lies, moved together until every patch lands where the projector put it
 export function polish(C, A) {
   const { S, projH } = C, m = A.F.length, p0 = A.P[A.root], H = C.H.map((r, i) => r.map((v, j) => v + C.E[i] * p0[j])), z = H[2][2]; for (const r of H) for (let j = 0; j < 3; j++) r[j] /= z; const P = A.P.map(q => q.map((v, i) => (v - p0[i]) / z)), c = [H[0][0], H[0][1], H[0][2], H[1][0], H[1][1], H[1][2], H[2][0], H[2][1], ...C.E], terms = P.map(() => null); terms[A.root] = [];
@@ -114,7 +117,9 @@ export function roomOf(dec, C, net, { down, rounds = 4 } = {}) {
   // one wall and one more: which is which, the angles tell
   if (G.ask !== null) { const other = G.kinds.slice(), hi = G.kinds.indexOf('ceiling'), lo = G.kinds.indexOf('floor'); if (hi >= 0 && G.kinds.length === 2) { other[hi] = 'wall'; other[G.ask] = 'floor'; } else if (lo >= 0 && G.kinds.length === 2) { other[lo] = 'wall'; other[G.ask] = 'ceiling'; } const R2 = make(other); if (R2 && R2.sure < R.sure - 1) R = R2; }
   // a ceiling that slopes is still ceiling, but says nothing about which way is up
-  const slant = R.kinds.map((k, i) => k === 'ceiling' && R.up ? angle(R.N[i], R.up) : 0); if (slant.some(a => a > 14)) { const K = R.kinds.map((k, i) => slant[i] > 14 ? 'slope' : k), R2 = make(K); if (R2) { R = R2; R.kinds = K; } }
+  const slant = R.kinds.map((k, i) => k === 'ceiling' && R.up ? angle(R.N[i], R.up) : 0); if (slant.some(a => a > 20)) { const K = R.kinds.map((k, i) => slant[i] > 20 ? 'slope' : k), R2 = make(K); if (R2) { R = R2; R.kinds = K; } }
+  // Measured one by one the walls lean a little, or a lot. Stood up straight together they do not. What the scan itself saw is kept, for telling how far things stick out
+  upright(R);
   const mid = i => { const J = C.live.filter(j => areaAt(A.F, (C.cu[j] + 1) / 2, (C.cv[j] + 1) / 2) === i), s = [0, 0, 0]; for (const j of J) { const r = [C.cu[j] / R.fc, C.cv[j] / (R.fc * R.asp), 1], z = 1 / dot(R.N[i], r); for (let q = 0; q < 3; q++) s[q] += r[q] * z / J.length; } return s; }, M = A.F.map((f, i) => mid(i)); for (const f of R.folds) { f.deg = angle(R.N[f.a], R.N[f.b]); f.inside = dot(R.N[f.a], M[f.b]) < 1; }
   R.tiles = tiles(A.F); const kinds = R.kinds.map(k => k === 'slope' ? 'ceiling' : k); R.kinds = kinds; const L = lay(R, i => dec.valid[i]); if (L) L.raw = rawOf(dec, L); return { net, A, R: L };
 }
@@ -136,8 +141,8 @@ export function rimOf(dec, R, k, { dir = 1, every = 2, T = .55 } = {}) {
 }
 // The same in a hurry, while somebody is still pulling: lenses and angles are taken to be what they were a moment ago. C has to be the scan as R sees it
 export function swift(dec, C, net, R, { down } = {}) {
-  const A = solve(C, net, { down, few: true }), m = A.F.length, w = [R.fc, R.fc * R.asp, 1], share = A.F.map((f, i) => A.I ? A.I[i].length / C.live.length : 0), kinds = guess(net, A, down).kinds, P = A.P.map(p => p.map((v, i) => v)); const Q = { H: R.H, E: R.E, P, inn: 1, m, share, fit: R.fit, span: 1, kinds, w: dec.w, h: dec.h, N: P.map(p => R.base.map((v, i) => v + R.rho * p[i] * w[i])), rho: R.rho, base: R.base, fc: R.fc, fp: R.fp, cy: R.cy, asp: R.asp, up: R.up };
-  Q.folds = whole(A).filter(s => !A.from.some(f => f?.way === 'step' && f.s.l === s.l)).map(s => ({ a: s.f[0], b: s.f[1], seg: [s.a, s.b].map(p => [p[0] * 2 - 1, p[1] * 2 - 1]), both: 1, l: s.l })); for (const f of Q.folds) { f.deg = angle(Q.N[f.a], Q.N[f.b]); f.inside = true; } Q.tiles = tiles(A.F, 160, 90); return { A, R: lay(Q, i => dec.valid[i]) };
+  const A = solve(C, net, { down, few: true }), m = A.F.length, fc = R.meas?.fc || R.fc, w = [fc, fc * R.asp, 1], share = A.F.map((f, i) => A.I ? A.I[i].length / C.live.length : 0), kinds = guess(net, A, down).kinds, P = A.P.map(p => p.map((v, i) => v)); const Q = { H: R.H, E: R.E, P, inn: 1, m, share, fit: R.fit, span: 1, kinds, w: dec.w, h: dec.h, N: P.map(p => R.base.map((v, i) => v + R.rho * p[i] * w[i])), rho: R.rho, base: R.base, fc, fp: R.fp, cy: R.cy, asp: R.asp, up: R.up };
+  Q.folds = whole(A).filter(s => !A.from.some(f => f?.way === 'step' && f.s.l === s.l)).map(s => ({ a: s.f[0], b: s.f[1], seg: [s.a, s.b].map(p => [p[0] * 2 - 1, p[1] * 2 - 1]), both: 1, l: s.l })); upright(Q, { quick: true }); for (const f of Q.folds) { f.deg = angle(Q.N[f.a], Q.N[f.b]); f.inside = true; } Q.tiles = tiles(A.F, 160, 90); return { A, R: lay(Q, i => dec.valid[i]) };
 }
 // and the points of a drawing pulled onto the real corners, without going over the whole room again
 export function settled(C, net, { down, rounds = 3 } = {}) { for (let k = 0; k < rounds; k++) { const r = settle(net, solve(C, net, { down })); net = r.net; if (r.moved < .0007) break; } return net; }
@@ -194,6 +199,8 @@ export function drawn(dec, R) {
   let net = sketch(dec, R); if (!net) return null; const C = cellsOf(dec, { H: R.H, toward: R.E }); if (!C) return null; C.exact = dec.exact; const down = plumb(R); let O = null;
   for (let go = 0; go < 6; go++) { O = roomOf(dec, C, net, { down }); if (!O.R) return null; net = O.net; // a corner that hardly turns is none
     const f = O.R.folds.find(f => f.tall && f.deg < 9 && net.l[f.l]?.up); if (!f) break; net = drop(net, net.l[f.l].a); if (!net.l.length) return null; }
+  // and a bend that explains next to nothing is a stray
+  const Q = prune(C, net, { down: plumb(O.R) }); if (Q.n) { if (!Q.net.l.length) return null; const Z = roomOf(dec, C, Q.net, { down }); if (Z.R) { O = Z; net = Z.net; } }
   const T = C.fine, was = C.live.reduce((a, j) => { const P = R.P[wallAt({ ...R, tiles: null }, C.cu[j], C.cv[j])], o = abs(C.cd[j] - on(P, C.cu[j], C.cv[j])) * C.ck[j]; return a + (o < T ? 1 - .5 * o / T : 0); }, 0), now = told(O.A); return now > was * (O.R.m < R.m ? .97 : .9) ? { net, R: O.R } : null;
 }
 // What the camera saw, for as long as there is a surface that was made from it, so that its corners can still be put right
